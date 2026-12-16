@@ -45,7 +45,7 @@ Open Workspace in the desktop interface and select a directory. Enter a relative
 
 ## Current limits
 
-Chat history is kept in memory. Search uses text matching. Persistent memory, automatic tool execution and an installer remain future work. Review the security document before exposing a workspace containing private files.
+Chat history is kept in memory until saved. Search uses text matching. Local notes are optional. Automatic tool execution and an installer remain future work. Review the security document before exposing a workspace containing private files.
 
 ## Sessions and file context
 
@@ -53,10 +53,25 @@ The desktop interface can save and load conversations and attach a selected UTF-
 
 Terminal chat supports `/save PATH`, `/load PATH`, `/attach PATH`, `/find QUERY` and `/quit`. Start chat with `--root DIRECTORY` to enable workspace attachment and search.
 
+## Local notes
+
+The optional SQLite note store saves only notes you explicitly add. The database
+contains plain text. Keep it in a private directory outside the repository.
+
+```powershell
+.\.venv\Scripts\eminhub.exe memory --database C:\Private\eminhub.sqlite3 add "A note"
+.\.venv\Scripts\eminhub.exe memory --database C:\Private\eminhub.sqlite3 search "note"
+.\.venv\Scripts\eminhub.exe chat --model MODEL_NAME --memory-db C:\Private\eminhub.sqlite3
+```
+
+In chat, use `/remember TEXT` to save a note, `/recall QUERY` to search,
+`/context QUERY` to attach matching notes to the next message, and
+`/forget ID` to delete a note. Attached notes are included in saved chats.
+
 ## Run core checks
 
 ```powershell
-.\\.venv\\Scripts\\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
 See [MCP connection](docs/MCP.md) for client configuration.

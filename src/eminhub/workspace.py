@@ -4,6 +4,7 @@ from pathlib import Path
 import difflib
 import hashlib
 import os
+import stat
 import tempfile
 
 LIMIT = 1024 * 1024
@@ -26,8 +27,18 @@ class Workspace:
 
     def path(self, relative):
         rel = Path(relative)
-        if rel.is_absolute() or not rel.parts or ".." in rel.parts or ":" in str(relative):
+        if rel.anchor or not rel.parts or ".." in rel.parts or ":" in str(relative):
             raise ValueError("Invalid relative path")
+        # Refuse links and Windows junctions even when they point inside the root.
+        current = self.root
+        for part in rel.parts:
+            current = current / part
+            try:
+                info = current.lstat()
+            except FileNotFoundError:
+                continue
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
+                raise ValueError("Linked paths are not supported")
         path = (self.root / rel).resolve()
         if not path.is_relative_to(self.root) or path == self.root:
             raise ValueError("Path outside workspace")
@@ -73,6 +84,9 @@ class Workspace:
         current = self.read_bytes(proposal.relative)
         if digest(current) != proposal.before_hash:
             raise ValueError("File changed since review; create a new proposal")
+        reviewed = self.propose(proposal.relative, proposal.replacement)
+        if reviewed != proposal:
+            raise ValueError("Proposal does not match the reviewed change")
         path = self.path(proposal.relative)
         if not path.parent.is_dir():
             raise ValueError("Parent directory must already exist")
@@ -82,6 +96,8 @@ class Workspace:
                 stream.write(proposal.replacement.encode("utf-8"))
                 stream.flush()
                 os.fsync(stream.fileno())
+            if self.path(proposal.relative) != path or digest(self.read_bytes(proposal.relative)) != proposal.before_hash:
+                raise ValueError("File changed since review; create a new proposal")
             os.replace(temp, path)
         finally:
             if os.path.exists(temp):

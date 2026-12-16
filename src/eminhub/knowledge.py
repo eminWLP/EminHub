@@ -1,4 +1,5 @@
 """Bounded text search in a user-selected workspace."""
+import os
 from pathlib import Path
 from .workspace import Workspace, LIMIT
 
@@ -11,22 +12,33 @@ def search(workspace: Workspace, query: str, limit: int = 20):
     limit = max(1, min(int(limit), 100))
     results = []
     visited = 0
-    for path in workspace.root.rglob("*"):
-        rel = path.relative_to(workspace.root)
-        if any(part.lower() in EXCLUDED or part.startswith(".") for part in rel.parts):
-            continue
-        if not path.is_file() or path.suffix.lower() not in EXTENSIONS:
-            continue
-        visited += 1
-        if visited > 10000:
-            break
-        try:
-            content = workspace.read(str(rel))
-        except (OSError, ValueError, UnicodeError):
-            continue
-        for number, line in enumerate(content.splitlines(), 1):
-            if query.casefold() in line.casefold():
-                results.append({"path": str(rel), "line": number, "text": line[:500]})
-                if len(results) >= limit:
-                    return results
+    for directory, dirs, files in os.walk(workspace.root, followlinks=False):
+        base = Path(directory)
+        allowed = []
+        for name in dirs:
+            if name.lower() in EXCLUDED or name.startswith("."):
+                continue
+            try:
+                workspace.path(str((base / name).relative_to(workspace.root)))
+            except (OSError, ValueError):
+                continue
+            allowed.append(name)
+        dirs[:] = allowed
+        for name in files:
+            visited += 1
+            if visited > 10000:
+                return results
+            path = base / name
+            rel = path.relative_to(workspace.root)
+            if name.startswith(".") or path.suffix.lower() not in EXTENSIONS:
+                continue
+            try:
+                content = workspace.read(str(rel))
+            except (OSError, ValueError, UnicodeError):
+                continue
+            for number, line in enumerate(content.splitlines(), 1):
+                if query.casefold() in line.casefold():
+                    results.append({"path": str(rel), "line": number, "text": line[:500]})
+                    if len(results) >= limit:
+                        return results
     return results

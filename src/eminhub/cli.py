@@ -1,10 +1,12 @@
 """EminHub command line."""
 import argparse
 import json
+import sqlite3
 from .ollama import Ollama
 from .chat import Chat
 from .workspace import Workspace
 from .knowledge import search
+from .memory import Memory
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -14,14 +16,32 @@ def main():
     for name in ("chat", "gui"):
         commands.add_parser(name).add_argument("--model")
     commands.choices["chat"].add_argument("--root", help="Workspace for /attach and /find")
+    commands.choices["chat"].add_argument("--memory-db", help="Enable local note commands")
     mcp = commands.add_parser("mcp")
     mcp.add_argument("--root", required=True)
     find = commands.add_parser("search")
     find.add_argument("--root", required=True)
     find.add_argument("query")
     find.add_argument("--limit", type=int, default=20)
+    memory = commands.add_parser("memory")
+    memory.add_argument("--database", required=True, help="Local SQLite file")
+    actions = memory.add_subparsers(dest="action", required=True)
+    actions.add_parser("add").add_argument("content")
+    listing = actions.add_parser("search")
+    listing.add_argument("query", nargs="?", default="")
+    listing.add_argument("--limit", type=int, default=20)
+    actions.add_parser("remove").add_argument("id", type=int)
     args = parser.parse_args()
     try:
+        if args.command == "memory":
+            store = Memory(args.database)
+            if args.action == "add":
+                print(store.add(args.content))
+            elif args.action == "search":
+                print(json.dumps(store.search(args.query, args.limit), ensure_ascii=False, indent=2))
+            else:
+                print("Removed" if store.remove(args.id) else "Note not found")
+            return
         if args.command == "mcp":
             from .mcp_server import serve
             serve(args.root)
@@ -44,6 +64,9 @@ def main():
             print("Commands: /quit, /save PATH, /load PATH, /attach PATH, /find QUERY. Attach and find require --root.")
             attachment = None
             workspace = Workspace(args.root) if args.root else None
+            notes = Memory(args.memory_db) if args.memory_db else None
+            if notes:
+                print("Memory commands: /remember TEXT, /recall QUERY, /context QUERY, /forget ID.")
             while True:
                 try:
                     message = input("> ")
@@ -52,7 +75,21 @@ def main():
                 if message == "/quit":
                     break
                 try:
-                    if message.startswith("/save "):
+                    if message.startswith(("/remember ", "/recall ", "/context ", "/forget ")):
+                        if notes is None:
+                            print("Set --memory-db first")
+                            continue
+                        command, value = message.split(" ", 1)
+                        if command == "/remember":
+                            print("Saved note", notes.add(value))
+                        elif command == "/forget":
+                            print("Removed" if notes.remove(int(value)) else "Note not found")
+                        elif command == "/recall":
+                            print(json.dumps(notes.search(value), ensure_ascii=False, indent=2))
+                        else:
+                            attachment = {"notes": notes.search(value)}
+                            print("Matching notes attached to next message")
+                    elif message.startswith("/save "):
                         from .session import save_session
                         save_session(message[6:].strip(), chat)
                         print("Saved")
@@ -77,7 +114,7 @@ def main():
                         attachment = None
                 except (OSError, ValueError, RuntimeError) as exc:
                     print("Error:", exc)
-    except (RuntimeError, ValueError, OSError) as exc:
+    except (RuntimeError, ValueError, OSError, sqlite3.Error) as exc:
         parser.exit(1, str(exc) + "\n")
 
 if __name__ == "__main__":
