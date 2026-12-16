@@ -12,6 +12,7 @@
 - Configurable local model routing in CLI and desktop chat
 - Portable Python archive builder and distribution smoke test
 - Bounded MCP input and JSON-RPC validation
+- Reviewed local research across workspace files and explicit notes
 
 ## Work remaining
 

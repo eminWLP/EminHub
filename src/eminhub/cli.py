@@ -8,6 +8,7 @@ from .workspace import Workspace
 from .knowledge import search
 from .memory import Memory
 from .routing import Router
+from .assistant import ResearchAssistant
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -24,6 +25,11 @@ def main():
     route = commands.add_parser("route", help="Preview model selection")
     route.add_argument("--config", required=True)
     route.add_argument("message")
+    ask = commands.add_parser("ask", help="Review local research steps and answer a question")
+    ask.add_argument("question")
+    ask.add_argument("--root", help="Workspace to search")
+    ask.add_argument("--memory-db", help="Local notes to search")
+    ask.add_argument("--model", required=True)
     mcp = commands.add_parser("mcp")
     mcp.add_argument("--root", required=True)
     find = commands.add_parser("search")
@@ -68,6 +74,23 @@ def main():
             return
         if args.command == "status":
             print("Ollama models:", ", ".join(provider.models()) or "(none)")
+        elif args.command == "ask":
+            if not args.root and not args.memory_db:
+                raise ValueError("Select --root or --memory-db")
+            assistant = ResearchAssistant(
+                provider, args.model,
+                Workspace(args.root) if args.root else None,
+                Memory(args.memory_db) if args.memory_db else None,
+            )
+            steps = assistant.plan(args.question)
+            print("Proposed local reads:")
+            print(json.dumps([{"tool": s.tool, "argument": s.argument} for s in steps],
+                             ensure_ascii=False, indent=2))
+            if input("Approve these reads? Type yes: ").strip().lower() != "yes":
+                print("Cancelled")
+                return
+            answer, evidence = assistant.answer(args.question, steps, approved=True)
+            print(answer)
         elif args.command == "gui":
             from .gui import launch
             launch(provider, args.model, args.memory_db, args.route_config)

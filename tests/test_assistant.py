@@ -1,0 +1,55 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from eminhub.assistant import ResearchAssistant, Step, parse_plan
+from eminhub.memory import Memory
+from eminhub.workspace import Workspace
+
+
+class FakeProvider:
+    def __init__(self, plan):
+        self.plan_result = plan
+        self.calls = []
+
+    def chat(self, model, messages):
+        self.calls.append(messages)
+        return self.plan_result if len(self.calls) == 1 else "Local answer"
+
+
+class AssistantTests(unittest.TestCase):
+    def test_reviewed_research_uses_workspace_and_notes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "guide.txt").write_text("Build with Python", encoding="utf-8")
+            store = Memory(root / "notes.sqlite3")
+            store.add("Python setup note")
+            plan = json.dumps({"steps": [
+                {"tool": "read_file", "argument": "guide.txt"},
+                {"tool": "recall_notes", "argument": "Python"},
+            ]})
+            provider = FakeProvider(plan)
+            assistant = ResearchAssistant(provider, "local", Workspace(root), store)
+            steps = assistant.plan("How to build?")
+            with self.assertRaises(PermissionError):
+                assistant.answer("How to build?", steps)
+            self.assertEqual(len(provider.calls), 1)
+            answer, evidence = assistant.answer("How to build?", steps, approved=True)
+            self.assertEqual(answer, "Local answer")
+            self.assertIn("Build with Python", evidence[0]["result"])
+            self.assertIn("Python setup note", evidence[1]["result"])
+
+    def test_rejects_invalid_or_unsafe_plan(self):
+        for raw in ('{"steps":[{"tool":"execute","argument":"cmd"}]}',
+                    '{"steps":[{"tool":"read_file","argument":"a"}],"extra":1}',
+                    '{"steps":[1]}'):
+            with self.assertRaises(ValueError):
+                parse_plan(raw)
+        with tempfile.TemporaryDirectory() as folder:
+            provider = FakeProvider('{"steps":[{"tool":"read_file","argument":"../secret"}]}')
+            assistant = ResearchAssistant(provider, "local", Workspace(folder))
+            with self.assertRaises(ValueError):
+                assistant.plan("read secret")
+            with self.assertRaises(ValueError):
+                assistant.answer("question", [Step("execute", "oops")], approved=True)

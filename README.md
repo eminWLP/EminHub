@@ -106,3 +106,16 @@ The desktop interface supports the same configuration with
 when the selected model changes.
 Routing uses keyword matching and falls back to the configured general model if
 the specialist is unavailable. Model names must match `ollama list`.
+
+## Reviewed local research
+
+The `ask` command joins workspace files and saved notes for a single question.
+It shows the model's proposed read steps and waits for `yes` before reading.
+Only file reads, workspace search and note retrieval are supported.
+
+```powershell
+eminhub ask --model MODEL_NAME --root C:\Projects\Notes --memory-db C:\Private\eminhub.sqlite3 "How does this project start?"
+```
+
+The selected root limits file access. Model generated plans are checked for
+allowed steps and paths. Responses may still be inaccurate, so check cited files.
