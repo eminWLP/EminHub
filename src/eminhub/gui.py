@@ -129,13 +129,18 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         question = simpledialog.askstring("Local research", "Question", parent=root)
         if not question:
             return
-        folder = filedialog.askdirectory(title="Select workspace for local research")
-        if not folder:
+        include_files = messagebox.askyesno(
+            "Research sources", "Include files from a selected workspace?", parent=root)
+        if not include_files and not (notes or searx_url):
+            messagebox.showinfo("No sources", "Configure notes or local web search, or select a workspace.", parent=root)
+            return
+        folder = filedialog.askdirectory(title="Select workspace for local research") if include_files else None
+        if include_files and not folder:
             return
         try:
-            workspace = Workspace(folder)
+            workspace = Workspace(folder) if folder else None
             semantic = (SemanticIndex(workspace, index_db, provider, embedding_model)
-                        if index_db else None)
+                        if index_db and workspace else None)
         except (OSError, ValueError) as exc:
             messagebox.showerror("Workspace failed", str(exc), parent=root)
             return
