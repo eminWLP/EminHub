@@ -8,6 +8,15 @@ from eminhub.session import save_session, load_session
 
 
 class SessionSafetyTests(unittest.TestCase):
+    def test_save_rejects_sessions_that_cannot_be_loaded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "session.json"
+            chat = Chat("local", object())
+            chat.messages = [{"role": "system", "content": "unexpected"}]
+            with self.assertRaises(ValueError):
+                save_session(path, chat)
+            self.assertFalse(path.exists())
+
     def test_rejects_unexpected_message_fields(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "session.json"

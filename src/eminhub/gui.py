@@ -21,6 +21,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
            index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
            session=None):
     router = Router.load(route_config) if route_config else None
+    restored = load_session(session, provider) if session and Path(session).exists() else None
+    notes = Memory(memory_db) if memory_db else None
     root = tk.Tk()
     root.title("EminHub")
     root.geometry("850x620")
@@ -40,10 +42,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     controls = ttk.Frame(frame)
     controls.pack(fill="x", pady=8)
     state = {"chat": None, "busy": False, "attachment": None, "models": []}
-    notes = Memory(memory_db) if memory_db else None
-
-    if session and Path(session).exists():
-        restored = load_session(session, provider)
+    if restored:
         state["chat"] = restored
         model.set(restored.model)
 

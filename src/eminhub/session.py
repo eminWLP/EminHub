@@ -6,7 +6,19 @@ import tempfile
 
 MAX_BYTES = 4 * 1024 * 1024
 
+def validate_session(model, messages):
+    if (not isinstance(model, str) or not model.strip() or len(model) > 256
+            or not isinstance(messages, list) or len(messages) > 10000):
+        raise ValueError("Invalid session")
+    for message in messages:
+        if (not isinstance(message, dict) or message.get("role") not in ("user", "assistant")
+                or not isinstance(message.get("content"), str)
+                or set(message) != {"role", "content"}):
+            raise ValueError("Invalid session message")
+
+
 def save_session(path, chat):
+    validate_session(chat.model, chat.messages)
     data = json.dumps({"version": 1, "model": chat.model, "messages": chat.messages},
                       ensure_ascii=False, indent=2).encode("utf-8")
     if len(data) > MAX_BYTES:
@@ -30,18 +42,12 @@ def load_session(path, provider):
     if len(data) > MAX_BYTES:
         raise ValueError("Session exceeds size limit")
     payload = json.loads(data)
-    if not isinstance(payload, dict) or payload.get("version") != 1:
+    if (not isinstance(payload, dict) or type(payload.get("version")) is not int
+            or payload["version"] != 1):
         raise ValueError("Unsupported session format")
     model = payload.get("model")
     messages = payload.get("messages")
-    if (not isinstance(model, str) or not model.strip() or len(model) > 256
-            or not isinstance(messages, list) or len(messages) > 10000):
-        raise ValueError("Invalid session")
-    for message in messages:
-        if (not isinstance(message, dict) or message.get("role") not in ("user", "assistant")
-                or not isinstance(message.get("content"), str)
-                or set(message) != {"role", "content"}):
-            raise ValueError("Invalid session message")
+    validate_session(model, messages)
     chat = Chat(model, provider)
     chat.messages = [{"role": m["role"], "content": m["content"]} for m in messages]
     return chat
