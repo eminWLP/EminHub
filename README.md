@@ -76,6 +76,7 @@ Chat sessions can be saved manually or saved after each successful terminal answ
 The chat retains full conversation history locally while sending at most
 32,000 characters of recent history to Ollama. A single message is limited to
 8,192 characters and a chat attachment to 16,000 characters.
+An individual model response is limited to 65,536 characters.
 
 ## Sessions and file context
 

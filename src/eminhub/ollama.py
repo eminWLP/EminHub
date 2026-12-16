@@ -44,7 +44,11 @@ class Ollama:
         if not model:
             raise ValueError("Select a model first")
         result = self.request("/api/chat", {"model": model, "messages": messages, "stream": False})
-        return str(result.get("message", {}).get("content", ""))
+        message = result.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, str) or len(content) > 65536:
+            raise ValueError("Invalid or oversized chat response")
+        return content
 
     def structured_chat(self, model, messages, schema):
         if not model or not isinstance(schema, dict):

@@ -2,6 +2,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import threading
 import unittest
+from unittest.mock import patch
 
 from eminhub.ollama import Ollama
 
@@ -41,6 +42,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class OllamaHttpTests(unittest.TestCase):
+    def test_oversized_model_reply_is_rejected(self):
+        provider = Ollama()
+        with patch.object(provider, "request", return_value={"message": {"content": "x" * 65537}}):
+            with self.assertRaises(ValueError):
+                provider.chat("local", [{"role": "user", "content": "short"}])
+
     def test_local_http_contract(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         worker = threading.Thread(target=server.serve_forever, daemon=True)
