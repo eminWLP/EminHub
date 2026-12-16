@@ -8,6 +8,17 @@ from eminhub.workspace import Workspace, lock_windows_parents, display_diff
 
 
 class WorkspaceIdentityTests(unittest.TestCase):
+    def test_editor_snapshot_rejects_external_change_before_review(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ws = Workspace(folder)
+            file = ws.root / "a.txt"
+            file.write_bytes(b"old\r\n")
+            original = ws.read("a.txt")
+            file.write_bytes(b"external\r\n")
+            with self.assertRaisesRegex(ValueError, "changed since opening"):
+                ws.propose_from_snapshot("a.txt", "edited", original)
+            self.assertEqual(file.read_bytes(), b"external\r\n")
+
     @unittest.skipUnless(os.name == "nt", "Windows junctions required")
     def test_junction_substitution_after_review(self):
         import _winapi

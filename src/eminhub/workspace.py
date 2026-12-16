@@ -179,6 +179,13 @@ class Workspace:
                        for line in lines)
         return Proposal(str(relative), digest(data), replacement, diff)
 
+    def propose_from_snapshot(self, relative, replacement, original):
+        """Reject an editor snapshot if the file changed after it was opened."""
+        proposal = self.propose(relative, replacement)
+        if proposal.before_hash != digest(original.encode("utf-8")):
+            raise ValueError("File changed since opening; reload before reviewing")
+        return proposal
+
     def apply(self, proposal, *, approved=False):
         if not approved:
             raise PermissionError("Explicit approval required")

@@ -856,7 +856,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
     path = ttk.Entry(win)
     path.pack(fill="x")
     editor = text_view(win)
-    baseline = {"content": ""}
+    baseline = {"content": "", "path": None}
     controls = ttk.Frame(win)
     controls.pack(fill="x")
 
@@ -879,6 +879,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
             path.insert(0, selected)
             set_view_text(editor, data)
             baseline["content"] = data
+            baseline["path"] = selected
             if line:
                 editor.mark_set("insert", str(line) + ".0")
                 editor.see("insert")
@@ -950,6 +951,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
                 workspace.apply(proposal, approved=True)
                 if path.get() == proposal.relative and editor.get("1.0", "end-1c") == proposal.replacement:
                     baseline["content"] = proposal.replacement
+                    baseline["path"] = proposal.relative
                 preview.destroy()
                 messagebox.showinfo(tr("Applied"), tr("File updated"), parent=win)
             except (OSError, ValueError) as exc:
@@ -957,7 +959,16 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
         ttk.Button(preview, text=tr("Approve and apply"), command=apply).pack()
     def review():
         try:
-            proposal = workspace.propose(path.get(), editor.get("1.0", "end-1c"))
+            relative = path.get()
+            replacement = editor.get("1.0", "end-1c")
+            if baseline["path"] is not None:
+                if workspace.path(relative) != workspace.path(baseline["path"]):
+                    raise ValueError("Load the selected file before editing")
+                proposal = workspace.propose_from_snapshot(relative, replacement, baseline["content"])
+            else:
+                if workspace.read_bytes(relative) is not None:
+                    raise ValueError("Load the selected file before editing")
+                proposal = workspace.propose(relative, replacement)
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror("Proposal failed", str(exc), parent=win)
             return
