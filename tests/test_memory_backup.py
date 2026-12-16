@@ -9,6 +9,39 @@ from eminhub.memory import Memory
 
 
 class MemoryBackupTests(unittest.TestCase):
+    def test_unrelated_database_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as folder:
+            database = Path(folder) / "other.sqlite3"
+            with closing(sqlite3.connect(database)) as db, db:
+                db.execute("CREATE TABLE records (value TEXT)")
+                db.execute("INSERT INTO records VALUES ('keep')")
+            before = database.read_bytes()
+            with self.assertRaises(ValueError):
+                Memory(database)
+            self.assertEqual(database.read_bytes(), before)
+
+    def test_incompatible_notes_and_triggers_are_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            database = Path(folder) / "notes.sqlite3"
+            with closing(sqlite3.connect(database)) as db, db:
+                db.execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, content TEXT)")
+            with self.assertRaises(ValueError):
+                Memory(database)
+            database = Path(folder) / "trigger.sqlite3"
+            Memory(database)
+            with closing(sqlite3.connect(database)) as db, db:
+                db.execute("CREATE TRIGGER unexpected AFTER INSERT ON notes BEGIN SELECT 1; END")
+            with self.assertRaises(ValueError):
+                Memory(database)
+
+    def test_non_sqlite_file_is_preserved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            database = Path(folder) / "other.txt"
+            database.write_text("keep this", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                Memory(database)
+            self.assertEqual(database.read_text(encoding="utf-8"), "keep this")
+
     def test_export_import_idempotent_and_conflict_is_atomic(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

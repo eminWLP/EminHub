@@ -11,12 +11,27 @@ class Memory:
     def __init__(self, database):
         self.database = Path(database).expanduser().resolve()
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
-            connection.execute(
-                "CREATE TABLE IF NOT EXISTS notes ("
-                "id INTEGER PRIMARY KEY, content TEXT NOT NULL, "
-                "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
-            )
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                objects = connection.execute(
+                    "SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
+                ).fetchall()
+                if objects and objects != [("table", "notes")]:
+                    raise ValueError("Database is not an EminHub notes database")
+                if objects:
+                    columns = connection.execute("PRAGMA table_info(notes)").fetchall()
+                    shape = [(c[1], c[2].upper(), c[3], c[5]) for c in columns]
+                    if shape != [("id", "INTEGER", 0, 1), ("content", "TEXT", 1, 0),
+                                 ("created_at", "TEXT", 1, 0)]:
+                        raise ValueError("Database has an incompatible notes schema")
+                else:
+                    connection.execute(
+                        "CREATE TABLE notes (id INTEGER PRIMARY KEY, content TEXT NOT NULL, "
+                        "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+                    )
+        except sqlite3.DatabaseError as exc:
+            raise ValueError("Invalid notes database") from exc
 
     @contextmanager
     def _connect(self):
