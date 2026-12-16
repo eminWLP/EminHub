@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from eminhub.assistant import ResearchAssistant, Step, parse_plan
+from eminhub.assistant import ResearchAssistant, Step, parse_plan, source_labels
 from eminhub.memory import Memory
 from eminhub.workspace import Workspace
 
@@ -39,6 +39,7 @@ class AssistantTests(unittest.TestCase):
             self.assertEqual(answer, "Local answer")
             self.assertIn("Build with Python", evidence[0]["result"])
             self.assertIn("Python setup note", evidence[1]["result"])
+            self.assertEqual(source_labels(evidence), ["file: guide.txt", "note: 1"])
 
     def test_rejects_invalid_or_unsafe_plan(self):
         for raw in ('{"steps":[{"tool":"execute","argument":"cmd"}]}',

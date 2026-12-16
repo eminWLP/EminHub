@@ -36,6 +36,30 @@ def parse_plan(raw):
     return result
 
 
+def source_labels(evidence):
+    """List actual source identifiers independently of model-generated citations."""
+    labels = []
+    for item in evidence:
+        tool = item["tool"]
+        if tool == "read_file":
+            labels.append("file: " + item["argument"])
+            continue
+        try:
+            records = json.loads(item["result"])
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(records, list):
+            continue
+        for record in records:
+            if not isinstance(record, dict):
+                continue
+            if tool == "recall_notes" and isinstance(record.get("id"), int):
+                labels.append("note: " + str(record["id"]))
+            elif tool in ("search_files", "search_index") and isinstance(record.get("path"), str):
+                labels.append("file: " + record["path"])
+    return list(dict.fromkeys(labels))
+
+
 class ResearchAssistant:
     def __init__(self, provider, model, workspace=None, memory=None, semantic=None):
         self.provider = provider

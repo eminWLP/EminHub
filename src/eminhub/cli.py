@@ -9,7 +9,7 @@ from .workspace import Workspace
 from .knowledge import search
 from .memory import Memory
 from .routing import Router
-from .assistant import ResearchAssistant
+from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
 
 def main():
@@ -154,6 +154,7 @@ def main():
                 return
             answer, evidence = assistant.answer(args.question, steps, approved=True)
             print(answer)
+            print("Sources:", json.dumps(source_labels(evidence), ensure_ascii=False))
         elif args.command == "gui":
             from .gui import launch
             if bool(args.index_db) != bool(args.embedding_model):

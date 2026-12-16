@@ -6,7 +6,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 from .chat import Chat
 from .memory import Memory
 from .routing import Router
-from .assistant import ResearchAssistant
+from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
 import json
 from .session import save_session, load_session
@@ -154,8 +154,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                     else:
                         answer, evidence = result
                         append("Research question: " + question)
-                        append("Sources: " + ", ".join(
-                            step["tool"] + " " + step["argument"] for step in evidence))
+                        append("Sources: " + ", ".join(source_labels(evidence)))
                         append("EminHub: " + answer)
 
                 background(lambda: assistant.answer(question, steps, approved=True), finished)
