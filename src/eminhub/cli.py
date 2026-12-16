@@ -28,6 +28,8 @@ def main():
     doctor = commands.add_parser("doctor", help="Check the local environment")
     doctor.add_argument("--root")
     doctor.add_argument("--index-db")
+    doctor.add_argument("--model", help="Run a local chat inference check with this model")
+    doctor.add_argument("--embedding-model", help="Run a local embedding inference check")
     for name in ("chat", "gui"):
         commands.add_parser(name).add_argument("--model")
         commands.choices[name].add_argument("--profile", help="Load local startup settings from JSON")
@@ -230,7 +232,7 @@ def main():
             return
         if args.command == "doctor":
             from .doctor import diagnose
-            report = diagnose(provider, args.root, args.index_db)
+            report = diagnose(provider, args.root, args.index_db, args.model, args.embedding_model)
             print(json.dumps(report, ensure_ascii=False, indent=2))
             if not report["ok"]:
                 parser.exit(1)

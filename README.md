@@ -36,6 +36,8 @@ Use `eminhub gui --language tr` for Turkish main window controls. Some
 dialogs and error messages remain in English.
 The `doctor` command checks Python, Tkinter, Ollama and installed models. It
 can also check a selected directory with `doctor --root DIRECTORY`.
+Use `doctor --model MODEL_NAME` for a short local chat inference check or
+`doctor --embedding-model MODEL_NAME` for an embedding check.
 
 ## Commands
 

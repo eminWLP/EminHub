@@ -5,15 +5,18 @@ import sys
 from pathlib import Path
 
 
-def diagnose(provider, root=None, index_database=None):
+def diagnose(provider, root=None, index_database=None, chat_model=None, embedding_model=None):
     checks = [
         {"name": "python", "ok": sys.version_info >= (3, 11),
          "detail": platform.python_version()},
         {"name": "tkinter", "ok": importlib.util.find_spec("tkinter") is not None,
          "detail": "Desktop interface availability"},
     ]
+    models = []
+    reachable = False
     try:
         models = provider.models()
+        reachable = True
         checks.append({"name": "ollama", "ok": True, "detail": "Local server is reachable"})
         checks.append({"name": "models", "ok": bool(models), "detail": models})
     except (OSError, RuntimeError, ValueError) as exc:
@@ -29,6 +32,22 @@ def diagnose(provider, root=None, index_database=None):
     if index_database is not None:
         path = Path(index_database).expanduser()
         checks.append({"name": "index", "ok": path.is_file(), "detail": str(path)})
+    for name, model in (("chat_inference", chat_model), ("embedding_inference", embedding_model)):
+        if not model:
+            continue
+        if not reachable or model not in models:
+            checks.append({"name": name, "ok": False, "detail": "Model is not available"})
+            continue
+        try:
+            if name == "chat_inference":
+                result = provider.chat(model, [{"role": "user", "content": "Reply with the word ready."}])
+                valid = isinstance(result, str) and bool(result.strip())
+            else:
+                result = provider.embed(model, ["EminHub diagnostic"])
+                valid = isinstance(result, list) and len(result) == 1 and bool(result[0])
+            checks.append({"name": name, "ok": valid, "detail": "Inference completed" if valid else "Empty response"})
+        except (OSError, RuntimeError, ValueError) as exc:
+            checks.append({"name": name, "ok": False, "detail": str(exc)})
     guidance = {
         "python": "Install Python 3.11 or newer.",
         "tkinter": "Install a Python distribution with Tkinter support.",
@@ -36,6 +55,8 @@ def diagnose(provider, root=None, index_database=None):
         "models": "Download a local model with ollama pull MODEL_NAME.",
         "workspace": "Select an existing directory with --root.",
         "index": "Build the index with eminhub index build before querying it.",
+        "chat_inference": "Check the chat model name and Ollama logs, then retry.",
+        "embedding_inference": "Check the embedding model name and Ollama logs, then retry.",
     }
     return {"ok": all(item["ok"] for item in checks), "checks": checks,
             "next_steps": [guidance[item["name"]] for item in checks if not item["ok"]]}
