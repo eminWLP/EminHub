@@ -68,6 +68,8 @@ def main():
     retrieval.add_argument("query")
     retrieval.add_argument("--limit", type=int, default=5)
     actions.add_parser("remove").add_argument("id", type=int)
+    actions.add_parser("export").add_argument("path")
+    actions.add_parser("import").add_argument("path")
     args = parser.parse_args()
     try:
         if args.command == "memory":
@@ -78,6 +80,10 @@ def main():
                 print(json.dumps(store.search(args.query, args.limit), ensure_ascii=False, indent=2))
             elif args.action == "retrieve":
                 print(json.dumps(store.retrieve(args.query, args.limit), ensure_ascii=False, indent=2))
+            elif args.action == "export":
+                print("Exported notes:", store.export(args.path))
+            elif args.action == "import":
+                print("Imported notes:", store.import_file(args.path))
             else:
                 print("Removed" if store.remove(args.id) else "Note not found")
             return

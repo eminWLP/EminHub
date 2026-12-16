@@ -1,7 +1,10 @@
 """Explicit local notes stored in SQLite."""
 from pathlib import Path
 from contextlib import closing, contextmanager
+import json
+import os
 import sqlite3
+import tempfile
 
 
 class Memory:
@@ -62,3 +65,63 @@ class Memory:
                 if row:
                     results.append(dict(row))
             return results
+
+    def export(self, path):
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                "SELECT id, content, created_at FROM notes ORDER BY id LIMIT 10001"
+            ).fetchall()
+        if len(rows) > 10000:
+            raise ValueError("Export exceeds 10000 notes")
+        raw = json.dumps({"version": 1, "notes": [dict(row) for row in rows]},
+                         ensure_ascii=False, indent=2).encode("utf-8")
+        if len(raw) > 4 * 1024 * 1024:
+            raise ValueError("Export exceeds 4 MiB")
+        destination = Path(path)
+        fd, temporary = tempfile.mkstemp(dir=destination.parent, prefix=".eminhub-notes-")
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(raw)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, destination)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+        return len(rows)
+
+    def import_file(self, path):
+        with Path(path).open("rb") as stream:
+            raw = stream.read(4 * 1024 * 1024 + 1)
+        if len(raw) > 4 * 1024 * 1024:
+            raise ValueError("Import exceeds 4 MiB")
+        data = json.loads(raw)
+        if (not isinstance(data, dict) or set(data) != {"version", "notes"}
+                or type(data["version"]) is not int or data["version"] != 1
+                or not isinstance(data["notes"], list)
+                or len(data["notes"]) > 10000):
+            raise ValueError("Invalid note backup")
+        for note in data["notes"]:
+            if (not isinstance(note, dict) or set(note) != {"id", "content", "created_at"}
+                    or type(note["id"]) is not int or note["id"] < 1
+                    or not isinstance(note["content"], str)
+                    or not note["content"].strip() or len(note["content"]) > 100000
+                    or not isinstance(note["created_at"], str)):
+                raise ValueError("Invalid note backup entry")
+        imported = 0
+        with self._connect() as connection:
+            for note in data["notes"]:
+                existing = connection.execute(
+                    "SELECT content, created_at FROM notes WHERE id = ?", (note["id"],)
+                ).fetchone()
+                if existing:
+                    if existing != (note["content"], note["created_at"]):
+                        raise ValueError("Note ID conflict: " + str(note["id"]))
+                    continue
+                connection.execute(
+                    "INSERT INTO notes(id,content,created_at) VALUES (?,?,?)",
+                    (note["id"], note["content"], note["created_at"]),
+                )
+                imported += 1
+        return imported

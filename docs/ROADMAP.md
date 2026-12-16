@@ -10,6 +10,7 @@
 - Read-only MCP server and connection guide
 - Core checks for path restrictions, approval, sessions and local endpoints
 - Explicit SQLite notes with local lexical ranking
+- Atomic JSON export and import for local note backups
 - Configurable local model routing in CLI and desktop chat
 - Portable Python archive builder and distribution smoke test
 - Bounded MCP input and JSON-RPC validation

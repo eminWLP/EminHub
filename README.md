@@ -84,12 +84,16 @@ contains plain text. Keep it in a private directory outside the repository.
 ```powershell
 .\.venv\Scripts\eminhub.exe memory --database C:\Private\eminhub.sqlite3 add "A note"
 .\.venv\Scripts\eminhub.exe memory --database C:\Private\eminhub.sqlite3 search "note"
+.\.venv\Scripts\eminhub.exe memory --database C:\Private\eminhub.sqlite3 export C:\Private\notes-backup.json
+.\.venv\Scripts\eminhub.exe memory --database C:\Private\restored.sqlite3 import C:\Private\notes-backup.json
 .\.venv\Scripts\eminhub.exe chat --model MODEL_NAME --memory-db C:\Private\eminhub.sqlite3
 ```
 
 In chat, use `/remember TEXT` to save a note, `/recall QUERY` to search,
 `/context QUERY` to attach matching notes to the next message, and
 `/forget ID` to delete a note. Attached notes are included in saved chats.
+Backups contain full note text. Import adds missing notes and stops without
+changes when a note ID already belongs to different content.
 
 ## Run core checks
 
