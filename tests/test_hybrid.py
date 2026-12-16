@@ -4,6 +4,7 @@ import unittest
 
 from eminhub.hybrid import hybrid_search
 from eminhub.workspace import Workspace
+from eminhub.assistant import ResearchAssistant, Step, source_labels
 
 
 class HybridTests(unittest.TestCase):
@@ -18,3 +19,11 @@ class HybridTests(unittest.TestCase):
             results = hybrid_search(Workspace(folder), Index(), "python")
             self.assertEqual(results[0]["sources"], ["text", "semantic"])
             self.assertEqual(results[1]["sources"], ["semantic"])
+            class Provider:
+                def chat(self, model, messages):
+                    return "answer"
+
+            assistant = ResearchAssistant(Provider(), "local", Workspace(folder), semantic=Index())
+            answer, evidence = assistant.answer("python", [Step("search_hybrid", "python")], approved=True)
+            self.assertEqual(answer, "answer")
+            self.assertIn("file: guide.txt", source_labels(evidence))
