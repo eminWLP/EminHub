@@ -105,6 +105,8 @@ file. It contains the full conversation as plain text.
 Use `eminhub session inspect chat.json` to view session metadata or
 `eminhub session export chat.json --output chat.md` to create a Markdown copy.
 Export requires a new output filename.
+The desktop Export chat button writes the current conversation to a new
+Markdown file without requiring a saved session first.
 Changing the selected model in the desktop interface keeps the current
 conversation. Use New chat to clear its history.
 

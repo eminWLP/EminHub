@@ -56,6 +56,11 @@ def load_session(path, provider):
 def export_markdown(source, destination):
     """Export a validated session to a new Markdown file."""
     chat = load_session(source, None)
+    export_chat_markdown(chat, destination)
+
+
+def export_chat_markdown(chat, destination):
+    validate_session(chat.model, chat.messages)
     content = ["# EminHub conversation", "", "Model: " + chat.model, ""]
     for message in chat.messages:
         content.extend(["## " + message["role"].title(), "", message["content"], ""])

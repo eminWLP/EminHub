@@ -14,7 +14,7 @@ from .suggest import suggest
 from .context import compact_notes, with_relevant_notes, file_context
 from .searx import Searx
 import json
-from .session import save_session, load_session
+from .session import save_session, load_session, export_chat_markdown
 from .workspace import Workspace
 
 
@@ -563,12 +563,26 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         for item in restored.messages:
             append(item["role"] + ": " + item["content"])
 
+    def export_chat():
+        if state["busy"] or state["chat"] is None:
+            return
+        filename = filedialog.asksaveasfilename(defaultextension=".md", filetypes=[("Markdown", "*.md")], parent=root)
+        if not filename:
+            return
+        try:
+            export_chat_markdown(state["chat"], filename)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror(tr("Export failed"), str(exc), parent=root)
+        else:
+            status.set("Exported: " + filename)
+
     ttk.Button(file_controls, text=tr("Workspace"), command=lambda: workspace_dialog(
         provider, model.get(), background, tr)).pack(side="left")
     ttk.Button(file_controls, text=tr("Attach file"), command=attach_file).pack(side="left", padx=8)
     ttk.Button(file_controls, text=tr("Attach files"), command=attach_files).pack(side="left")
     ttk.Button(file_controls, text=tr("Save chat"), command=save_chat).pack(side="left", padx=8)
     ttk.Button(file_controls, text=tr("Load chat"), command=load_chat).pack(side="left")
+    ttk.Button(controls, text=tr("Export chat"), command=export_chat).pack(side="left", padx=8)
 
     def save_settings():
         if state["busy"]:
