@@ -8,7 +8,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 from .chat import Chat, validate_context
 from .memory import Memory
 from .routing import Router
-from .assistant import ResearchAssistant, source_labels
+from .assistant import ResearchAssistant, evidence_summary
 from .semantic import SemanticIndex
 from .suggest import suggest
 from .context import compact_notes, with_relevant_notes, file_context
@@ -118,6 +118,19 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     file_controls = ttk.Frame(frame)
     file_controls.pack(fill="x")
     state = {"chat": None, "busy": False, "attachment": None, "models": [], "dirty": False}
+
+    pending = tk.StringVar()
+    def set_attachment(value):
+        state["attachment"] = value
+        pending.set(tr("Pending attachment") + " · " + str(value.get("name") or
+                    tr("Local notes" if "notes" in value else "Attach files")) if value else "")
+
+    def detach():
+        if not state["busy"]:
+            set_attachment(None)
+
+    ttk.Label(frame, textvariable=pending, wraplength=430).pack(anchor="w")
+    flow_button(file_controls, text=tr("Remove attachment"), command=detach)
 
     def export_backup():
         if state["busy"] or not (state["chat"] or notes):
@@ -258,7 +271,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             except (OSError, ValueError, sqlite3.Error) as exc:
                 messagebox.showerror(tr("Memory search failed"), str(exc), parent=root)
                 return
-        state["attachment"] = None
+        set_attachment(None)
         state["busy"] = True
         stop_stream.clear()
         if stream:
@@ -291,8 +304,9 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             status.set(tr("Ready" if not error and not result[1] else
                        "Session save failed" if not error else "Request failed"))
             if error and state["attachment"] is None:
-                state["attachment"] = original_attachment
-                entry.insert(0, msg)
+                set_attachment(original_attachment)
+                if not entry.get():
+                    entry.insert(0, msg)
             if stream:
                 append("Error: " + error if error else "")
             else:
@@ -327,7 +341,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                 return
         state["chat"] = empty
         state["dirty"] = False
-        state["attachment"] = None
+        set_attachment(None)
         status.set(tr("Ready"))
         log.configure(state="normal")
         log.delete("1.0", "end")
@@ -395,7 +409,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                     else:
                         answer, evidence = result
                         append("Research question: " + question)
-                        append("Sources: " + ", ".join(source_labels(evidence)))
+                        append(evidence_summary(evidence, tr))
                         append("EminHub: " + answer)
 
                 background(lambda: assistant.answer(question, steps, approved=True), finished)
@@ -570,7 +584,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             if state["attachment"] is not None:
                 if not messagebox.askyesno(tr("Replace attachment"), tr("Replace the pending attachment with these notes?"), parent=win):
                     return
-            state["attachment"] = {"notes": compact_notes([matches[selected[0]]])}
+            set_attachment({"notes": compact_notes([matches[selected[0]]])})
             status.set("Notes attached to next message")
             win.destroy()
 
@@ -632,7 +646,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             messagebox.showerror(tr("Attachment failed"), str(exc))
             return
         try:
-            state["attachment"] = validate_context({"name": path.name, "content": content})
+            set_attachment(validate_context({"name": path.name, "content": content}))
         except ValueError as exc:
             messagebox.showerror("Attachment failed", str(exc), parent=root)
             return
@@ -654,7 +668,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror(tr("Attachment failed"), str(exc), parent=root)
             return
-        state["attachment"] = attachment
+        set_attachment(attachment)
         status.set("Attached " + str(len(paths)) + " files")
 
     def save_chat():
@@ -689,6 +703,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror("Load failed", str(exc))
             return
+        set_attachment(None)
         state["chat"] = restored
         state["dirty"] = False
         model.set(restored.model)
@@ -790,6 +805,12 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     flow_button(file_controls, text=tr("Set startup profile"), command=lambda: save_settings(True))
     ttk.Label(frame, textvariable=status).pack(anchor="w")
     entry.bind("<Return>", lambda event: send())
+    root.bind("<Control-s>", lambda event: save_chat())
+    root.bind("<Control-o>", lambda event: load_chat())
+    root.bind("<Control-n>", lambda event: clear())
+    root.bind("<Control-l>", lambda event: entry.focus_set())
+    if stream:
+        root.bind("<Escape>", lambda event: stop_stream.set())
 
     def close():
         if state["busy"]:

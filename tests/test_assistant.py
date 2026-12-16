@@ -19,6 +19,14 @@ class FakeProvider:
 
 
 class AssistantTests(unittest.TestCase):
+    def test_source_warnings(self):
+        from eminhub.assistant import evidence_summary
+        self.assertIn("unverified", evidence_summary([]))
+        summary = evidence_summary([{"tool": "search_files", "result": '[{"path":"a.txt","line":3}]',
+                                     "truncated": True}])
+        self.assertIn("a.txt:3", summary)
+        self.assertIn("truncated", summary)
+
     def test_truncated_evidence_retains_source_identifiers(self):
         value = json.dumps([{"id": 4, "content": "x" * 10000}])
         bounded, truncated = bound_result(value, 100)

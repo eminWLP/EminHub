@@ -1,6 +1,10 @@
 """Desktop interface labels."""
 
 TR = {
+    "Pending attachment": "Bekleyen ek", "Remove attachment": "Eki kaldır",
+    "Sources": "Kaynaklar",
+    "No matching sources. Answer is unverified.": "Eşleşen kaynak yok. Yanıt doğrulanamadı.",
+    "Some source content was truncated.": "Kaynak içeriğinin bir kısmı kesildi.",
     "python": "Python", "tkinter": "Tkinter", "desktop": "Masaüstü", "ollama": "Ollama",
     "models": "Modeller", "workspace": "Çalışma alanı", "index": "Dizin",
     "Local server is reachable": "Yerel sunucuya erişilebiliyor", "Inference completed": "Çıkarım tamamlandı",

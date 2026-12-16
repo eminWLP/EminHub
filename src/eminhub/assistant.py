@@ -47,7 +47,7 @@ def parse_plan(raw):
     return result
 
 
-def source_labels(evidence):
+def source_labels(evidence, *, include_lines=False):
     """List actual source identifiers independently of model-generated citations."""
     labels = []
     for item in evidence:
@@ -67,10 +67,21 @@ def source_labels(evidence):
             if tool == "recall_notes" and isinstance(record.get("id"), int):
                 labels.append("note: " + str(record["id"]))
             elif tool in ("search_files", "ranked_search", "list_files", "search_index", "search_hybrid") and isinstance(record.get("path"), str):
-                labels.append("file: " + record["path"])
+                line = record.get("line") if include_lines else None
+                suffix = ":" + str(line) if type(line) is int and line > 0 else ""
+                labels.append("file: " + record["path"] + suffix)
             elif tool == "web_search" and isinstance(record.get("url"), str):
                 labels.append("web: " + record["url"])
     return list(dict.fromkeys(labels))
+
+
+def evidence_summary(evidence, translate=lambda text: text):
+    labels = source_labels(evidence, include_lines=True)
+    lines = [translate("Sources") + ": " + ", ".join(labels) if labels
+             else translate("No matching sources. Answer is unverified.")]
+    if any(item.get("truncated") for item in evidence):
+        lines.append(translate("Some source content was truncated."))
+    return "\n".join(lines)
 
 
 def bound_result(value, remaining):

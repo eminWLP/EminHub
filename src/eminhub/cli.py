@@ -10,7 +10,7 @@ from .workspace import Workspace, display_diff
 from .knowledge import search, ranked_search, list_files
 from .memory import Memory
 from .routing import Router
-from .assistant import ResearchAssistant, source_labels
+from .assistant import ResearchAssistant, evidence_summary
 from .semantic import SemanticIndex
 from .suggest import suggest
 from .context import compact_notes, with_relevant_notes, file_context
@@ -393,7 +393,7 @@ def main():
                 if sum(len(item["result"]) for item in evidence) >= 24000:
                     break
             print(answer)
-            print("Sources:", json.dumps(source_labels(evidence), ensure_ascii=False))
+            print(display_diff(evidence_summary(evidence)))
         elif args.command == "gui":
             from .gui import launch
             if args.auto_memory and not args.memory_db:
