@@ -3,6 +3,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from .chat import Chat
+from .session import save_session, load_session
 from .workspace import Workspace
 
 def launch(provider, initial_model=None):
@@ -78,7 +79,38 @@ def launch(provider, initial_model=None):
 
     ttk.Button(controls, text="Send", command=send).pack(side="left")
     ttk.Button(controls, text="New chat", command=clear).pack(side="left", padx=8)
+    def save_chat():
+        if state["busy"] or state["chat"] is None:
+            return
+        filename = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON", "*.json")])
+        if filename:
+            try:
+                save_session(filename, state["chat"])
+            except (OSError, ValueError) as exc:
+                messagebox.showerror("Save failed", str(exc))
+
+    def load_chat():
+        if state["busy"]:
+            return
+        filename = filedialog.askopenfilename(filetypes=[("JSON", "*.json")])
+        if not filename:
+            return
+        try:
+            restored = load_session(filename, provider)
+        except (OSError, ValueError, UnicodeError) as exc:
+            messagebox.showerror("Load failed", str(exc))
+            return
+        state["chat"] = restored
+        model.set(restored.model)
+        log.configure(state="normal")
+        log.delete("1.0", "end")
+        log.configure(state="disabled")
+        for item in restored.messages:
+            append(item["role"] + ": " + item["content"])
+
     ttk.Button(controls, text="Workspace", command=workspace_dialog).pack(side="left")
+    ttk.Button(controls, text="Save chat", command=save_chat).pack(side="left", padx=8)
+    ttk.Button(controls, text="Load chat", command=load_chat).pack(side="left")
     ttk.Label(frame, textvariable=status).pack(anchor="w")
     entry.bind("<Return>", lambda event: send())
     background(provider.models, loaded)
