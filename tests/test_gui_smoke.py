@@ -22,6 +22,50 @@ class GuiSmokeTests(unittest.TestCase):
         # Release Tk objects on the thread that created the interpreter.
         gc.collect()
 
+    def test_note_manager_deletes_only_selected_note(self):
+        from eminhub.memory import Memory
+        original = tk.Tk.mainloop
+        with tempfile.TemporaryDirectory() as folder:
+            database = Path(folder) / "notes.sqlite3"
+            notes = Memory(database)
+            notes.add("first")
+            notes.add("second")
+            errors = []
+
+            def find(widget, cls, label=None):
+                for child in widget.winfo_children():
+                    if isinstance(child, cls) and (label is None or child.cget("text") == label):
+                        return child
+                    result = find(child, cls, label)
+                    if result:
+                        return result
+
+            def short_mainloop(root):
+                def exercise():
+                    try:
+                        find(root, ttk.Button, "Find notes").invoke()
+                        find(root, ttk.Button, "Delete note").invoke()
+                    except Exception as exc:
+                        errors.append(exc)
+                    finally:
+                        root.quit()
+
+                root.after(100, exercise)
+                original(root)
+                for callback in root.tk.call("after", "info"):
+                    root.after_cancel(callback)
+                root.destroy()
+
+            try:
+                with (patch.object(tk.Tk, "mainloop", short_mainloop),
+                      patch.object(simpledialog, "askstring", return_value=""),
+                      patch.object(messagebox, "askyesno", return_value=True)):
+                    launch(Provider(), memory_db=database)
+            except tk.TclError:
+                self.skipTest("No desktop display available")
+            self.assertEqual(errors, [])
+            self.assertEqual([n["content"] for n in notes.search()], ["first"])
+
     def test_workspace_browser_opens_selected_file(self):
         try:
             root = tk.Tk()
