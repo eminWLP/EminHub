@@ -21,3 +21,21 @@ Masaüstündeki **Workspace** düğmesi tek bir metin dosyasının değişikliğ
 Konuşmayı otomatik kaydetmek için `eminhub gui --session C:\Private\chat.json` kullan. Bu dosya konuşmayı düz metin halinde saklar; özel bir konum seç. Not ve semantik dizin veritabanlarını da depo dışında tut.
 
 Modelin önerdiği komutlar otomatik çalıştırılmaz. Semantik arama ayrıca yerel bir embedding modeli gerektirir. Tam şartname karşılaştırması, gerçek model çıkarımı ve temiz Windows kurulum testi henüz tamamlanmadı. Ayrıntılar [ana belgede](../README.md) ve [yol haritasında](ROADMAP.md).
+
+## Masaüstü seçenekleri
+
+Türkçe düğmeler ve akışlı yanıt için paket kurulumundan sonra şu komutu kullan.
+
+```powershell
+eminhub gui --language tr --stream
+eminhub doctor --model MODEL_ADI
+```
+
+Çalışma alanı penceresinde dosyalara göz atabilir, arama yapabilir ve değişiklik
+farklarını inceleyebilirsin. Toplu önerilerde en fazla beş dosya seçilir.
+Sohbet ve not yedeklerini özel bir klasörde sakla. Profil kaydet düğmesiyle
+başlangıç ayarlarını JSON dosyasına yazabilirsin.
+
+GitHub Actions başarılı olduğunda `eminhub-windows-bundle` çıktısı Windows ZIP
+paketini içerir. Çıkardıktan sonra `start.cmd` dosyasını çalıştır. Python 3.11
+ve üzeri, masaüstü için Tkinter ve sohbet için Ollama gerekir.
