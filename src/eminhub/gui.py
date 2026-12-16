@@ -18,6 +18,7 @@ from .session import save_session, load_session
 from .workspace import Workspace
 from .locale import translator
 from .batch import propose_batch, apply_batch
+from .knowledge import list_files, ranked_search
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
            index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
@@ -538,6 +539,57 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
             editor.insert("1.0", data)
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror(tr("Read failed"), str(exc), parent=win)
+
+    def browse():
+        browser = tk.Toplevel(win)
+        browser.title(tr("Browse files"))
+        query = ttk.Entry(browser)
+        query.pack(fill="x")
+        results = tk.Listbox(browser, width=85, height=20, exportselection=False)
+        results.pack(fill="both", expand=True)
+        rows = []
+        generation = 0
+
+        def show(found, error, request):
+            if not browser.winfo_exists() or request != generation:
+                return
+            if error:
+                messagebox.showerror(tr("Read failed"), error, parent=browser)
+                return
+            rows[:] = found
+            results.delete(0, "end")
+            for row in rows:
+                suffix = "  (" + str(row["line"]) + ")" if "line" in row else ""
+                results.insert("end", row["path"] + suffix)
+
+        def search_files():
+            nonlocal generation
+            generation += 1
+            request = generation
+            value = query.get().strip()
+            work = (lambda: ranked_search(workspace, value, 20)) if value else (lambda: list_files(workspace))
+            if background:
+                background(work, lambda found, error: show(found, error, request))
+            else:
+                try:
+                    show(work(), None, request)
+                except (OSError, ValueError) as exc:
+                    show(None, str(exc), request)
+
+        def select_file(event=None):
+            selection = results.curselection()
+            if not selection:
+                return
+            path.delete(0, "end")
+            path.insert(0, rows[selection[0]]["path"])
+            browser.destroy()
+            load()
+
+        ttk.Button(browser, text=tr("Search files"), command=search_files).pack(side="left")
+        ttk.Button(browser, text=tr("Open selected"), command=select_file).pack(side="left")
+        query.bind("<Return>", lambda event: search_files())
+        results.bind("<Double-Button-1>", select_file)
+        search_files()
     def show_preview(proposal):
         if not proposal.diff:
             messagebox.showinfo(tr("Review"), tr("No text changes"), parent=win)
@@ -648,6 +700,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
         background(lambda: propose_batch(workspace, provider, model, paths, instruction), finished)
 
     ttk.Button(controls, text=tr("Load existing"), command=load).pack(side="left")
+    ttk.Button(controls, text=tr("Browse files"), command=browse).pack(side="left", padx=8)
     ttk.Button(controls, text=tr("Review change"), command=review).pack(side="left", padx=8)
     ttk.Button(controls, text=tr("Ask model"), command=model_suggestion).pack(side="left")
     ttk.Button(controls, text=tr("Batch suggestion"), command=batch_suggestion).pack(side="left")

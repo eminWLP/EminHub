@@ -13,6 +13,7 @@ TR = {
     "Load existing": "Dosyayı yükle", "Review change": "Değişikliği incele",
     "Ask model": "Modele sor",
     "Batch suggestion": "Toplu öneri",
+    "Browse files": "Dosyalara göz at", "Search files": "Dosya ara", "Open selected": "Seçileni aç",
     "Question": "Soru", "Research sources": "Araştırma kaynakları",
     "Include files from a selected workspace?": "Seçilen çalışma alanındaki dosyalar kullanılsın mı?",
     "Select workspace for local research": "Araştırma için çalışma alanını seç",
