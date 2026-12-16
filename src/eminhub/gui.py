@@ -626,13 +626,23 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
     path = ttk.Entry(win)
     path.pack(fill="x")
     editor = text_view(win)
+    baseline = {"content": ""}
     controls = ttk.Frame(win)
     controls.pack(fill="x")
-    def load():
+    def load(relative=None, line=None):
+        if (editor.get("1.0", "end-1c") != baseline["content"] and
+                not messagebox.askyesno(tr("Approve"), tr("Discard unsaved editor changes?"), parent=win)):
+            return
         try:
-            data = workspace.read(path.get())
-            editor.delete("1.0", "end")
-            editor.insert("1.0", data)
+            selected = relative or path.get()
+            data = workspace.read(selected)
+            path.delete(0, "end")
+            path.insert(0, selected)
+            set_view_text(editor, data)
+            baseline["content"] = data
+            if line:
+                editor.mark_set("insert", str(line) + ".0")
+                editor.see("insert")
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror(tr("Read failed"), str(exc), parent=win)
 
@@ -676,10 +686,9 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
             selection = results.curselection()
             if not selection:
                 return
-            path.delete(0, "end")
-            path.insert(0, rows[selection[0]]["path"])
+            row = rows[selection[0]]
             browser.destroy()
-            load()
+            load(row["path"], row.get("line"))
 
         ttk.Button(browser, text=tr("Search files"), command=search_files).pack(side="left")
         ttk.Button(browser, text=tr("Open selected"), command=select_file).pack(side="left")
@@ -700,6 +709,8 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
                 return
             try:
                 workspace.apply(proposal, approved=True)
+                if path.get() == proposal.relative and editor.get("1.0", "end-1c") == proposal.replacement:
+                    baseline["content"] = proposal.replacement
                 preview.destroy()
                 messagebox.showinfo(tr("Applied"), tr("File updated"), parent=win)
             except (OSError, ValueError) as exc:

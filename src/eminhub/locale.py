@@ -24,6 +24,7 @@ TR = {
         "Çalışma alanı metni yerel embedding modeline gönderilip dizin güncellensin mi?",
     "Select workspace for semantic index": "Semantik dizin için çalışma alanını seç",
     "Model unavailable": "Model kullanılamıyor", "Select a local model first": "Önce yerel bir model seç",
+    "Discard unsaved editor changes?": "Kaydedilmemiş düzenlemeler silinsin mi?",
     "Environment check": "Ortam denetimi", "Checking environment": "Ortam denetleniyor",
     "Replace the saved session with an empty chat?": "Kayıtlı oturum boş bir sohbetle değiştirilsin mi?",
     "Replace the autosaved session with this chat?": "Otomatik kayıt bu sohbetle değiştirilsin mi?",
