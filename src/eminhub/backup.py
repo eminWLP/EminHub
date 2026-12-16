@@ -68,7 +68,10 @@ def restore_backup(source, destination):
         names = [entry.filename for entry in entries]
         if (len(names) != len(set(names)) or "manifest.json" not in names
                 or not set(names) - {"manifest.json"} or set(names) - NAMES - {"manifest.json"}
-                or any(entry.file_size > LIMIT for entry in entries)):
+                or any(entry.file_size > LIMIT or entry.flag_bits & 1
+                       or entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+                       or (entry.filename == "manifest.json" and entry.file_size > 16384)
+                       for entry in entries)):
             raise ValueError("Invalid backup entries")
         data = {name: archive.read(name) for name in names}
     manifest = json.loads(data.pop("manifest.json"))

@@ -11,6 +11,15 @@ from eminhub.session import save_session, load_session
 
 
 class PortableBackupTests(unittest.TestCase):
+    def test_rejects_unsupported_compression(self):
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / "bad.zip"
+            with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_BZIP2) as out:
+                out.writestr("session.json", "{}")
+                out.writestr("manifest.json", "{}")
+            with self.assertRaisesRegex(ValueError, "Invalid backup entries"):
+                restore_backup(archive, Path(folder) / "target")
+
     def test_round_trip_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
