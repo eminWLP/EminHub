@@ -1,0 +1,24 @@
+from pathlib import Path
+import json
+import tempfile
+import unittest
+
+from eminhub.knowledge import ranked_search
+from eminhub.mcp_server import respond
+from eminhub.workspace import Workspace
+
+
+class RankedSearchTests(unittest.TestCase):
+    def test_ranks_multiple_terms_and_excludes_hidden_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "one.txt").write_text("python\npython install guide", encoding="utf-8")
+            (root / ".hidden.txt").write_text("python install guide", encoding="utf-8")
+            workspace = Workspace(root)
+            results = ranked_search(workspace, "python install", 2)
+            self.assertEqual(results[0]["line"], 2)
+            self.assertTrue(all(row["path"] == "one.txt" for row in results))
+            request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                       "params": {"name": "ranked_search", "arguments": {"query": "python install"}}}
+            response = respond(workspace, json.dumps(request))
+            self.assertEqual(json.loads(response["result"]["content"][0]["text"])[0]["line"], 2)

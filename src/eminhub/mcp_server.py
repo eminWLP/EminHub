@@ -2,7 +2,7 @@
 import json
 import sys
 from .workspace import Workspace
-from .knowledge import search
+from .knowledge import search, ranked_search
 from . import __version__
 
 TOOLS = [
@@ -14,6 +14,11 @@ TOOLS = [
                      "limit": {"type": "integer", "minimum": 1, "maximum": 100}},
                      "required": ["query"], "additionalProperties": False}},
 ]
+
+TOOLS.append({"name": "ranked_search", "description": "Rank workspace lines by query terms.",
+              "inputSchema": {"type": "object", "properties": {"query": {"type": "string"},
+                              "limit": {"type": "integer", "minimum": 1, "maximum": 20}},
+                              "required": ["query"], "additionalProperties": False}})
 
 MAX_LINE = 1024 * 1024
 
@@ -51,12 +56,14 @@ def respond(workspace, line):
                     if set(args) != {"path"} or not isinstance(args.get("path"), str):
                         raise ValueError("Invalid path")
                     value = workspace.read(args["path"])
-                elif name == "search_files":
+                elif name in ("search_files", "ranked_search"):
+                    maximum = 20 if name == "ranked_search" else 100
                     if (set(args) - {"query", "limit"} or not isinstance(args.get("query"), str)
                             or ("limit" in args and (type(args["limit"]) is not int
-                                                       or not 1 <= args["limit"] <= 100))):
+                                                       or not 1 <= args["limit"] <= maximum))):
                         raise ValueError("Invalid query")
-                    value = json.dumps(search(workspace, args["query"], args.get("limit", 20)), ensure_ascii=False)
+                    search_function = ranked_search if name == "ranked_search" else search
+                    value = json.dumps(search_function(workspace, args["query"], args.get("limit", 20)), ensure_ascii=False)
                 else:
                     raise ValueError("Unknown tool")
                 result = {"content": [{"type": "text", "text": value}]}

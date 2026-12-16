@@ -45,6 +45,9 @@ can also check a selected directory with `doctor --root DIRECTORY`.
 
 The MCP command communicates over standard input and output. Configure an MCP client to launch the executable with `mcp --root` and the selected directory. The server exposes read and search tools.
 
+Use `eminhub search --root DIRECTORY --ranked "python install"` to rank
+matching lines by query terms. The MCP server also exposes `ranked_search`.
+
 ## Workspace changes
 
 Open Workspace in the desktop interface and select a directory. Enter a relative file path, load the file or enter replacement text, then review the diff. Approval applies the displayed replacement. A changed source file requires a new review.

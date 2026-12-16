@@ -1,10 +1,55 @@
 """Bounded text search in a user-selected workspace."""
 import os
 from pathlib import Path
+from .retrieval import tokens, rank_notes
 from .workspace import Workspace, LIMIT
 
 EXTENSIONS = {".md", ".txt", ".py", ".json", ".toml", ".yaml", ".yml"}
 EXCLUDED = {".git", ".venv", "venv", "node_modules", "__pycache__", ".obsidian"}
+
+def ranked_search(workspace, query, limit=10):
+    """Rank matching lines across eligible workspace files."""
+    if not isinstance(query, str) or not 0 < len(query.strip()) <= 4096:
+        raise ValueError("Query must contain 1 to 4096 characters")
+    terms = set(tokens(query))
+    candidates = []
+    visited = 0
+    for directory, dirs, files in os.walk(workspace.root, followlinks=False):
+        base = Path(directory)
+        dirs[:] = sorted(name for name in dirs if not name.startswith(".") and name.lower() not in EXCLUDED
+                         and _allowed(workspace, base / name))
+        for name in sorted(files):
+            visited += 1
+            if visited > 10000:
+                break
+            path = base / name
+            if name.startswith(".") or path.suffix.lower() not in EXTENSIONS:
+                continue
+            relative = str(path.relative_to(workspace.root))
+            try:
+                content = workspace.read(relative)
+            except (OSError, ValueError, UnicodeError):
+                continue
+            for number, line in enumerate(content.splitlines(), 1):
+                if terms.intersection(tokens(line)):
+                    candidates.append({"id": len(candidates) + 1, "content": line[:2000],
+                                       "path": relative, "line": number})
+                    if len(candidates) >= 10000:
+                        break
+            if len(candidates) >= 10000:
+                break
+        if len(candidates) >= 10000 or visited > 10000:
+            break
+    return [{"path": row["path"], "line": row["line"], "text": row["content"][:500]}
+            for row in rank_notes(query, candidates, min(limit, 20))]
+
+
+def _allowed(workspace, path):
+    try:
+        workspace.path(str(path.relative_to(workspace.root)))
+        return True
+    except (OSError, ValueError):
+        return False
 
 def search(workspace: Workspace, query: str, limit: int = 20):
     if not query.strip():
