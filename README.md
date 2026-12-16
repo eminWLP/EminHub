@@ -56,6 +56,12 @@ eligible paths and sizes without reading file contents.
 
 ## Workspace changes
 
+Create a backup before editing with
+`eminhub checkpoint create --root DIRECTORY --output BACKUP.json a.txt b.txt`.
+Store the backup outside the workspace. Review restoration with
+`eminhub checkpoint restore --root DIRECTORY BACKUP.json --dry-run`.
+Remove `--dry-run` to approve the displayed changes.
+
 Open Workspace in the desktop interface and select a directory. Enter a relative file path, load the file or enter replacement text, then review the diff. Approval applies the displayed replacement. A changed source file requires a new review.
 
 For terminal review, prepare a UTF-8 replacement file and run

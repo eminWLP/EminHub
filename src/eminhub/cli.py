@@ -19,6 +19,7 @@ from .profile import apply_profile
 from .batch import propose_batch, apply_batch
 from .hybrid import hybrid_search
 from .evaluate import evaluate
+from .checkpoint import create_checkpoint, restore_proposals
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -113,6 +114,16 @@ def main():
     batch.add_argument("--paths", nargs="+", required=True)
     batch.add_argument("--dry-run", action="store_true")
     batch.add_argument("instruction")
+    checkpoint = commands.add_parser("checkpoint", help="Create or review a local workspace backup")
+    checkpoint_actions = checkpoint.add_subparsers(dest="action", required=True)
+    create = checkpoint_actions.add_parser("create")
+    create.add_argument("--root", required=True)
+    create.add_argument("--output", required=True)
+    create.add_argument("paths", nargs="+")
+    restore = checkpoint_actions.add_parser("restore")
+    restore.add_argument("--root", required=True)
+    restore.add_argument("source")
+    restore.add_argument("--dry-run", action="store_true")
     memory = commands.add_parser("memory")
     memory.add_argument("--database", required=True, help="Local SQLite file")
     actions = memory.add_subparsers(dest="action", required=True)
@@ -128,6 +139,21 @@ def main():
     actions.add_parser("import").add_argument("path")
     args = parser.parse_args()
     try:
+        if args.command == "checkpoint":
+            workspace = Workspace(args.root)
+            if args.action == "create":
+                print("Created:", create_checkpoint(workspace, args.paths, args.output))
+                return
+            proposals = restore_proposals(workspace, args.source)
+            for proposal in proposals:
+                print(proposal.diff or ("No changes: " + proposal.relative))
+            if args.dry_run or not any(p.diff for p in proposals):
+                return
+            if input("Apply displayed restore? Type APPLY: ").strip() == "APPLY":
+                print("Applied:", json.dumps(apply_batch(workspace, proposals, approved=True)))
+            else:
+                print("Cancelled")
+            return
         if args.command == "session":
             from .session import load_session, export_markdown
             if args.action == "inspect":
