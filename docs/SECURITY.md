@@ -1,0 +1,20 @@
+# Security baseline
+
+EminHub is a local-first application. Local execution does not remove security risk: local files and model output are untrusted inputs.
+
+## Initial boundaries
+
+- Bind local services to loopback by default.
+- Never execute model-generated commands or code automatically.
+- Treat model output as suggestions. File changes require explicit user review and approval.
+- Keep connected knowledge sources read-only in the initial milestone.
+- Do not store credentials in the repository; do not log prompts or file contents by default.
+- Apply strict timeouts and bounded response sizes to local model calls.
+
+## File access
+
+Any future workspace access must resolve requested paths against an explicitly selected root, reject traversal and symlinks escaping that root, and show a diff before writes. Approval must apply to the exact proposed diff; changes after approval require renewed approval.
+
+## Threat model to refine
+
+Threats include prompt injection in files, malicious or malformed model output, accidental data disclosure, unsafe path handling, and local network exposure. The architecture document should refine mitigations before enabling file-writing tools.
