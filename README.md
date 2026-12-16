@@ -85,5 +85,8 @@ Create a JSON file containing installed Ollama model names, for example
 `{"general":"llama3.2","code":"qwen2.5-coder","research":"llama3.2"}`.
 Preview a selection with `eminhub route --config routes.json "Python code"`.
 Use `eminhub chat --route-config routes.json` to select a model for each message.
+The desktop interface supports the same configuration with
+`eminhub gui --route-config routes.json`. Routed conversations retain their history
+when the selected model changes.
 Routing uses keyword matching and falls back to the configured general model if
 the specialist is unavailable. Model names must match `ollama list`.

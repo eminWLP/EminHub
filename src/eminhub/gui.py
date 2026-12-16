@@ -5,10 +5,12 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from .chat import Chat
 from .memory import Memory
+from .routing import Router
 from .session import save_session, load_session
 from .workspace import Workspace
 
-def launch(provider, initial_model=None, memory_db=None):
+def launch(provider, initial_model=None, memory_db=None, route_config=None):
+    router = Router.load(route_config) if route_config else None
     root = tk.Tk()
     root.title("EminHub")
     root.geometry("850x620")
@@ -27,7 +29,7 @@ def launch(provider, initial_model=None, memory_db=None):
     entry.pack(fill="x")
     controls = ttk.Frame(frame)
     controls.pack(fill="x", pady=8)
-    state = {"chat": None, "busy": False, "attachment": None}
+    state = {"chat": None, "busy": False, "attachment": None, "models": []}
     notes = Memory(memory_db) if memory_db else None
 
     def append(text):
@@ -49,6 +51,7 @@ def launch(provider, initial_model=None, memory_db=None):
         threading.Thread(target=run, daemon=True).start()
 
     def loaded(models, error):
+        state["models"] = models or []
         status.set(error or ("Ready" if models else "No local models found"))
         if models:
             selector["values"] = models
@@ -57,11 +60,20 @@ def launch(provider, initial_model=None, memory_db=None):
 
     def send():
         msg = entry.get().strip()
-        if state["busy"] or not msg or not model.get():
+        if state["busy"] or not msg or (not router and not model.get()):
             return
-        if state["chat"] is None or state["chat"].model != model.get():
-            state["chat"] = Chat(model.get(), provider)
+        selected = model.get()
+        if router:
+            try:
+                selected = router.select(msg, state["models"]).model
+            except ValueError as exc:
+                messagebox.showerror("Routing failed", str(exc), parent=root)
+                return
+            model.set(selected)
+        if state["chat"] is None or (not router and state["chat"].model != selected):
+            state["chat"] = Chat(selected, provider)
         chat = state["chat"]
+        chat.model = selected
         attachment = state["attachment"]
         state["attachment"] = None
         state["busy"] = True
