@@ -60,7 +60,7 @@ def validate_session_payload(raw):
     validate_session(payload.get("model"), payload.get("messages"))
 
 
-def restore_backup(source, destination):
+def read_backup(source):
     if Path(source).stat().st_size > 12 * 1024 * 1024:
         raise ValueError("Backup archive exceeds size limit")
     with zipfile.ZipFile(source) as archive:
@@ -86,6 +86,23 @@ def restore_backup(source, destination):
             path = Path(folder) / "notes.json"
             path.write_bytes(data["notes.json"])
             Memory(Path(folder) / "validate.sqlite3").import_file(path)
+    return data
+
+
+def inspect_backup(source):
+    """Validate a backup and summarize it without creating a restore destination."""
+    data = read_backup(source)
+    result = {"version": 1, "files": sorted(data)}
+    if "session.json" in data:
+        session = json.loads(data["session.json"])
+        result["messages"] = len(session["messages"])
+    if "notes.json" in data:
+        result["notes"] = len(json.loads(data["notes.json"])["notes"])
+    return result
+
+
+def restore_backup(source, destination):
+    data = read_backup(source)
     target = Path(destination)
     target.mkdir(parents=False, exist_ok=False)
     written = []

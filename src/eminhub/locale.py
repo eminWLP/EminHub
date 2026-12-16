@@ -1,6 +1,7 @@
 """Desktop interface labels."""
 
 TR = {
+    "Restore this backup?": "Bu yedek geri yüklensin mi?",
     "Profile": "Profil", "Response stopped": "Yanıt durduruldu",
     "Index stopped": "Dizin oluşturma durduruldu", "Index incomplete": "Dizin henüz tamamlanmadı",
     "Preparing research plan": "Araştırma planı hazırlanıyor",

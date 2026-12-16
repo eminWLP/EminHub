@@ -124,6 +124,8 @@ def main():
     backup_create.add_argument("--output", required=True)
     backup_create.add_argument("--session")
     backup_create.add_argument("--notes")
+    backup_inspect = backup_actions.add_parser("inspect")
+    backup_inspect.add_argument("source")
     backup_restore = backup_actions.add_parser("restore")
     backup_restore.add_argument("source")
     backup_restore.add_argument("--directory", required=True, help="New destination directory")
@@ -198,10 +200,14 @@ def main():
             return
         if args.command == "backup":
             import zipfile
-            from .backup import create_backup, restore_backup
+            from .backup import create_backup, restore_backup, inspect_backup
             try:
-                files = (create_backup(args.output, session=args.session, notes=args.notes)
-                         if args.action == "create" else restore_backup(args.source, args.directory))
+                if args.action == "create":
+                    files = create_backup(args.output, session=args.session, notes=args.notes)
+                elif args.action == "inspect":
+                    files = inspect_backup(args.source)
+                else:
+                    files = restore_backup(args.source, args.directory)
             except (zipfile.BadZipFile, KeyError) as exc:
                 raise ValueError("Invalid backup archive") from exc
             print(json.dumps(files, ensure_ascii=False))

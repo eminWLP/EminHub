@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import zipfile
 
-from eminhub.backup import create_backup, restore_backup
+from eminhub.backup import create_backup, restore_backup, inspect_backup
 from eminhub.chat import Chat
 from eminhub.memory import Memory
 from eminhub.session import save_session, load_session
@@ -32,6 +32,8 @@ class PortableBackupTests(unittest.TestCase):
             archive = root / "backup.zip"
             self.assertEqual(create_backup(archive, session=session, notes=notes),
                              ["notes.json", "session.json"])
+            self.assertEqual(inspect_backup(archive), {"version": 1, "files": ["notes.json", "session.json"],
+                                                       "messages": 1, "notes": 1})
             with self.assertRaises(FileExistsError):
                 create_backup(archive, session=session)
             target = root / "restored"

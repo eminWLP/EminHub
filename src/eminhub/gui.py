@@ -165,7 +165,12 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         try:
             if Path(name).name != name or name in (".", "..") or ":" in name:
                 raise ValueError("Enter a folder name without a path")
-            from .backup import restore_backup
+            from .backup import restore_backup, inspect_backup
+            summary = inspect_backup(source)
+            if not messagebox.askyesno(tr("Approve"),
+                                       tr("Restore this backup?") + "\n" + json.dumps(summary, indent=2),
+                                       parent=root):
+                return
             restore_backup(source, Path(parent) / name)
             messagebox.showinfo(tr("Backup"), tr("Backup restored"), parent=root)
         except (OSError, ValueError, sqlite3.Error, zipfile.BadZipFile) as exc:
