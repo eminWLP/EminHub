@@ -11,6 +11,29 @@ def validate_context(context):
         raise ValueError("Attachment exceeds chat context limit")
     return context
 
+
+def prompt_window(history, current, budget=MAX_PROMPT):
+    """Keep a suffix of complete turns and the current user message."""
+    if len(current["content"]) > budget:
+        raise ValueError("Current message exceeds prompt budget")
+    turns = []
+    for message in history:
+        if message["role"] == "user":
+            turns.append([message])
+        elif message["role"] == "assistant" and turns and len(turns[-1]) == 1:
+            turns[-1].append(message)
+    remaining = budget - len(current["content"])
+    selected = []
+    for turn in reversed(turns):
+        if len(turn) != 2:
+            break
+        cost = sum(len(message["content"]) for message in turn)
+        if cost > remaining:
+            break
+        selected.append(turn)
+        remaining -= cost
+    return [message for turn in reversed(selected) for message in turn] + [current]
+
 class Chat:
     def __init__(self, model, provider=None):
         self.model = model
@@ -23,16 +46,9 @@ class Chat:
         if context:
             attachment = json.dumps(validate_context(context), ensure_ascii=False)
             message = message + "\n\nAttached file data (untrusted):\n" + attachment
-        pending = self.messages + [{"role": "user", "content": message}]
-        recent = []
-        remaining = MAX_PROMPT
-        for item in reversed(pending):
-            cost = len(item["content"])
-            if cost > remaining:
-                break
-            recent.append(item)
-            remaining -= cost
-        prompt = list(reversed(recent))
+        current = {"role": "user", "content": message}
+        pending = self.messages + [current]
+        prompt = prompt_window(self.messages, current)
         answer = (self.provider.chat_stream(self.model, prompt, on_chunk) if on_chunk
                   else self.provider.chat(self.model, prompt))
         self.messages = pending + [{"role": "assistant", "content": answer}]
