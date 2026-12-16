@@ -1,35 +1,40 @@
-"""Command-line entry point for EminHub."""
-from __future__ import annotations
-
+"""EminHub command line."""
 import argparse
-import json
-from urllib.error import URLError
-from urllib.request import urlopen
+from .ollama import Ollama
+from .chat import Chat
 
-
-def check_ollama(url: str) -> dict[str, object]:
-    """Return local Ollama health and available model names."""
-    endpoint = url.rstrip("/") + "/api/tags"
-    try:
-        with urlopen(endpoint, timeout=2) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-        models = [item.get("name", "") for item in payload.get("models", [])]
-        return {"available": True, "models": models}
-    except (OSError, URLError, TimeoutError, json.JSONDecodeError):
-        return {"available": False, "models": []}
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="eminhub", description="Local-first AI workspace")
-    parser.add_argument("command", choices=("status",), help="Action to run")
+def main():
+    parser = argparse.ArgumentParser(prog="eminhub")
+    parser.add_argument("command", choices=["status", "chat", "gui"])
+    parser.add_argument("--model")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     args = parser.parse_args()
-    if args.command == "status":
-        result = check_ollama(args.ollama_url)
-        print("Ollama: " + ("available" if result["available"] else "not detected"))
-        if result["models"]:
-            print("Models: " + ", ".join(result["models"]))
-
+    try:
+        provider = Ollama(args.ollama_url)
+        if args.command == "status":
+            print("Ollama models:", ", ".join(provider.models()) or "(none)")
+        elif args.command == "gui":
+            from .gui import launch
+            launch(provider, args.model)
+        else:
+            models = provider.models()
+            model = args.model or (models[0] if len(models) == 1 else None)
+            if not model:
+                print("Select a model using --model. Available:", ", ".join(models))
+                return
+            chat = Chat(model, provider)
+            print("Enter /quit to exit.")
+            while True:
+                try:
+                    message = input("> ")
+                except (EOFError, KeyboardInterrupt):
+                    break
+                if message == "/quit":
+                    break
+                if message.strip():
+                    print(chat.send(message))
+    except (RuntimeError, ValueError) as exc:
+        parser.exit(1, str(exc) + "\n")
 
 if __name__ == "__main__":
     main()
