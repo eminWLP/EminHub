@@ -1,0 +1,136 @@
+"""Desktop interface for local chat and reviewed text changes."""
+import threading
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from .chat import Chat
+from .workspace import Workspace
+
+def launch(provider, initial_model=None):
+    root = tk.Tk()
+    root.title("EminHub")
+    root.geometry("850x620")
+    frame = ttk.Frame(root, padding=12)
+    frame.pack(fill="both", expand=True)
+    bar = ttk.Frame(frame)
+    bar.pack(fill="x")
+    ttk.Label(bar, text="Model").pack(side="left")
+    model = tk.StringVar(value=initial_model or "")
+    selector = ttk.Combobox(bar, textvariable=model, state="readonly", width=32)
+    selector.pack(side="left", padx=8)
+    status = tk.StringVar(value="Loading models")
+    log = tk.Text(frame, state="disabled", wrap="word")
+    log.pack(fill="both", expand=True, pady=10)
+    entry = ttk.Entry(frame)
+    entry.pack(fill="x")
+    controls = ttk.Frame(frame)
+    controls.pack(fill="x", pady=8)
+    state = {"chat": None, "busy": False}
+
+    def append(text):
+        log.configure(state="normal")
+        log.insert("end", text + "\n\n")
+        log.see("end")
+        log.configure(state="disabled")
+
+    def background(work, done):
+        def run():
+            try:
+                value, error = work(), None
+            except Exception as exc:
+                value, error = None, str(exc)
+            try:
+                root.after(0, lambda: done(value, error))
+            except tk.TclError:
+                pass
+        threading.Thread(target=run, daemon=True).start()
+
+    def loaded(models, error):
+        status.set(error or ("Ready" if models else "No local models found"))
+        if models:
+            selector["values"] = models
+            if not model.get():
+                model.set(models[0])
+
+    def send():
+        msg = entry.get().strip()
+        if state["busy"] or not msg or not model.get():
+            return
+        if state["chat"] is None or state["chat"].model != model.get():
+            state["chat"] = Chat(model.get(), provider)
+        chat = state["chat"]
+        state["busy"] = True
+        entry.delete(0, "end")
+        append("You: " + msg)
+        status.set("Generating")
+        def done(answer, error):
+            state["busy"] = False
+            status.set("Ready" if not error else "Request failed")
+            append("Error: " + error if error else "EminHub: " + answer)
+        background(lambda: chat.send(msg), done)
+
+    def clear():
+        if state["busy"]:
+            return
+        state["chat"] = None
+        log.configure(state="normal")
+        log.delete("1.0", "end")
+        log.configure(state="disabled")
+
+    ttk.Button(controls, text="Send", command=send).pack(side="left")
+    ttk.Button(controls, text="New chat", command=clear).pack(side="left", padx=8)
+    ttk.Button(controls, text="Workspace", command=workspace_dialog).pack(side="left")
+    ttk.Label(frame, textvariable=status).pack(anchor="w")
+    entry.bind("<Return>", lambda event: send())
+    background(provider.models, loaded)
+    root.mainloop()
+
+def workspace_dialog():
+    folder = filedialog.askdirectory(title="Select workspace")
+    if not folder:
+        return
+    workspace = Workspace(folder)
+    win = tk.Toplevel()
+    win.title("Review workspace change")
+    win.geometry("760x540")
+    ttk.Label(win, text="Relative file path").pack(anchor="w")
+    path = ttk.Entry(win)
+    path.pack(fill="x")
+    editor = tk.Text(win, wrap="none")
+    editor.pack(fill="both", expand=True)
+    controls = ttk.Frame(win)
+    controls.pack(fill="x")
+    def load():
+        try:
+            data = workspace.read(path.get())
+            editor.delete("1.0", "end")
+            editor.insert("1.0", data)
+        except (OSError, ValueError, UnicodeError) as exc:
+            messagebox.showerror("Read failed", str(exc), parent=win)
+    def review():
+        try:
+            proposal = workspace.propose(path.get(), editor.get("1.0", "end-1c"))
+        except (OSError, ValueError, UnicodeError) as exc:
+            messagebox.showerror("Proposal failed", str(exc), parent=win)
+            return
+        if not proposal.diff:
+            messagebox.showinfo("Review", "No text changes", parent=win)
+            return
+        preview = tk.Toplevel(win)
+        preview.title("Review " + proposal.relative)
+        preview.geometry("760x480")
+        display = tk.Text(preview, wrap="none")
+        display.pack(fill="both", expand=True)
+        display.insert("1.0", proposal.diff)
+        display.configure(state="disabled")
+        def apply():
+            if not messagebox.askyesno("Approve", "Apply this displayed change?", parent=preview):
+                return
+            try:
+                workspace.apply(proposal, approved=True)
+                preview.destroy()
+                messagebox.showinfo("Applied", "File updated", parent=win)
+            except (OSError, ValueError) as exc:
+                messagebox.showerror("Apply failed", str(exc), parent=preview)
+        ttk.Button(preview, text="Approve and apply", command=apply).pack()
+    ttk.Button(controls, text="Load existing", command=load).pack(side="left")
+    ttk.Button(controls, text="Review change", command=review).pack(side="left", padx=8)
