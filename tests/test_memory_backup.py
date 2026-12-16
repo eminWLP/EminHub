@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 from contextlib import closing
 import sqlite3
 import tempfile
@@ -44,4 +45,12 @@ class MemoryBackupTests(unittest.TestCase):
             store.add("Keep this")
             with self.assertRaises(ValueError):
                 store.export(database)
+            self.assertEqual(store.search()[0]["content"], "Keep this")
+            alias = Path(folder) / "alias.json"
+            try:
+                os.link(database, alias)
+            except OSError:
+                return
+            with self.assertRaises(ValueError):
+                store.export(alias)
             self.assertEqual(store.search()[0]["content"], "Keep this")

@@ -68,7 +68,7 @@ class Memory:
 
     def export(self, path):
         destination = Path(path).expanduser().resolve()
-        if destination == self.database:
+        if destination == self.database or (destination.exists() and os.path.samefile(destination, self.database)):
             raise ValueError("Backup path must differ from the notes database")
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
