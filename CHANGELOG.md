@@ -11,6 +11,8 @@
   and limits for individual model responses.
 - Bounded manual note and file attachments before sending; clarified session
   save failures and environment diagnostics.
+- Rejected Windows device names and ambiguous trailing dots or spaces in
+  workspace paths.
 
 ## 0.2.0 — 2026-12-16
 
