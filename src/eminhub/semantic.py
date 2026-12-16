@@ -84,7 +84,7 @@ class SemanticIndex:
                     continue
                 yield relative
 
-    def build(self):
+    def build(self, progress=None):
         updated = 0
         scanned = 0
         skipped = 0
@@ -115,6 +115,8 @@ class SemanticIndex:
                         db.execute("DELETE FROM chunks WHERE path = ?", (path,))
                     continue
                 vectors = []
+                if progress:
+                    progress({"path": path, "chunks": len(pieces), "status": "embedding"})
                 for start in range(0, len(pieces), 8):
                     vectors.extend(self.provider.embed(self.model, [piece for _, piece in pieces[start:start + 8]]))
                 if len(vectors) != len(pieces):
@@ -133,6 +135,8 @@ class SemanticIndex:
                         for ordinal, ((line, piece), vector) in enumerate(zip(pieces, vectors))
                     ])
                 updated += 1
+                if progress:
+                    progress({"path": path, "chunks": len(pieces), "status": "indexed"})
             complete = complete and self._scan_complete
             if complete:
                 stored = {row[0] for row in db.execute("SELECT DISTINCT path FROM chunks")}

@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import sqlite3
+import sys
 from .ollama import Ollama
 from .chat import Chat
 from .workspace import Workspace
@@ -159,7 +160,8 @@ def main():
         if args.command == "index":
             semantic_index = SemanticIndex(Workspace(args.root), args.database, provider, args.model)
             if args.action == "build":
-                print(json.dumps(semantic_index.build(), ensure_ascii=False))
+                print(json.dumps(semantic_index.build(progress=lambda event: print(
+                    json.dumps(event, ensure_ascii=False), file=sys.stderr)), ensure_ascii=False))
             else:
                 if not args.text:
                     raise ValueError("Query requires --text")

@@ -26,7 +26,9 @@ class SemanticTests(unittest.TestCase):
             (root / "plants.txt").write_text("Garden watering", encoding="utf-8")
             provider = FakeEmbedder()
             index = SemanticIndex(Workspace(root), Path(folder) / "index.sqlite3", provider, "embedding")
-            self.assertEqual(index.build()["updated_files"], 2)
+            events = []
+            self.assertEqual(index.build(events.append)["updated_files"], 2)
+            self.assertEqual([event["status"] for event in events].count("indexed"), 2)
             count = provider.calls
             self.assertEqual(index.build()["updated_files"], 0)
             self.assertEqual(provider.calls, count)
