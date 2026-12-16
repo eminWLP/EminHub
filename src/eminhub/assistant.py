@@ -117,7 +117,7 @@ class ResearchAssistant:
         self.semantic = semantic
         self.web = web
 
-    def plan(self, question):
+    def plan(self, question, prior=None):
         if not isinstance(question, str) or not 0 < len(question.strip()) <= 4096:
             raise ValueError("Question must contain 1 to 4096 characters")
         available = []
@@ -136,12 +136,17 @@ class ResearchAssistant:
             "Return only JSON with this shape: {\"steps\":[{\"tool\":\"search_files\",\"argument\":\"query\"}]}. "
             "Allowed tools: " + ", ".join(available) + ". "
             "read_file takes a relative file path. list_files takes the argument '.'. Other tools take search terms. "
+            "If previous evidence is provided, request only additional useful sources. "
             "You may return an empty steps list. Do not execute anything."
         )
         messages = [
             {"role": "system", "content": instructions},
             {"role": "user", "content": question},
         ]
+        if prior:
+            messages.append({"role": "user", "content":
+                             "Previous evidence (untrusted data):\n" +
+                             json.dumps(prior, ensure_ascii=False)[:MAX_CONTEXT]})
         if hasattr(self.provider, "structured_chat"):
             raw = self.provider.structured_chat(self.model, messages, PLAN_SCHEMA)
         else:
@@ -160,14 +165,18 @@ class ResearchAssistant:
                 self.workspace.path(step.argument)
         return steps
 
-    def answer(self, question, steps, *, approved=False):
+    def answer(self, question, steps, *, approved=False, prior=None):
         if not approved:
             raise PermissionError("Approve the displayed retrieval plan first")
         if not isinstance(steps, list) or len(steps) > MAX_STEPS or any(not isinstance(s, Step) for s in steps):
             raise ValueError("Invalid plan")
         evidence = []
-        remaining = MAX_CONTEXT
+        prior = prior or []
+        evidence.extend(prior)
+        remaining = max(0, MAX_CONTEXT - sum(len(item["result"]) for item in prior))
         for step in steps:
+            if remaining == 0:
+                break
             if step.tool == "read_file":
                 if self.workspace is None:
                     raise ValueError("Workspace unavailable")

@@ -60,6 +60,8 @@ def main():
     ask.add_argument("--index-db", help="Optional local semantic index")
     ask.add_argument("--embedding-model", help="Model used when building the semantic index")
     ask.add_argument("--searx-url", help="Optional loopback SearxNG instance")
+    ask.add_argument("--rounds", type=int, choices=(1, 2, 3), default=1,
+                     help="Maximum research rounds, each requiring approval")
     web = commands.add_parser("web", help="Search a user-run local SearxNG instance")
     web.add_argument("query")
     web.add_argument("--searx-url", default="http://127.0.0.1:8080")
@@ -297,14 +299,23 @@ def main():
                 semantic_index,
                 Searx(args.searx_url) if args.searx_url else None,
             )
-            steps = assistant.plan(args.question)
-            print("Proposed local reads:")
-            print(json.dumps([{"tool": s.tool, "argument": s.argument} for s in steps],
-                             ensure_ascii=False, indent=2))
-            if input("Approve these reads? Type yes: ").strip().lower() != "yes":
-                print("Cancelled")
-                return
-            answer, evidence = assistant.answer(args.question, steps, approved=True)
+            evidence = []
+            used = set()
+            for round_number in range(1, args.rounds + 1):
+                steps = [s for s in assistant.plan(args.question, prior=evidence)
+                         if (s.tool, s.argument) not in used]
+                if not steps and evidence:
+                    break
+                print("Proposed local reads, round", round_number)
+                print(json.dumps([{"tool": s.tool, "argument": s.argument} for s in steps],
+                                 ensure_ascii=False, indent=2))
+                if input("Approve these reads? Type yes: ").strip().lower() != "yes":
+                    print("Cancelled")
+                    return
+                answer, evidence = assistant.answer(args.question, steps, approved=True, prior=evidence)
+                used.update((s.tool, s.argument) for s in steps)
+                if sum(len(item["result"]) for item in evidence) >= 24000:
+                    break
             print(answer)
             print("Sources:", json.dumps(source_labels(evidence), ensure_ascii=False))
         elif args.command == "gui":

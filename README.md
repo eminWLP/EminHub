@@ -209,6 +209,10 @@ the specialist is unavailable. Model names must match `ollama list`.
 
 ## Reviewed local research
 
+Use `ask --rounds 3` to allow up to three research rounds. Each round
+requires approval and can use evidence from earlier rounds. Repeated reads
+are skipped and total evidence remains bounded.
+
 The `ask` command joins workspace files and saved notes for a single question.
 It shows the model's proposed read steps and waits for `yes` before reading.
 Only file reads, workspace search and note retrieval are supported.
