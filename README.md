@@ -81,6 +81,9 @@ An individual model response is limited to 65,536 characters.
 ## Sessions and file context
 
 The desktop interface can save and load conversations and attach a selected UTF-8 file to the next message. Attachments become part of the conversation and are included in saved sessions.
+Use `eminhub gui --session C:\Private\eminhub-desktop.json` to restore a
+conversation on launch and save after each successful answer. New chat clears
+that session file. It contains the full conversation as plain text.
 Changing the selected model in the desktop interface keeps the current
 conversation. Use New chat to clear its history.
 

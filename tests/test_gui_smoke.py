@@ -6,6 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from eminhub.gui import launch
+from eminhub.chat import Chat
+from eminhub.session import load_session, save_session
 
 
 class Provider:
@@ -14,6 +16,53 @@ class Provider:
 
 
 class GuiSmokeTests(unittest.TestCase):
+    def test_desktop_session_resumes_and_autosaves(self):
+        class ChatProvider(Provider):
+            def chat(self, model, messages):
+                return "saved answer"
+
+        with tempfile.TemporaryDirectory() as folder:
+            session = Path(folder) / "desktop.json"
+            existing = Chat("local", ChatProvider())
+            existing.messages = [{"role": "user", "content": "earlier"},
+                                 {"role": "assistant", "content": "earlier answer"}]
+            save_session(session, existing)
+            original = tk.Tk.mainloop
+
+            def find(widget, cls, label=None):
+                for child in widget.winfo_children():
+                    if (isinstance(child, cls) and (cls is not ttk.Entry or not isinstance(child, ttk.Combobox))
+                            and (label is None or child.cget("text") == label)):
+                        return child
+                    found = find(child, cls, label)
+                    if found:
+                        return found
+                return None
+
+            def short_mainloop(root):
+                def send():
+                    if not find(root, ttk.Combobox).get():
+                        root.after(20, send)
+                        return
+                    find(root, ttk.Entry).insert(0, "new question")
+                    find(root, ttk.Button, "Send").invoke()
+
+                root.after(80, send)
+                root.after(450, root.quit)
+                original(root)
+                for callback in root.tk.call("after", "info"):
+                    root.after_cancel(callback)
+                root.destroy()
+
+            try:
+                with patch.object(tk.Tk, "mainloop", short_mainloop):
+                    launch(ChatProvider(), session=session)
+            except tk.TclError:
+                self.skipTest("No desktop display available")
+            messages = load_session(session, ChatProvider()).messages
+            self.assertEqual(len(messages), 4)
+            self.assertEqual(messages[-1]["content"], "saved answer")
+
     def test_notes_research_without_workspace_folder(self):
         class ResearchProvider(Provider):
             def chat(self, model, messages):

@@ -7,6 +7,8 @@
 - Improved desktop model refresh, chat continuity and attachment restoration.
 - Preserved file mode during approved replacements and tightened MCP validation.
 - Added multiple local Python launch paths to the Windows script.
+- Added optional desktop session resume and autosave, index freshness status,
+  and limits for individual model responses.
 
 ## 0.2.0 — 2026-12-16
 

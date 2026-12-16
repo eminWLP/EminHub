@@ -1,6 +1,7 @@
 """Desktop interface for local chat and reviewed text changes."""
 import threading
 import sqlite3
+from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from .chat import Chat
@@ -16,7 +17,8 @@ from .session import save_session, load_session
 from .workspace import Workspace
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
-           index_db=None, embedding_model=None, auto_memory=False, searx_url=None):
+           index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
+           session=None):
     router = Router.load(route_config) if route_config else None
     root = tk.Tk()
     root.title("EminHub")
@@ -39,11 +41,20 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     state = {"chat": None, "busy": False, "attachment": None, "models": []}
     notes = Memory(memory_db) if memory_db else None
 
+    if session and Path(session).exists():
+        restored = load_session(session, provider)
+        state["chat"] = restored
+        model.set(restored.model)
+
     def append(text):
         log.configure(state="normal")
         log.insert("end", text + "\n\n")
         log.see("end")
         log.configure(state="disabled")
+
+    if state["chat"]:
+        for item in state["chat"].messages:
+            append(item["role"] + ": " + item["content"])
 
     def background(work, done):
         def run():
@@ -101,19 +112,39 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         entry.delete(0, "end")
         append("You: " + msg)
         status.set("Generating")
-        def done(answer, error):
+        def work():
+            answer = chat.send(msg, attachment)
+            save_error = None
+            if session:
+                try:
+                    save_session(session, chat)
+                except (OSError, ValueError) as exc:
+                    save_error = str(exc)
+            return answer, save_error
+
+        def done(result, error):
             state["busy"] = False
-            status.set("Ready" if not error else "Request failed")
+            status.set("Ready" if not error and not result[1] else
+                       "Session save failed" if not error else "Request failed")
             if error and state["attachment"] is None:
                 state["attachment"] = original_attachment
                 entry.insert(0, msg)
-            append("Error: " + error if error else "EminHub: " + answer)
-        background(lambda: chat.send(msg, attachment), done)
+            append("Error: " + error if error else "EminHub: " + result[0])
+            if not error and result[1]:
+                messagebox.showerror("Session save failed", result[1], parent=root)
+        background(work, done)
 
     def clear():
         if state["busy"]:
             return
-        state["chat"] = None
+        empty = Chat(model.get() or state["chat"].model, provider) if session and (model.get() or state["chat"]) else None
+        if session and empty:
+            try:
+                save_session(session, empty)
+            except (OSError, ValueError) as exc:
+                messagebox.showerror("Session save failed", str(exc), parent=root)
+                return
+        state["chat"] = empty
         state["attachment"] = None
         status.set("Ready")
         log.configure(state="normal")
