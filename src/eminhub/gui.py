@@ -83,7 +83,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     tr = translator(language)
     router = Router.load(route_config) if route_config else None
     session_guard = SessionGuard(session) if session else None
-    restored = load_session(session, provider) if session and Path(session).exists() else None
+    restored = session_guard.load(provider) if session_guard else None
     notes = Memory(memory_db) if memory_db else None
     root = tk.Tk()
     root.title("EminHub" + (" · " + tr("Profile") + " · " + Path(profile_path).name if profile_path else ""))

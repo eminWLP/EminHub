@@ -8,6 +8,22 @@ from eminhub.session import SessionGuard, save_session, load_session, session_lo
 
 
 class SessionGuardTests(unittest.TestCase):
+    def test_load_binds_fingerprint_to_loaded_content(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "chat.json"
+            chat = Chat("local")
+            chat.messages = [{"role": "user", "content": "first"}]
+            save_session(path, chat)
+            guard = SessionGuard(path)
+            chat.messages[0]["content"] = "second"
+            save_session(path, chat)
+            loaded = guard.load(None)
+            self.assertEqual(loaded.messages[0]["content"], "second")
+            guard.save(loaded)
+            chat.messages[0]["content"] = "third"
+            save_session(path, chat)
+            with self.assertRaisesRegex(ValueError, "changed externally"):
+                guard.save(loaded)
     def test_lock_handle_path_mismatch_is_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "chat.json"

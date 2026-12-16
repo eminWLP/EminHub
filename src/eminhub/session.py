@@ -66,6 +66,19 @@ class SessionGuard:
             raise ValueError("Session exceeds size limit")
         return hashlib.sha256(data).digest()
 
+    def load(self, provider):
+        """Load the same bytes used to establish the autosave fingerprint."""
+        with session_lock(self.path):
+            try:
+                with self.path.open("rb") as stream:
+                    data = stream.read(MAX_BYTES + 1)
+            except FileNotFoundError:
+                self.fingerprint = None
+                return None
+            chat = decode_session(data, provider)
+            self.fingerprint = hashlib.sha256(data).digest()
+            return chat
+
     def save(self, chat):
         with session_lock(self.path):
             if self._fingerprint() != self.fingerprint:
