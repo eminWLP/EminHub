@@ -376,6 +376,8 @@ def main():
                 raise ValueError("--auto-memory requires --memory-db")
             models = provider.models()
             router = Router.load(args.route_config) if args.route_config else None
+            from .session import SessionGuard
+            session_guard = SessionGuard(args.session) if args.session else None
             if args.session and Path(args.session).exists():
                 from .session import load_session
                 chat = load_session(args.session, provider)
@@ -463,9 +465,8 @@ def main():
                         if not args.stream:
                             print(answer)
                         if args.session:
-                            from .session import save_session
                             try:
-                                save_session(args.session, chat)
+                                session_guard.save(chat)
                             except (OSError, ValueError) as exc:
                                 print("Session save failed:", exc)
                 except (OSError, ValueError, RuntimeError) as exc:

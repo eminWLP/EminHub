@@ -1,10 +1,34 @@
 """Explicit local conversation export and import."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import tempfile
 
 MAX_BYTES = 4 * 1024 * 1024
+
+
+class SessionGuard:
+    """Detect changes to an autosave file made by another application."""
+    def __init__(self, path):
+        self.path = Path(path).expanduser().resolve()
+        self.fingerprint = self._fingerprint()
+
+    def _fingerprint(self):
+        try:
+            with self.path.open("rb") as stream:
+                data = stream.read(MAX_BYTES + 1)
+        except FileNotFoundError:
+            return None
+        if len(data) > MAX_BYTES:
+            raise ValueError("Session exceeds size limit")
+        return hashlib.sha256(data).digest()
+
+    def save(self, chat):
+        if self._fingerprint() != self.fingerprint:
+            raise ValueError("Saved session changed externally. Save the chat to another file.")
+        save_session(self.path, chat)
+        self.fingerprint = self._fingerprint()
 
 def validate_session(model, messages):
     if (not isinstance(model, str) or not model.strip() or len(model) > 256

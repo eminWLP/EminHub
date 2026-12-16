@@ -14,7 +14,7 @@ from .suggest import suggest
 from .context import compact_notes, with_relevant_notes, file_context
 from .searx import Searx
 import json
-from .session import save_session, load_session, export_chat_markdown
+from .session import save_session, load_session, export_chat_markdown, SessionGuard
 from .workspace import Workspace
 
 
@@ -51,6 +51,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
            session=None, stream=False, language="en"):
     tr = translator(language)
     router = Router.load(route_config) if route_config else None
+    session_guard = SessionGuard(session) if session else None
     restored = load_session(session, provider) if session and Path(session).exists() else None
     notes = Memory(memory_db) if memory_db else None
     root = tk.Tk()
@@ -181,7 +182,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             save_error = None
             if session:
                 try:
-                    save_session(session, chat)
+                    session_guard.save(chat)
                 except (OSError, ValueError) as exc:
                     save_error = str(exc)
             return answer, save_error
@@ -220,7 +221,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         empty = Chat(model.get() or state["chat"].model, provider) if session and (model.get() or state["chat"]) else None
         if session and empty:
             try:
-                save_session(session, empty)
+                session_guard.save(empty)
             except (OSError, ValueError) as exc:
                 messagebox.showerror("Session save failed", str(exc), parent=root)
                 return
@@ -576,7 +577,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             if session:
                 if not messagebox.askyesno(tr("Approve"), tr("Replace the autosaved session with this chat?"), parent=root):
                     return
-                save_session(session, restored)
+                session_guard.save(restored)
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror("Load failed", str(exc))
             return
