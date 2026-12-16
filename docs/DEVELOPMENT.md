@@ -1,0 +1,31 @@
+# Development
+
+## Setup
+
+Install Python 3.11 or newer and Ollama. Start Ollama and download a model suitable for your machine. From the repository root, create a virtual environment and install the package.
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+ollama list
+.\.venv\Scripts\eminhub.exe status
+.\.venv\Scripts\eminhub.exe gui
+```
+
+For terminal chat, pass a model name from `ollama list`.
+
+```powershell
+.\.venv\Scripts\eminhub.exe chat --model YOUR_MODEL
+```
+
+## Structure
+
+- `cli.py` provides command entry points.
+- `gui.py` contains the desktop interface.
+- `chat.py` owns conversation state.
+- `ollama.py` communicates with the local model service.
+- `workspace.py` handles reviewed text changes.
+- `knowledge.py` searches text files.
+- `mcp_server.py` serves read-only MCP tools.
+
+Keep model output untrusted. Review changes before applying them. Avoid committing private workspace data.
