@@ -16,6 +16,29 @@ from .searx import Searx
 import json
 from .session import save_session, load_session
 from .workspace import Workspace
+
+
+def text_view(parent, *, readonly=False, width=80, height=24):
+    container = ttk.Frame(parent)
+    container.pack(fill="both", expand=True)
+    view = tk.Text(container, wrap="none", width=width, height=height)
+    vertical = ttk.Scrollbar(container, orient="vertical", command=view.yview)
+    horizontal = ttk.Scrollbar(container, orient="horizontal", command=view.xview)
+    view.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
+    vertical.pack(side="right", fill="y")
+    horizontal.pack(side="bottom", fill="x")
+    view.pack(side="left", fill="both", expand=True)
+    if readonly:
+        view.configure(state="disabled")
+    return view
+
+
+def set_view_text(view, content, *, readonly=False):
+    view.configure(state="normal")
+    view.delete("1.0", "end")
+    view.insert("1.0", content)
+    if readonly:
+        view.configure(state="disabled")
 from .locale import translator
 from .batch import propose_batch, apply_batch
 from .knowledge import list_files, ranked_search
@@ -564,8 +587,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
     ttk.Label(win, text=tr("Relative file path")).pack(anchor="w")
     path = ttk.Entry(win)
     path.pack(fill="x")
-    editor = tk.Text(win, wrap="none")
-    editor.pack(fill="both", expand=True)
+    editor = text_view(win)
     controls = ttk.Frame(win)
     controls.pack(fill="x")
     def load():
@@ -633,10 +655,8 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
         preview = tk.Toplevel(win)
         preview.title("Review " + proposal.relative)
         preview.geometry("760x480")
-        display = tk.Text(preview, wrap="none")
-        display.pack(fill="both", expand=True)
-        display.insert("1.0", proposal.diff)
-        display.configure(state="disabled")
+        display = text_view(preview, readonly=True)
+        set_view_text(display, proposal.diff, readonly=True)
         def apply():
             if not messagebox.askyesno(tr("Approve"), tr("Apply this displayed change?"), parent=preview):
                 return
@@ -715,10 +735,9 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
                 return
             preview = tk.Toplevel(win)
             preview.title("Review batch")
-            display = tk.Text(preview, width=90, height=25, wrap="none")
-            display.pack(fill="both", expand=True)
-            display.insert("1.0", "\n".join(p.diff or ("No changes: " + p.relative) for p in proposals))
-            display.configure(state="disabled")
+            display = text_view(preview, readonly=True, width=90, height=25)
+            set_view_text(display, "\n".join(p.diff or ("No changes: " + p.relative) for p in proposals),
+                          readonly=True)
 
             def apply():
                 if not messagebox.askyesno("Approve", "Apply all displayed changes? A write failure can leave earlier files changed.", parent=preview):
