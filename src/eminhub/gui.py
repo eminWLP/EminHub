@@ -323,11 +323,11 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     def build_index():
         if state["busy"] or not index_db or not embedding_model:
             return
-        folder = filedialog.askdirectory(title="Select workspace for semantic index")
+        folder = filedialog.askdirectory(title=tr("Select workspace for semantic index"))
         if not folder:
             return
         if not messagebox.askyesno(
-            "Build index", "Send workspace text to the local embedding model and update the configured index?",
+            tr("Build index"), tr("Send workspace text to the local embedding model and update the configured index?"),
             parent=root
         ):
             return
@@ -715,10 +715,10 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
 
     def model_suggestion():
         if not provider or not model or not background:
-            messagebox.showerror("Model unavailable", "Select a local model first", parent=win)
+            messagebox.showerror(tr("Model unavailable"), tr("Select a local model first"), parent=win)
             return
         relative = path.get().strip()
-        instruction = simpledialog.askstring("Suggest change", "Describe the change", parent=win)
+        instruction = simpledialog.askstring("Suggest change", tr("Describe the change"), parent=win)
         if not instruction:
             return
         try:
@@ -744,9 +744,9 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
 
     def batch_suggestion():
         if not provider or not model or not background:
-            messagebox.showerror("Model unavailable", "Select a local model first", parent=win)
+            messagebox.showerror(tr("Model unavailable"), tr("Select a local model first"), parent=win)
             return
-        raw = simpledialog.askstring("Batch suggestion", 'Relative paths as JSON, for example ["a.txt","b.txt"]', parent=win)
+        raw = simpledialog.askstring(tr("Batch suggestion"), tr('Relative paths as JSON, for example ["a.txt","b.txt"]'), parent=win)
         if not raw:
             return
         try:
@@ -756,7 +756,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
         except ValueError as exc:
             messagebox.showerror("Invalid paths", str(exc), parent=win)
             return
-        instruction = simpledialog.askstring("Batch suggestion", "Describe the change", parent=win)
+        instruction = simpledialog.askstring(tr("Batch suggestion"), tr("Describe the change"), parent=win)
         if not instruction:
             return
         pending = tk.Toplevel(win)
@@ -778,7 +778,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
                           readonly=True)
 
             def apply():
-                if not messagebox.askyesno("Approve", "Apply all displayed changes? A write failure can leave earlier files changed.", parent=preview):
+                if not messagebox.askyesno(tr("Approve"), tr("Apply all displayed changes? A write failure can leave earlier files changed."), parent=preview):
                     return
                 try:
                     applied = apply_batch(workspace, proposals, approved=True)

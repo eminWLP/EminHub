@@ -16,6 +16,14 @@ TR = {
     "Browse files": "Dosyalara göz at", "Search files": "Dosya ara", "Open selected": "Seçileni aç",
     "Save profile": "Profili kaydet",
     "Export chat": "Sohbeti dışa aktar", "Export failed": "Dışa aktarılamadı",
+    "Describe the change": "Değişikliği açıkla",
+    'Relative paths as JSON, for example ["a.txt","b.txt"]': 'Göreli yolları JSON olarak yaz, örnek ["a.txt","b.txt"]',
+    "Apply all displayed changes? A write failure can leave earlier files changed.":
+        "Gösterilen değişiklikler uygulansın mı? Yazma hatasında önceki dosyalar değişmiş olabilir.",
+    "Send workspace text to the local embedding model and update the configured index?":
+        "Çalışma alanı metni yerel embedding modeline gönderilip dizin güncellensin mi?",
+    "Select workspace for semantic index": "Semantik dizin için çalışma alanını seç",
+    "Model unavailable": "Model kullanılamıyor", "Select a local model first": "Önce yerel bir model seç",
     "Environment check": "Ortam denetimi", "Checking environment": "Ortam denetleniyor",
     "Replace the saved session with an empty chat?": "Kayıtlı oturum boş bir sohbetle değiştirilsin mi?",
     "Replace the autosaved session with this chat?": "Otomatik kayıt bu sohbetle değiştirilsin mi?",
