@@ -1,0 +1,23 @@
+# EminHub hızlı başlangıç
+
+EminHub, Windows üzerinde kendi bilgisayarında çalışan yerel bir yapay zekâ çalışma alanıdır. Sohbet için Ollama ve indirilmiş bir model gerekir.
+
+## İlk çalıştırma
+
+Python 3.11 veya üstünü ve Ollama'yı kur. Masaüstü arayüzü için Tkinter gerekir. PowerShell'de proje klasöründe çalıştır:
+
+```powershell
+ollama pull MODEL_ADI
+.\scripts\start.ps1 -Mode doctor
+.\scripts\start.ps1 -Mode gui
+```
+
+`MODEL_ADI` yerine indirdiğin modelin adını yaz. `doctor` çıktısındaki `next_steps` alanı sorunları gidermek için ilk adımları gösterir.
+
+## Kullanım
+
+Masaüstündeki **Workspace** düğmesi tek bir metin dosyasının değişikliğini önce gösterir, ardından onay ister. **Local research** kaynak okuma planını onaya sunar. Notlar, yerel SearxNG araması ve seçilen klasördeki dosyalar kullanılabilir.
+
+Konuşmayı otomatik kaydetmek için `eminhub gui --session C:\Private\chat.json` kullan. Bu dosya konuşmayı düz metin halinde saklar; özel bir konum seç. Not ve semantik dizin veritabanlarını da depo dışında tut.
+
+Modelin önerdiği komutlar otomatik çalıştırılmaz. Semantik arama ayrıca yerel bir embedding modeli gerektirir. Tam şartname karşılaştırması, gerçek model çıkarımı ve temiz Windows kurulum testi henüz tamamlanmadı. Ayrıntılar [ana belgede](../README.md) ve [yol haritasında](ROADMAP.md).

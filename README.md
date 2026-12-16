@@ -63,6 +63,7 @@ The desktop Workspace window also has an Ask model button for this workflow.
 
 ## Documentation
 
+- [Türkçe hızlı başlangıç](docs/BASLANGIC.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Security](docs/SECURITY.md)
 - [Development](docs/DEVELOPMENT.md)
