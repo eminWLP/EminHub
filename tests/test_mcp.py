@@ -14,8 +14,10 @@ class McpTests(unittest.TestCase):
             (Path(folder) / "note.txt").write_text("hello", encoding="utf-8")
 
             def call(method, params=None):
-                return respond(workspace, json.dumps({"jsonrpc": "2.0", "id": 1,
-                                                       "method": method, "params": params}))
+                request = {"jsonrpc": "2.0", "id": 1, "method": method}
+                if params is not None:
+                    request["params"] = params
+                return respond(workspace, json.dumps(request))
 
             self.assertIn("tools", call("tools/list")["result"])
             result = call("tools/call", {"name": "read_file", "arguments": {"path": "note.txt"}})
@@ -24,5 +26,9 @@ class McpTests(unittest.TestCase):
             self.assertTrue(denied["result"]["isError"])
             self.assertEqual(call("unknown")["error"]["code"], -32601)
             self.assertEqual(call("ping", [1])["error"]["code"], -32602)
+            self.assertEqual(call("ping", [])["error"]["code"], -32602)
+            self.assertTrue(call("tools/call", {"name": "read_file", "arguments": []})["result"]["isError"])
+            self.assertTrue(call("tools/call", {"name": "search_files", "arguments": {
+                "query": "hello", "limit": True}})["result"]["isError"])
             self.assertEqual(respond(workspace, "{")["error"]["code"], -32700)
             self.assertIsNone(respond(workspace, '{"jsonrpc":"2.0","method":"notifications/initialized"}'))

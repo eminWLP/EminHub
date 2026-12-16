@@ -30,7 +30,7 @@ def respond(workspace, line):
         if isinstance(request_id, (dict, list, bool)):
             return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid id"}}
         method = request.get("method")
-        params = request.get("params") or {}
+        params = request.get("params", {})
         if not isinstance(params, dict):
             return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": "Invalid params"}}
         if method == "initialize":
@@ -43,16 +43,18 @@ def respond(workspace, line):
             result = {"tools": TOOLS}
         elif method == "tools/call":
             name = params.get("name")
-            args = params.get("arguments") or {}
+            args = params.get("arguments", {})
             try:
                 if not isinstance(args, dict):
                     raise ValueError("Invalid arguments")
                 if name == "read_file":
-                    if not isinstance(args.get("path"), str):
+                    if set(args) != {"path"} or not isinstance(args.get("path"), str):
                         raise ValueError("Invalid path")
                     value = workspace.read(args["path"])
                 elif name == "search_files":
-                    if not isinstance(args.get("query"), str):
+                    if (set(args) - {"query", "limit"} or not isinstance(args.get("query"), str)
+                            or ("limit" in args and (type(args["limit"]) is not int
+                                                       or not 1 <= args["limit"] <= 100))):
                         raise ValueError("Invalid query")
                     value = json.dumps(search(workspace, args["query"], args.get("limit", 20)), ensure_ascii=False)
                 else:
