@@ -2,10 +2,16 @@
 from collections import Counter
 import math
 import re
+import unicodedata
+
+
+def fold_text(text):
+    """Normalize case for Turkish and other Unicode search input."""
+    return unicodedata.normalize("NFKC", text).casefold().replace("\u0307", "").replace("ı", "i")
 
 
 def tokens(text):
-    return re.findall(r"[^\W_]+", text.casefold(), flags=re.UNICODE)
+    return re.findall(r"[^\W_]+", fold_text(text), flags=re.UNICODE)
 
 
 def rank_notes(query, notes, limit=5):

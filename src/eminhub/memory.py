@@ -21,7 +21,8 @@ class Memory:
     @contextmanager
     def _connect(self):
         with closing(sqlite3.connect(self.database, timeout=5)) as connection:
-            connection.create_function("casefold", 1, str.casefold, deterministic=True)
+            from .retrieval import fold_text
+            connection.create_function("casefold", 1, fold_text, deterministic=True)
             with connection:
                 yield connection
 

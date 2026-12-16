@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import json
 from pathlib import Path
+from .retrieval import fold_text
 
 
 @dataclass(frozen=True)
@@ -36,9 +37,9 @@ class Router:
 
     def select(self, message, installed):
         installed = set(installed)
-        folded = message.casefold()
+        folded = fold_text(message)
         category = next((name for name, words in self.KEYWORDS.items()
-                         if any(word in folded for word in words)), "general")
+                         if any(fold_text(word) in folded for word in words)), "general")
         model = self.models.get(category)
         if model in installed:
             return Route(model, category, "Configured model is installed")

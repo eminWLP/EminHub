@@ -1,7 +1,7 @@
 """Bounded text search in a user-selected workspace."""
 import os
 from pathlib import Path
-from .retrieval import tokens, rank_notes
+from .retrieval import tokens, rank_notes, fold_text
 from .workspace import Workspace, LIMIT
 
 EXTENSIONS = {
@@ -112,7 +112,7 @@ def search(workspace: Workspace, query: str, limit: int = 20):
             except (OSError, ValueError, UnicodeError):
                 continue
             for number, line in enumerate(content.splitlines(), 1):
-                if query.casefold() in line.casefold():
+                if fold_text(query) in fold_text(line):
                     results.append({"path": str(rel), "line": number, "text": line[:500]})
                     if len(results) >= limit:
                         return results
