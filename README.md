@@ -208,6 +208,9 @@ eminhub ask --root C:\Projects\Notes --model YOUR_CHAT_MODEL --index-db C:\Priva
 eminhub gui --index-db C:\Private\notes-index.sqlite3 --embedding-model embeddinggemma
 ```
 
+With an index database and embedding model configured, the desktop Build index
+button can create or update the index for a selected workspace.
+
 Indexing is incremental. Run `index build` again after files change. Each run
 updates up to 50 changed files. The index stores text excerpts and vectors as
 plain text in SQLite, so keep its database in a private directory outside the

@@ -220,6 +220,38 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
     ttk.Button(bar, text="Local research", command=research).pack(side="left", padx=8)
 
+    def build_index():
+        if state["busy"] or not index_db or not embedding_model:
+            return
+        folder = filedialog.askdirectory(title="Select workspace for semantic index")
+        if not folder:
+            return
+        if not messagebox.askyesno(
+            "Build index", "Send workspace text to the local embedding model and update the configured index?",
+            parent=root
+        ):
+            return
+        try:
+            index = SemanticIndex(Workspace(folder), index_db, provider, embedding_model)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            messagebox.showerror("Index failed", str(exc), parent=root)
+            return
+        state["busy"] = True
+        status.set("Building semantic index")
+
+        def finished(report, error):
+            state["busy"] = False
+            status.set("Index failed" if error else "Index updated")
+            if error:
+                messagebox.showerror("Index failed", error, parent=root)
+            else:
+                messagebox.showinfo("Index report", json.dumps(report, indent=2), parent=root)
+
+        background(index.build, finished)
+
+    if index_db and embedding_model:
+        ttk.Button(bar, text="Build index", command=build_index).pack(side="left")
+
     def save_note():
         content = simpledialog.askstring("Save note", "Note text", parent=root)
         if content is None:

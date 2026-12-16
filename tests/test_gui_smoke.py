@@ -16,6 +16,49 @@ class Provider:
 
 
 class GuiSmokeTests(unittest.TestCase):
+    def test_build_index_from_desktop(self):
+        class EmbedProvider(Provider):
+            def embed(self, model, texts):
+                return [[0.1, 0.2] for _ in texts]
+
+        original = tk.Tk.mainloop
+        with tempfile.TemporaryDirectory() as folder:
+            root_path = Path(folder) / "workspace"
+            root_path.mkdir()
+            (root_path / "guide.txt").write_text("guide", encoding="utf-8")
+            database = Path(folder) / "index.sqlite3"
+
+            def find(widget):
+                for child in widget.winfo_children():
+                    if isinstance(child, ttk.Button) and child.cget("text") == "Build index":
+                        return child
+                    result = find(child)
+                    if result:
+                        return result
+                return None
+
+            def short_mainloop(root):
+                root.after(100, lambda: find(root).invoke())
+                root.after(600, root.quit)
+                original(root)
+                for callback in root.tk.call("after", "info"):
+                    root.after_cancel(callback)
+                root.destroy()
+
+            try:
+                with (patch.object(tk.Tk, "mainloop", short_mainloop),
+                      patch.object(filedialog, "askdirectory", return_value=str(root_path)),
+                      patch.object(messagebox, "askyesno", return_value=True),
+                      patch.object(messagebox, "showinfo") as report):
+                    launch(EmbedProvider(), index_db=database, embedding_model="embedding")
+            except tk.TclError:
+                self.skipTest("No desktop display available")
+            self.assertTrue(report.called)
+            from eminhub.semantic import SemanticIndex
+            from eminhub.workspace import Workspace
+            self.assertEqual(SemanticIndex(Workspace(root_path), database, EmbedProvider(),
+                                           "embedding").status()["chunks"], 1)
+
     def test_desktop_session_resumes_and_autosaves(self):
         class ChatProvider(Provider):
             def chat(self, model, messages):
