@@ -7,7 +7,7 @@ import sys
 from .ollama import Ollama
 from .chat import Chat, validate_context
 from .workspace import Workspace
-from .knowledge import search, ranked_search
+from .knowledge import search, ranked_search, list_files
 from .memory import Memory
 from .routing import Router
 from .assistant import ResearchAssistant, source_labels
@@ -67,6 +67,9 @@ def main():
     find.add_argument("query")
     find.add_argument("--limit", type=int, default=20)
     find.add_argument("--ranked", action="store_true", help="Rank lines by query terms")
+    files = commands.add_parser("files", help="List eligible workspace files")
+    files.add_argument("--root", required=True)
+    files.add_argument("--limit", type=int, default=100)
     edit = commands.add_parser("edit", help="Review and apply a workspace text change")
     edit.add_argument("--root", required=True)
     edit.add_argument("--path", required=True, help="Relative destination within the workspace")
@@ -117,6 +120,9 @@ def main():
         if args.command == "search":
             search_function = ranked_search if args.ranked else search
             print(json.dumps(search_function(Workspace(args.root), args.query, args.limit), ensure_ascii=False, indent=2))
+            return
+        if args.command == "files":
+            print(json.dumps(list_files(Workspace(args.root), args.limit), ensure_ascii=False, indent=2))
             return
         if args.command == "web":
             print(json.dumps(Searx(args.searx_url).search(args.query), ensure_ascii=False, indent=2))

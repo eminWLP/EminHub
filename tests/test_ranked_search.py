@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 
-from eminhub.knowledge import ranked_search, search
+from eminhub.knowledge import ranked_search, search, list_files
 from eminhub.mcp_server import respond
 from eminhub.workspace import Workspace
 from eminhub.assistant import ResearchAssistant, Step, source_labels
@@ -17,6 +17,7 @@ class RankedSearchTests(unittest.TestCase):
             (root / ".hidden.txt").write_text("python install guide", encoding="utf-8")
             (root / "module.rs").write_text("rust module", encoding="utf-8")
             workspace = Workspace(root)
+            self.assertEqual([row["path"] for row in list_files(workspace)], ["module.rs", "one.txt"])
             self.assertEqual(search(workspace, "rust")[0]["path"], "module.rs")
             results = ranked_search(workspace, "python install", 2)
             self.assertEqual(results[0]["line"], 2)

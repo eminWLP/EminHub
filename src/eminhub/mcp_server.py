@@ -2,7 +2,7 @@
 import json
 import sys
 from .workspace import Workspace
-from .knowledge import search, ranked_search
+from .knowledge import search, ranked_search, list_files
 from . import __version__
 
 TOOLS = [
@@ -19,6 +19,10 @@ TOOLS.append({"name": "ranked_search", "description": "Rank workspace lines by q
               "inputSchema": {"type": "object", "properties": {"query": {"type": "string"},
                               "limit": {"type": "integer", "minimum": 1, "maximum": 20}},
                               "required": ["query"], "additionalProperties": False}})
+TOOLS.append({"name": "list_files", "description": "List eligible workspace files and their sizes.",
+              "inputSchema": {"type": "object", "properties": {
+                  "limit": {"type": "integer", "minimum": 1, "maximum": 1000}},
+                  "additionalProperties": False}})
 
 MAX_LINE = 1024 * 1024
 
@@ -56,6 +60,11 @@ def respond(workspace, line):
                     if set(args) != {"path"} or not isinstance(args.get("path"), str):
                         raise ValueError("Invalid path")
                     value = workspace.read(args["path"])
+                elif name == "list_files":
+                    if set(args) - {"limit"} or ("limit" in args and
+                            (type(args["limit"]) is not int or not 1 <= args["limit"] <= 1000)):
+                        raise ValueError("Invalid limit")
+                    value = json.dumps(list_files(workspace, args.get("limit", 100)), ensure_ascii=False)
                 elif name in ("search_files", "ranked_search"):
                     maximum = 20 if name == "ranked_search" else 100
                     if (set(args) - {"query", "limit"} or not isinstance(args.get("query"), str)

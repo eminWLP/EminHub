@@ -11,6 +11,32 @@ EXTENSIONS = {
 }
 EXCLUDED = {".git", ".venv", "venv", "node_modules", "__pycache__", ".obsidian"}
 
+def list_files(workspace, limit=100):
+    """List eligible workspace files without reading their contents."""
+    limit = max(1, min(int(limit), 1000))
+    results = []
+    visited = 0
+    for directory, dirs, files in os.walk(workspace.root, followlinks=False):
+        base = Path(directory)
+        dirs[:] = sorted(name for name in dirs if not name.startswith(".")
+                         and name.lower() not in EXCLUDED and _allowed(workspace, base / name))
+        for name in sorted(files):
+            visited += 1
+            if visited > 10000:
+                return results
+            path = base / name
+            if name.startswith(".") or path.suffix.lower() not in EXTENSIONS or not _allowed(workspace, path):
+                continue
+            try:
+                if not path.is_file():
+                    continue
+                results.append({"path": str(path.relative_to(workspace.root)), "bytes": path.stat().st_size})
+            except OSError:
+                continue
+            if len(results) >= limit:
+                return results
+    return results
+
 def ranked_search(workspace, query, limit=10):
     """Rank matching lines across eligible workspace files."""
     if not isinstance(query, str) or not 0 < len(query.strip()) <= 4096:

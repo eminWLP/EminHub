@@ -47,6 +47,8 @@ The MCP command communicates over standard input and output. Configure an MCP cl
 
 Use `eminhub search --root DIRECTORY --ranked "python install"` to rank
 matching lines by query terms. The MCP server also exposes `ranked_search`.
+Use `eminhub files --root DIRECTORY` or the MCP `list_files` tool to list
+eligible paths and sizes without reading file contents.
 
 ## Workspace changes
 
