@@ -7,11 +7,13 @@ from .chat import Chat
 from .memory import Memory
 from .routing import Router
 from .assistant import ResearchAssistant
+from .semantic import SemanticIndex
 import json
 from .session import save_session, load_session
 from .workspace import Workspace
 
-def launch(provider, initial_model=None, memory_db=None, route_config=None):
+def launch(provider, initial_model=None, memory_db=None, route_config=None,
+           index_db=None, embedding_model=None):
     router = Router.load(route_config) if route_config else None
     root = tk.Tk()
     root.title("EminHub")
@@ -110,10 +112,12 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None):
             return
         try:
             workspace = Workspace(folder)
+            semantic = (SemanticIndex(workspace, index_db, provider, embedding_model)
+                        if index_db else None)
         except (OSError, ValueError) as exc:
             messagebox.showerror("Workspace failed", str(exc), parent=root)
             return
-        assistant = ResearchAssistant(provider, model.get(), workspace, notes)
+        assistant = ResearchAssistant(provider, model.get(), workspace, notes, semantic)
         state["busy"] = True
         status.set("Preparing research plan")
 

@@ -22,6 +22,8 @@ def main():
     commands.choices["chat"].add_argument("--memory-db", help="Enable local note commands")
     commands.choices["gui"].add_argument("--memory-db", help="Enable local notes")
     commands.choices["gui"].add_argument("--route-config", help="Route messages using a local JSON model map")
+    commands.choices["gui"].add_argument("--index-db", help="Optional local semantic index for research")
+    commands.choices["gui"].add_argument("--embedding-model", help="Model used to build the index")
     commands.choices["chat"].add_argument("--route-config", help="Route messages using a local JSON model map")
     route = commands.add_parser("route", help="Preview model selection")
     route.add_argument("--config", required=True)
@@ -117,7 +119,10 @@ def main():
             print(answer)
         elif args.command == "gui":
             from .gui import launch
-            launch(provider, args.model, args.memory_db, args.route_config)
+            if bool(args.index_db) != bool(args.embedding_model):
+                raise ValueError("--index-db and --embedding-model must be set together")
+            launch(provider, args.model, args.memory_db, args.route_config,
+                   args.index_db, args.embedding_model)
         else:
             models = provider.models()
             router = Router.load(args.route_config) if args.route_config else None

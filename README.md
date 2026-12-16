@@ -131,6 +131,7 @@ ollama pull embeddinggemma
 eminhub index build --root C:\Projects\Notes --database C:\Private\notes-index.sqlite3 --model embeddinggemma
 eminhub index query --root C:\Projects\Notes --database C:\Private\notes-index.sqlite3 --model embeddinggemma --text "project setup"
 eminhub ask --root C:\Projects\Notes --model YOUR_CHAT_MODEL --index-db C:\Private\notes-index.sqlite3 --embedding-model embeddinggemma "How do I set up this project?"
+eminhub gui --index-db C:\Private\notes-index.sqlite3 --embedding-model embeddinggemma
 ```
 
 Indexing is incremental. Run `index build` again after files change. Each run
