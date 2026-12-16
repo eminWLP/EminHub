@@ -46,7 +46,8 @@ class Workspace:
         path = (self.root / rel).resolve()
         if not path.is_relative_to(self.root) or path == self.root:
             raise ValueError("Path outside workspace")
-        protected = {".git", ".ssh", ".aws", ".azure", ".gnupg", ".env", ".venv"}
+        protected = {".git", ".ssh", ".aws", ".azure", ".gnupg", ".env", ".venv",
+                     ".npmrc", ".pypirc", ".netrc", ".git-credentials", ".kube"}
         resolved_parts = path.relative_to(self.root).parts
         for part in (*rel.parts, *resolved_parts):
             name = part.lower()
@@ -60,8 +61,17 @@ class Workspace:
             return None
         if not path.is_file():
             raise ValueError("Expected a regular file")
-        with path.open("rb") as stream:
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if not stat.S_ISREG(opened.st_mode) or getattr(opened, "st_nlink", 1) > 1:
+                raise ValueError("Linked or non-regular files are not supported")
+            checked = self.path(relative).stat()
+            if not os.path.samestat(opened, checked):
+                raise ValueError("File changed while opening")
             data = stream.read(LIMIT + 1)
+            if self.path(relative) != path or not os.path.samestat(opened, path.stat()):
+                raise ValueError("File changed while reading")
         if len(data) > LIMIT:
             raise ValueError("File exceeds size limit")
         return data

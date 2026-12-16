@@ -43,6 +43,8 @@ Run start.cmd to open the desktop interface.
 Run start.cmd configure --model MODEL_NAME to save startup settings.
 Run start.cmd doctor to check your environment.
 Run start.cmd --help to list commands.
+Run powershell -NoProfile -File install.ps1 to install application files locally.
+Use -Force to update an existing installation. User profiles are stored separately.
 
 Local chat and note files may contain private information.
 Keep them in a private directory.
@@ -57,6 +59,7 @@ def bundle(destination):
         with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as package:
             package.write(archive, "eminhub.pyz")
             package.writestr("start.cmd", LAUNCHER.replace("\n", "\r\n"))
+            package.write(Path(__file__).with_name("install.ps1"), "install.ps1")
             package.writestr("README.txt", GUIDE)
     return destination
 

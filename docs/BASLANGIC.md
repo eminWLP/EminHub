@@ -41,6 +41,14 @@ paketini içerir. Çıkardıktan sonra `start.cmd` dosyasını çalıştır. Pyt
 ve üzeri, masaüstü için Tkinter ve sohbet için Ollama gerekir.
 # Kalıcı başlangıç ayarları
 
+## Windows kurulumu
+
+ZIP paketini çıkardıktan sonra PowerShell ile `install.ps1` dosyasını çalıştır.
+Kurulum Python 3.11 veya üstünü ve Tkinter desteğini denetler. Uygulama
+dosyaları `%LOCALAPPDATA%\EminHub\app` altına kopyalanır. Güncelleme için
+`-Force` kullanılır. Kullanıcı profilleri ayrı tutulur. Python yolu otomatik
+bulunamazsa `-PythonPath` ile belirtilebilir. Ollama ayrıca kurulmalıdır.
+
 ## Gerçek model doğrulaması
 
 Ollama çalışırken `eminhub smoke --model MODEL_ADI` komutunu kullan.
