@@ -10,12 +10,13 @@ from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
 from .suggest import suggest
 from .context import with_relevant_notes
+from .searx import Searx
 import json
 from .session import save_session, load_session
 from .workspace import Workspace
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
-           index_db=None, embedding_model=None, auto_memory=False):
+           index_db=None, embedding_model=None, auto_memory=False, searx_url=None):
     router = Router.load(route_config) if route_config else None
     root = tk.Tk()
     root.title("EminHub")
@@ -129,7 +130,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         except (OSError, ValueError) as exc:
             messagebox.showerror("Workspace failed", str(exc), parent=root)
             return
-        assistant = ResearchAssistant(provider, model.get(), workspace, notes, semantic)
+        assistant = ResearchAssistant(provider, model.get(), workspace, notes, semantic,
+                                      Searx(searx_url) if searx_url else None)
         state["busy"] = True
         status.set("Preparing research plan")
 

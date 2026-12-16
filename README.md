@@ -151,6 +151,16 @@ The selected root limits file access. Model generated plans are checked for
 allowed steps and paths. Responses may still be inaccurate, so check cited files.
 The desktop interface has a Local research button with the same review step.
 
+## Optional web search
+
+If you run SearxNG locally with JSON responses enabled, use
+`eminhub web --searx-url http://127.0.0.1:8080 "project setup"`.
+Add `--searx-url http://127.0.0.1:8080` to `ask` or `gui` to make web
+search available in reviewed research plans. EminHub connects only to a
+loopback SearxNG server. That server may send approved queries to its configured
+external search engines. Search results contain titles, links and short
+snippets. EminHub does not download result pages in this workflow.
+
 ## Optional semantic search
 
 Install an Ollama embedding model locally, such as `embeddinggemma`. Build an

@@ -13,6 +13,7 @@ from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
 from .suggest import suggest
 from .context import with_relevant_notes
+from .searx import Searx
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -32,6 +33,7 @@ def main():
     commands.choices["gui"].add_argument("--auto-memory", action="store_true", help="Attach relevant notes to each message")
     commands.choices["gui"].add_argument("--route-config", help="Route messages using a local JSON model map")
     commands.choices["gui"].add_argument("--index-db", help="Optional local semantic index for research")
+    commands.choices["gui"].add_argument("--searx-url", help="Optional loopback SearxNG instance")
     commands.choices["gui"].add_argument("--embedding-model", help="Model used to build the index")
     commands.choices["chat"].add_argument("--route-config", help="Route messages using a local JSON model map")
     route = commands.add_parser("route", help="Preview model selection")
@@ -44,6 +46,10 @@ def main():
     ask.add_argument("--model", required=True)
     ask.add_argument("--index-db", help="Optional local semantic index")
     ask.add_argument("--embedding-model", help="Model used when building the semantic index")
+    ask.add_argument("--searx-url", help="Optional loopback SearxNG instance")
+    web = commands.add_parser("web", help="Search a user-run local SearxNG instance")
+    web.add_argument("query")
+    web.add_argument("--searx-url", default="http://127.0.0.1:8080")
     semantic = commands.add_parser("index", help="Build or search a local embedding index")
     semantic.add_argument("action", choices=("build", "query"))
     semantic.add_argument("--root", required=True)
@@ -104,6 +110,9 @@ def main():
         if args.command == "search":
             print(json.dumps(search(Workspace(args.root), args.query, args.limit), ensure_ascii=False, indent=2))
             return
+        if args.command == "web":
+            print(json.dumps(Searx(args.searx_url).search(args.query), ensure_ascii=False, indent=2))
+            return
         if args.command == "edit":
             source = Path(args.from_file)
             with source.open("rb") as stream:
@@ -163,8 +172,8 @@ def main():
         if args.command == "status":
             print("Ollama models:", ", ".join(provider.models()) or "(none)")
         elif args.command == "ask":
-            if not args.root and not args.memory_db:
-                raise ValueError("Select --root or --memory-db")
+            if not args.root and not args.memory_db and not args.searx_url:
+                raise ValueError("Select --root, --memory-db or --searx-url")
             if args.index_db and (not args.root or not args.embedding_model):
                 raise ValueError("--index-db requires --root and --embedding-model")
             workspace = Workspace(args.root) if args.root else None
@@ -175,6 +184,7 @@ def main():
                 workspace,
                 Memory(args.memory_db) if args.memory_db else None,
                 semantic_index,
+                Searx(args.searx_url) if args.searx_url else None,
             )
             steps = assistant.plan(args.question)
             print("Proposed local reads:")
@@ -193,7 +203,7 @@ def main():
             if bool(args.index_db) != bool(args.embedding_model):
                 raise ValueError("--index-db and --embedding-model must be set together")
             launch(provider, args.model, args.memory_db, args.route_config,
-                   args.index_db, args.embedding_model, args.auto_memory)
+                   args.index_db, args.embedding_model, args.auto_memory, args.searx_url)
         else:
             if args.auto_memory and not args.memory_db:
                 raise ValueError("--auto-memory requires --memory-db")

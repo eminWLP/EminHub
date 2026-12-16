@@ -28,7 +28,7 @@ def parse_plan(raw):
     result = []
     for item in data["steps"]:
         if (not isinstance(item, dict) or set(item) != {"tool", "argument"}
-                or item["tool"] not in ("search_files", "read_file", "recall_notes", "search_index")
+                or item["tool"] not in ("search_files", "read_file", "recall_notes", "search_index", "web_search")
                 or not isinstance(item["argument"], str)
                 or not 0 < len(item["argument"]) <= 512):
             raise ValueError("Plan contains an invalid step")
@@ -57,16 +57,19 @@ def source_labels(evidence):
                 labels.append("note: " + str(record["id"]))
             elif tool in ("search_files", "search_index") and isinstance(record.get("path"), str):
                 labels.append("file: " + record["path"])
+            elif tool == "web_search" and isinstance(record.get("url"), str):
+                labels.append("web: " + record["url"])
     return list(dict.fromkeys(labels))
 
 
 class ResearchAssistant:
-    def __init__(self, provider, model, workspace=None, memory=None, semantic=None):
+    def __init__(self, provider, model, workspace=None, memory=None, semantic=None, web=None):
         self.provider = provider
         self.model = model
         self.workspace = workspace
         self.memory = memory
         self.semantic = semantic
+        self.web = web
 
     def plan(self, question):
         if not isinstance(question, str) or not 0 < len(question.strip()) <= 4096:
@@ -78,11 +81,13 @@ class ResearchAssistant:
             available.append("recall_notes")
         if self.semantic:
             available.append("search_index")
+        if self.web:
+            available.append("web_search")
         instructions = (
             "Select at most 4 read-only retrieval steps to answer the question. "
             "Return only JSON with this shape: {\"steps\":[{\"tool\":\"search_files\",\"argument\":\"query\"}]}. "
             "Allowed tools: " + ", ".join(available) + ". "
-            "read_file takes a relative file path. recall_notes, search_files and search_index take search terms. "
+            "read_file takes a relative file path. Other tools take search terms. "
             "You may return an empty steps list. Do not execute anything."
         )
         raw = self.provider.chat(self.model, [
@@ -92,7 +97,8 @@ class ResearchAssistant:
         steps = parse_plan(raw)
         if any((step.tool in ("search_files", "read_file") and not self.workspace)
                or (step.tool == "recall_notes" and not self.memory)
-               or (step.tool == "search_index" and not self.semantic) for step in steps):
+               or (step.tool == "search_index" and not self.semantic)
+               or (step.tool == "web_search" and not self.web) for step in steps):
             raise ValueError("Plan requests an unavailable source")
         for step in steps:
             if step.tool == "read_file":
@@ -123,6 +129,10 @@ class ResearchAssistant:
                 if self.semantic is None:
                     raise ValueError("Semantic index unavailable")
                 value = json.dumps(self.semantic.query(step.argument, 5), ensure_ascii=False)
+            elif step.tool == "web_search":
+                if self.web is None:
+                    raise ValueError("Web search unavailable")
+                value = json.dumps(self.web.search(step.argument, 5), ensure_ascii=False)
             else:
                 raise ValueError("Unknown tool")
             if len(value) > remaining:

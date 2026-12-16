@@ -17,6 +17,7 @@
 - Portable Python archive builder and distribution smoke test
 - Bounded MCP input and JSON-RPC validation
 - Reviewed local research across workspace files and explicit notes
+- Optional reviewed web search through a local SearxNG instance
 - Optional local semantic index with incremental updates
 - Local environment diagnostics for Python, Tkinter and Ollama
 

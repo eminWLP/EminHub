@@ -24,3 +24,6 @@ plain SQLite database. Place it outside the selected workspace and protect its
 directory as you would the source files. Search checks that a source file has
 not changed before returning an indexed excerpt. Review each proposed local
 research read before allowing the assistant to access selected files or notes.
+When optional SearxNG search is configured, the local server can forward an
+approved query to external search engines. The research plan displays each
+web query before execution. The SearxNG address itself is restricted to loopback.
