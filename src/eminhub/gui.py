@@ -207,15 +207,15 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     def research():
         if state["busy"] or not model.get():
             return
-        question = simpledialog.askstring("Local research", "Question", parent=root)
+        question = simpledialog.askstring(tr("Local research"), tr("Question"), parent=root)
         if not question:
             return
         include_files = messagebox.askyesno(
-            "Research sources", "Include files from a selected workspace?", parent=root)
+            tr("Research sources"), tr("Include files from a selected workspace?"), parent=root)
         if not include_files and not (notes or searx_url):
             messagebox.showinfo("No sources", "Configure notes or local web search, or select a workspace.", parent=root)
             return
-        folder = filedialog.askdirectory(title="Select workspace for local research") if include_files else None
+        folder = filedialog.askdirectory(title=tr("Select workspace for local research")) if include_files else None
         if include_files and not folder:
             return
         try:
@@ -223,7 +223,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             semantic = (SemanticIndex(workspace, index_db, provider, embedding_model)
                         if index_db and workspace else None)
         except (OSError, ValueError) as exc:
-            messagebox.showerror("Workspace failed", str(exc), parent=root)
+            messagebox.showerror(tr("Workspace failed"), str(exc), parent=root)
             return
         assistant = ResearchAssistant(provider, model.get(), workspace, notes, semantic,
                                       Searx(searx_url) if searx_url else None)
@@ -234,10 +234,10 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             state["busy"] = False
             if error:
                 status.set("Research plan failed")
-                messagebox.showerror("Research failed", error, parent=root)
+                messagebox.showerror(tr("Research failed"), error, parent=root)
                 return
             preview = tk.Toplevel(root)
-            preview.title("Review local reads")
+            preview.title(tr("Review local reads"))
             display = tk.Text(preview, width=80, height=14, wrap="word")
             display.pack(fill="both", expand=True)
             display.insert("1.0", json.dumps(
@@ -256,7 +256,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                     state["busy"] = False
                     status.set("Ready" if not failure else "Research failed")
                     if failure:
-                        messagebox.showerror("Research failed", failure, parent=root)
+                        messagebox.showerror(tr("Research failed"), failure, parent=root)
                     else:
                         answer, evidence = result
                         append("Research question: " + question)
@@ -265,7 +265,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
                 background(lambda: assistant.answer(question, steps, approved=True), finished)
 
-            ttk.Button(preview, text="Approve and answer", command=approve).pack()
+            ttk.Button(preview, text=tr("Approve and answer"), command=approve).pack()
         background(lambda: assistant.plan(question), planned)
 
     ttk.Button(bar, text=tr("Local research"), command=research).pack(side="left", padx=8)
@@ -329,7 +329,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         ttk.Button(bar, text=tr("Index status"), command=index_status).pack(side="left")
 
     def save_note():
-        content = simpledialog.askstring("Save note", "Note text", parent=root)
+        content = simpledialog.askstring(tr("Save note"), tr("Note text"), parent=root)
         if content is None:
             return
         try:
@@ -341,7 +341,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     def find_notes():
         if state["busy"]:
             return
-        query = simpledialog.askstring("Find notes", "Search text", parent=root)
+        query = simpledialog.askstring(tr("Find notes"), tr("Search text"), parent=root)
         if query is None:
             return
         try:
@@ -375,14 +375,14 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         from pathlib import Path
         if state["busy"]:
             return
-        filename = filedialog.askopenfilename(title="Attach text file")
+        filename = filedialog.askopenfilename(title=tr("Attach text file"))
         if not filename:
             return
         path = Path(filename)
         try:
             content = Workspace(path.parent).read(path.name)
         except (OSError, ValueError, UnicodeError) as exc:
-            messagebox.showerror("Attachment failed", str(exc))
+            messagebox.showerror(tr("Attachment failed"), str(exc))
             return
         try:
             state["attachment"] = validate_context({"name": path.name, "content": content})
@@ -394,10 +394,10 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     def attach_files():
         if state["busy"]:
             return
-        folder = filedialog.askdirectory(title="Select workspace for attachments")
+        folder = filedialog.askdirectory(title=tr("Select workspace for attachments"))
         if not folder:
             return
-        names = filedialog.askopenfilenames(initialdir=folder, title="Select up to 8 workspace files")
+        names = filedialog.askopenfilenames(initialdir=folder, title=tr("Select up to 8 workspace files"))
         if not names:
             return
         try:
@@ -405,7 +405,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             paths = [str(Path(name).relative_to(workspace.root)) for name in names]
             attachment = file_context(workspace, paths)
         except (OSError, ValueError, UnicodeError) as exc:
-            messagebox.showerror("Attachment failed", str(exc), parent=root)
+            messagebox.showerror(tr("Attachment failed"), str(exc), parent=root)
             return
         state["attachment"] = attachment
         status.set("Attached " + str(len(paths)) + " files")
@@ -442,7 +442,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             append(item["role"] + ": " + item["content"])
 
     ttk.Button(file_controls, text=tr("Workspace"), command=lambda: workspace_dialog(
-        provider, model.get(), background)).pack(side="left")
+        provider, model.get(), background, tr)).pack(side="left")
     ttk.Button(file_controls, text=tr("Attach file"), command=attach_file).pack(side="left", padx=8)
     ttk.Button(file_controls, text=tr("Attach files"), command=attach_files).pack(side="left")
     ttk.Button(file_controls, text=tr("Save chat"), command=save_chat).pack(side="left", padx=8)
@@ -452,8 +452,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     refresh_models()
     root.mainloop()
 
-def workspace_dialog(provider=None, model=None, background=None):
-    folder = filedialog.askdirectory(title="Select workspace")
+def workspace_dialog(provider=None, model=None, background=None, tr=lambda text: text):
+    folder = filedialog.askdirectory(title=tr("Select workspace"))
     if not folder:
         return
     try:
@@ -462,9 +462,9 @@ def workspace_dialog(provider=None, model=None, background=None):
         messagebox.showerror("Workspace failed", str(exc))
         return
     win = tk.Toplevel()
-    win.title("Review workspace change")
+    win.title(tr("Review workspace change"))
     win.geometry("760x540")
-    ttk.Label(win, text="Relative file path").pack(anchor="w")
+    ttk.Label(win, text=tr("Relative file path")).pack(anchor="w")
     path = ttk.Entry(win)
     path.pack(fill="x")
     editor = tk.Text(win, wrap="none")
@@ -477,10 +477,10 @@ def workspace_dialog(provider=None, model=None, background=None):
             editor.delete("1.0", "end")
             editor.insert("1.0", data)
         except (OSError, ValueError, UnicodeError) as exc:
-            messagebox.showerror("Read failed", str(exc), parent=win)
+            messagebox.showerror(tr("Read failed"), str(exc), parent=win)
     def show_preview(proposal):
         if not proposal.diff:
-            messagebox.showinfo("Review", "No text changes", parent=win)
+            messagebox.showinfo(tr("Review"), tr("No text changes"), parent=win)
             return
         preview = tk.Toplevel(win)
         preview.title("Review " + proposal.relative)
@@ -490,12 +490,12 @@ def workspace_dialog(provider=None, model=None, background=None):
         display.insert("1.0", proposal.diff)
         display.configure(state="disabled")
         def apply():
-            if not messagebox.askyesno("Approve", "Apply this displayed change?", parent=preview):
+            if not messagebox.askyesno(tr("Approve"), tr("Apply this displayed change?"), parent=preview):
                 return
             try:
                 workspace.apply(proposal, approved=True)
                 preview.destroy()
-                messagebox.showinfo("Applied", "File updated", parent=win)
+                messagebox.showinfo(tr("Applied"), tr("File updated"), parent=win)
             except (OSError, ValueError) as exc:
                 messagebox.showerror("Apply failed", str(exc), parent=preview)
         ttk.Button(preview, text="Approve and apply", command=apply).pack()
@@ -536,6 +536,6 @@ def workspace_dialog(provider=None, model=None, background=None):
 
         background(lambda: suggest(workspace, provider, model, relative, instruction), finished)
 
-    ttk.Button(controls, text="Load existing", command=load).pack(side="left")
-    ttk.Button(controls, text="Review change", command=review).pack(side="left", padx=8)
-    ttk.Button(controls, text="Ask model", command=model_suggestion).pack(side="left")
+    ttk.Button(controls, text=tr("Load existing"), command=load).pack(side="left")
+    ttk.Button(controls, text=tr("Review change"), command=review).pack(side="left", padx=8)
+    ttk.Button(controls, text=tr("Ask model"), command=model_suggestion).pack(side="left")

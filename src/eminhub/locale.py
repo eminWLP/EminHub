@@ -12,6 +12,23 @@ TR = {
     "Request failed": "İstek başarısız", "Session save failed": "Oturum kaydedilemedi",
     "Load existing": "Dosyayı yükle", "Review change": "Değişikliği incele",
     "Ask model": "Modele sor",
+    "Question": "Soru", "Research sources": "Araştırma kaynakları",
+    "Include files from a selected workspace?": "Seçilen çalışma alanındaki dosyalar kullanılsın mı?",
+    "Select workspace for local research": "Araştırma için çalışma alanını seç",
+    "Review local reads": "Kaynak okumalarını incele",
+    "Approve and answer": "Onayla ve yanıtla",
+    "Research failed": "Araştırma başarısız", "Workspace failed": "Çalışma alanı açılamadı",
+    "Select workspace": "Çalışma alanını seç", "Review workspace change": "Değişikliği incele",
+    "Relative file path": "Göreli dosya yolu", "Approve": "Onayla",
+    "Apply this displayed change?": "Gösterilen değişiklik uygulansın mı?",
+    "Read failed": "Okuma başarısız", "Review": "İnceleme",
+    "No text changes": "Metinde değişiklik yok", "Applied": "Uygulandı",
+    "File updated": "Dosya güncellendi", "Proposal failed": "Öneri oluşturulamadı",
+    "Select workspace for attachments": "Ekler için çalışma alanını seç",
+    "Select up to 8 workspace files": "En fazla 8 dosya seç",
+    "Attach text file": "Metin dosyası ekle", "Attachment failed": "Dosya eklenemedi",
+    "Note text": "Not metni", "Search text": "Arama metni",
+    "Save failed": "Kaydedilemedi", "Load failed": "Yüklenemedi",
 }
 
 
