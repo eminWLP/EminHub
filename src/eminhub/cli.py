@@ -16,6 +16,7 @@ from .suggest import suggest
 from .context import compact_notes, with_relevant_notes, file_context
 from .searx import Searx
 from .profile import apply_profile
+from .batch import propose_batch, apply_batch
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -90,6 +91,12 @@ def main():
     suggest_command.add_argument("--path", required=True)
     suggest_command.add_argument("--model", required=True)
     suggest_command.add_argument("--dry-run", action="store_true")
+    batch = commands.add_parser("suggest-batch", help="Review model suggestions for up to five files")
+    batch.add_argument("--root", required=True)
+    batch.add_argument("--model", required=True)
+    batch.add_argument("--paths", nargs="+", required=True)
+    batch.add_argument("--dry-run", action="store_true")
+    batch.add_argument("instruction")
     memory = commands.add_parser("memory")
     memory.add_argument("--database", required=True, help="Local SQLite file")
     actions = memory.add_subparsers(dest="action", required=True)
@@ -166,6 +173,18 @@ def main():
             print("Applied:", proposal.relative)
             return
         provider = Ollama(args.ollama_url)
+        if args.command == "suggest-batch":
+            workspace = Workspace(args.root)
+            proposals = propose_batch(workspace, provider, args.model, args.paths, args.instruction)
+            for proposal in proposals:
+                print(proposal.diff or ("No changes: " + proposal.relative))
+            if args.dry_run or not any(p.diff for p in proposals):
+                return
+            if input("Apply all displayed changes? Type APPLY: ").strip() != "APPLY":
+                print("Cancelled")
+                return
+            print("Applied:", json.dumps(apply_batch(workspace, proposals, approved=True)))
+            return
         if args.command == "suggest":
             workspace = Workspace(args.root)
             proposal = suggest(workspace, provider, args.model, args.path, args.instruction)

@@ -67,6 +67,11 @@ The replacement is limited to 64,000 characters. The existing file must fit
 within 16,000 characters for the model request. Review the displayed diff before
 typing `APPLY`. A changed file requires a new proposal.
 The desktop Workspace window also has an Ask model button for this workflow.
+For up to five files, use `eminhub suggest-batch --root DIRECTORY --model MODEL_NAME
+--paths a.txt b.txt --dry-run "Improve clarity"`. Remove `--dry-run` to review
+and approve the displayed changes. Files are checked before applying. A failure
+during writing can leave earlier files changed, and the command reports which
+files were applied.
 
 ## Documentation
 
