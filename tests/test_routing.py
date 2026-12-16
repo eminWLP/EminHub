@@ -1,0 +1,28 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from eminhub.routing import Router
+
+
+class RoutingTests(unittest.TestCase):
+    def test_selects_installed_specialist(self):
+        router = Router({"general": "base", "code": "coder", "research": "reader"})
+        self.assertEqual(router.select("Python kod yaz", ["base", "coder"]).model, "coder")
+        self.assertEqual(router.select("Kaynak araştır", ["base", "reader"]).model, "reader")
+
+    def test_falls_back_or_reports_missing_model(self):
+        router = Router({"general": "base", "code": "coder"})
+        self.assertEqual(router.select("debug", ["base"]).model, "base")
+        with self.assertRaises(ValueError):
+            router.select("debug", [])
+
+    def test_configuration_validation(self):
+        for config in ({}, {"general": ""}, {"general": "base", "unknown": "x"}, []):
+            with self.assertRaises(ValueError):
+                Router(config)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "routes.json"
+            path.write_text(json.dumps({"general": "base"}), encoding="utf-8")
+            self.assertEqual(Router.load(path).select("hello", ["base"]).category, "general")

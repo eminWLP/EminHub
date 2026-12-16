@@ -75,3 +75,12 @@ In chat, use `/remember TEXT` to save a note, `/recall QUERY` to search,
 ```
 
 See [MCP connection](docs/MCP.md) for client configuration.
+
+## Local model routing
+
+Create a JSON file containing installed Ollama model names, for example
+`{"general":"llama3.2","code":"qwen2.5-coder","research":"llama3.2"}`.
+Preview a selection with `eminhub route --config routes.json "Python code"`.
+Use `eminhub chat --route-config routes.json` to select a model for each message.
+Routing uses keyword matching and falls back to the configured general model if
+the specialist is unavailable. Model names must match `ollama list`.

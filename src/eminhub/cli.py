@@ -7,6 +7,7 @@ from .chat import Chat
 from .workspace import Workspace
 from .knowledge import search
 from .memory import Memory
+from .routing import Router
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -17,6 +18,10 @@ def main():
         commands.add_parser(name).add_argument("--model")
     commands.choices["chat"].add_argument("--root", help="Workspace for /attach and /find")
     commands.choices["chat"].add_argument("--memory-db", help="Enable local note commands")
+    commands.choices["chat"].add_argument("--route-config", help="Route messages using a local JSON model map")
+    route = commands.add_parser("route", help="Preview model selection")
+    route.add_argument("--config", required=True)
+    route.add_argument("message")
     mcp = commands.add_parser("mcp")
     mcp.add_argument("--root", required=True)
     find = commands.add_parser("search")
@@ -50,6 +55,10 @@ def main():
             print(json.dumps(search(Workspace(args.root), args.query, args.limit), ensure_ascii=False, indent=2))
             return
         provider = Ollama(args.ollama_url)
+        if args.command == "route":
+            from dataclasses import asdict
+            print(json.dumps(asdict(Router.load(args.config).select(args.message, provider.models())), ensure_ascii=False))
+            return
         if args.command == "status":
             print("Ollama models:", ", ".join(provider.models()) or "(none)")
         elif args.command == "gui":
@@ -57,7 +66,8 @@ def main():
             launch(provider, args.model)
         else:
             models = provider.models()
-            model = args.model or (models[0] if len(models) == 1 else None)
+            router = Router.load(args.route_config) if args.route_config else None
+            model = args.model or (router.models["general"] if router else None) or (models[0] if len(models) == 1 else None)
             if not model:
                 parser.exit(1, "Select a model using --model. Available: " + ", ".join(models) + "\n")
             chat = Chat(model, provider)
@@ -110,6 +120,10 @@ def main():
                             continue
                         print(json.dumps(search(workspace, message[6:].strip()), ensure_ascii=False, indent=2))
                     elif message.strip():
+                        if router:
+                            selection = router.select(message, models)
+                            chat.model = selection.model
+                            print("Model:", selection.model, "Category:", selection.category)
                         print(chat.send(message, attachment))
                         attachment = None
                 except (OSError, ValueError, RuntimeError) as exc:
