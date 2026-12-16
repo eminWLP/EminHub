@@ -25,7 +25,7 @@ def launch(provider, initial_model=None):
     entry.pack(fill="x")
     controls = ttk.Frame(frame)
     controls.pack(fill="x", pady=8)
-    state = {"chat": None, "busy": False}
+    state = {"chat": None, "busy": False, "attachment": None}
 
     def append(text):
         log.configure(state="normal")
@@ -59,6 +59,8 @@ def launch(provider, initial_model=None):
         if state["chat"] is None or state["chat"].model != model.get():
             state["chat"] = Chat(model.get(), provider)
         chat = state["chat"]
+        attachment = state["attachment"]
+        state["attachment"] = None
         state["busy"] = True
         entry.delete(0, "end")
         append("You: " + msg)
@@ -67,7 +69,7 @@ def launch(provider, initial_model=None):
             state["busy"] = False
             status.set("Ready" if not error else "Request failed")
             append("Error: " + error if error else "EminHub: " + answer)
-        background(lambda: chat.send(msg), done)
+        background(lambda: chat.send(msg, attachment), done)
 
     def clear():
         if state["busy"]:
@@ -79,6 +81,22 @@ def launch(provider, initial_model=None):
 
     ttk.Button(controls, text="Send", command=send).pack(side="left")
     ttk.Button(controls, text="New chat", command=clear).pack(side="left", padx=8)
+    def attach_file():
+        from pathlib import Path
+        if state["busy"]:
+            return
+        filename = filedialog.askopenfilename(title="Attach text file")
+        if not filename:
+            return
+        path = Path(filename)
+        try:
+            content = Workspace(path.parent).read(path.name)
+        except (OSError, ValueError, UnicodeError) as exc:
+            messagebox.showerror("Attachment failed", str(exc))
+            return
+        state["attachment"] = {"name": path.name, "content": content}
+        status.set("Attached: " + path.name)
+
     def save_chat():
         if state["busy"] or state["chat"] is None:
             return
@@ -109,6 +127,7 @@ def launch(provider, initial_model=None):
             append(item["role"] + ": " + item["content"])
 
     ttk.Button(controls, text="Workspace", command=workspace_dialog).pack(side="left")
+    ttk.Button(controls, text="Attach file", command=attach_file).pack(side="left", padx=8)
     ttk.Button(controls, text="Save chat", command=save_chat).pack(side="left", padx=8)
     ttk.Button(controls, text="Load chat", command=load_chat).pack(side="left")
     ttk.Label(frame, textvariable=status).pack(anchor="w")
