@@ -97,7 +97,9 @@ conversation. Use New chat to clear its history.
 Terminal chat supports `/save PATH`, `/load PATH`, `/attach PATH`, `/find QUERY` and `/quit`. Start chat with `--root DIRECTORY` to enable workspace attachment and search.
 Add `--stream` to display terminal responses as they arrive. Interrupted
 responses are not added to the conversation history.
-The desktop interface also accepts `gui --stream`.
+The desktop interface also accepts `gui --stream`. Its Stop button cancels
+when the next response chunk arrives. The partial response stays visible and
+is excluded from saved conversation history.
 Use `/files ["src/main.py","README.md"]` to attach up to eight workspace files
 within the total attachment limit. The desktop has an Attach files button.
 Use `chat --model MODEL_NAME --session C:\Private\eminhub-chat.json` to

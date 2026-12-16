@@ -49,6 +49,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     file_controls = ttk.Frame(frame)
     file_controls.pack(fill="x")
     state = {"chat": None, "busy": False, "attachment": None, "models": []}
+    stop_stream = threading.Event()
     if restored:
         state["chat"] = restored
         model.set(restored.model)
@@ -132,11 +133,19 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                 return
         state["attachment"] = None
         state["busy"] = True
+        stop_stream.clear()
+        if stream:
+            stop_button.configure(state="normal")
         entry.delete(0, "end")
         append("You: " + msg)
         status.set("Generating")
         def work(emit=None):
-            answer = chat.send(msg, attachment, on_chunk=emit) if emit else chat.send(msg, attachment)
+            def receive(part):
+                if stop_stream.is_set():
+                    raise RuntimeError("Response stopped")
+                emit(part)
+
+            answer = chat.send(msg, attachment, on_chunk=receive) if emit else chat.send(msg, attachment)
             save_error = None
             if session:
                 try:
@@ -147,6 +156,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
         def done(result, error):
             state["busy"] = False
+            if stream:
+                stop_button.configure(state="disabled")
             status.set("Ready" if not error and not result[1] else
                        "Session save failed" if not error else "Request failed")
             if error and state["attachment"] is None:
@@ -186,6 +197,9 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         log.configure(state="disabled")
 
     ttk.Button(controls, text="Send", command=send).pack(side="left")
+    if stream:
+        stop_button = ttk.Button(controls, text="Stop", state="disabled", command=stop_stream.set)
+        stop_button.pack(side="left", padx=8)
     ttk.Button(controls, text="New chat", command=clear).pack(side="left", padx=8)
 
     def research():

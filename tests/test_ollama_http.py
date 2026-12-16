@@ -60,6 +60,11 @@ class OllamaHttpTests(unittest.TestCase):
             chunks = []
             self.assertEqual(chat.send("hi", on_chunk=chunks.append), "hello")
             self.assertEqual(chunks, ["hel", "lo"])
+            def cancel(part):
+                raise RuntimeError("Response stopped")
+            with self.assertRaises(RuntimeError):
+                chat.send("cancel", on_chunk=cancel)
+            self.assertEqual(len(chat.messages), 2)
             chat.model = "partial"
             with self.assertRaises(RuntimeError):
                 chat.send("again", on_chunk=chunks.append)
