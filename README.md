@@ -100,6 +100,9 @@ contains plain text. Keep it in a private directory outside the repository.
 In chat, use `/remember TEXT` to save a note, `/recall QUERY` to search,
 `/context QUERY` to attach matching notes to the next message, and
 `/forget ID` to delete a note. Attached notes are included in saved chats.
+Add `--auto-memory` together with `--memory-db` in terminal or desktop chat
+to attach up to three relevant saved notes automatically. Each attached note
+is shortened to 2,000 characters. Manually attached notes take precedence.
 Backups contain full note text. Import adds missing notes and stops without
 changes when a note ID already belongs to different content.
 

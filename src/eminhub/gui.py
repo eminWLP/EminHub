@@ -9,12 +9,13 @@ from .routing import Router
 from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
 from .suggest import suggest
+from .context import with_relevant_notes
 import json
 from .session import save_session, load_session
 from .workspace import Workspace
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
-           index_db=None, embedding_model=None):
+           index_db=None, embedding_model=None, auto_memory=False):
     router = Router.load(route_config) if route_config else None
     root = tk.Tk()
     root.title("EminHub")
@@ -79,7 +80,14 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             state["chat"] = Chat(selected, provider)
         chat = state["chat"]
         chat.model = selected
-        attachment = state["attachment"]
+        original_attachment = state["attachment"]
+        attachment = original_attachment
+        if auto_memory:
+            try:
+                attachment = with_relevant_notes(notes, msg, attachment)
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                messagebox.showerror("Memory search failed", str(exc), parent=root)
+                return
         state["attachment"] = None
         state["busy"] = True
         entry.delete(0, "end")
@@ -89,7 +97,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             state["busy"] = False
             status.set("Ready" if not error else "Request failed")
             if error and state["attachment"] is None:
-                state["attachment"] = attachment
+                state["attachment"] = original_attachment
                 entry.insert(0, msg)
             append("Error: " + error if error else "EminHub: " + answer)
         background(lambda: chat.send(msg, attachment), done)

@@ -12,6 +12,7 @@ from .routing import Router
 from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
 from .suggest import suggest
+from .context import with_relevant_notes
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -25,8 +26,10 @@ def main():
         commands.add_parser(name).add_argument("--model")
     commands.choices["chat"].add_argument("--root", help="Workspace for /attach and /find")
     commands.choices["chat"].add_argument("--memory-db", help="Enable local note commands")
+    commands.choices["chat"].add_argument("--auto-memory", action="store_true", help="Attach relevant notes to each message")
     commands.choices["chat"].add_argument("--session", help="Resume and save a chat at this JSON path")
     commands.choices["gui"].add_argument("--memory-db", help="Enable local notes")
+    commands.choices["gui"].add_argument("--auto-memory", action="store_true", help="Attach relevant notes to each message")
     commands.choices["gui"].add_argument("--route-config", help="Route messages using a local JSON model map")
     commands.choices["gui"].add_argument("--index-db", help="Optional local semantic index for research")
     commands.choices["gui"].add_argument("--embedding-model", help="Model used to build the index")
@@ -185,11 +188,15 @@ def main():
             print("Sources:", json.dumps(source_labels(evidence), ensure_ascii=False))
         elif args.command == "gui":
             from .gui import launch
+            if args.auto_memory and not args.memory_db:
+                raise ValueError("--auto-memory requires --memory-db")
             if bool(args.index_db) != bool(args.embedding_model):
                 raise ValueError("--index-db and --embedding-model must be set together")
             launch(provider, args.model, args.memory_db, args.route_config,
-                   args.index_db, args.embedding_model)
+                   args.index_db, args.embedding_model, args.auto_memory)
         else:
+            if args.auto_memory and not args.memory_db:
+                raise ValueError("--auto-memory requires --memory-db")
             models = provider.models()
             router = Router.load(args.route_config) if args.route_config else None
             if args.session and Path(args.session).exists():
@@ -254,7 +261,9 @@ def main():
                             selection = router.select(message, models)
                             chat.model = selection.model
                             print("Model:", selection.model, "Category:", selection.category)
-                        print(chat.send(message, attachment))
+                        context = (with_relevant_notes(notes, message, attachment)
+                                   if args.auto_memory else attachment)
+                        print(chat.send(message, context))
                         if args.session:
                             from .session import save_session
                             save_session(args.session, chat)
