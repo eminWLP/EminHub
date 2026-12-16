@@ -209,7 +209,8 @@ eminhub gui --index-db C:\Private\notes-index.sqlite3 --embedding-model embeddin
 ```
 
 With an index database and embedding model configured, the desktop Build index
-button can create or update the index for a selected workspace.
+button can create or update the index for a selected workspace. Index status
+checks for changed or missing indexed files without calling the embedding model.
 
 Indexing is incremental. Run `index build` again after files change. Each run
 updates up to 50 changed files. The index stores text excerpts and vectors as

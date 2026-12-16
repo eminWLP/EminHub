@@ -262,6 +262,32 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     if index_db and embedding_model:
         ttk.Button(bar, text="Build index", command=build_index).pack(side="left")
 
+        def index_status():
+            if state["busy"]:
+                return
+            folder = filedialog.askdirectory(title="Select indexed workspace")
+            if not folder:
+                return
+            try:
+                index = SemanticIndex(Workspace(folder), index_db, provider, embedding_model)
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                messagebox.showerror("Index failed", str(exc), parent=root)
+                return
+            state["busy"] = True
+            status.set("Checking index")
+
+            def finished(report, error):
+                state["busy"] = False
+                status.set("Index check failed" if error else "Ready")
+                if error:
+                    messagebox.showerror("Index failed", error, parent=root)
+                else:
+                    messagebox.showinfo("Index status", json.dumps(report, indent=2), parent=root)
+
+            background(index.status, finished)
+
+        ttk.Button(bar, text="Index status", command=index_status).pack(side="left")
+
     def save_note():
         content = simpledialog.askstring("Save note", "Note text", parent=root)
         if content is None:
