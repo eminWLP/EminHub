@@ -14,6 +14,8 @@ from .suggest import suggest
 from .context import compact_notes, with_relevant_notes, file_context
 from .searx import Searx
 import json
+import tempfile
+import zipfile
 from .session import save_session, load_session, export_chat_markdown, SessionGuard
 from .workspace import Workspace
 
@@ -57,6 +59,10 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     root = tk.Tk()
     root.title("EminHub")
     root.geometry("850x620")
+    menu = tk.Menu(root)
+    backup_menu = tk.Menu(menu, tearoff=False)
+    menu.add_cascade(label=tr("Backup"), menu=backup_menu)
+    root.configure(menu=menu)
     frame = ttk.Frame(root, padding=12)
     frame.pack(fill="both", expand=True)
     bar = ttk.Frame(frame)
@@ -82,6 +88,48 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     file_controls = ttk.Frame(frame)
     file_controls.pack(fill="x")
     state = {"chat": None, "busy": False, "attachment": None, "models": []}
+
+    def export_backup():
+        if state["busy"] or not (state["chat"] or notes):
+            return
+        filename = filedialog.asksaveasfilename(defaultextension=".zip", filetypes=[("ZIP", "*.zip")], parent=root)
+        if not filename:
+            return
+        try:
+            from .backup import create_backup
+            with tempfile.TemporaryDirectory() as folder:
+                chat_path = None
+                if state["chat"]:
+                    chat_path = Path(folder) / "chat.json"
+                    save_session(chat_path, state["chat"])
+                create_backup(filename, session=chat_path, notes=memory_db if notes else None)
+            messagebox.showinfo(tr("Backup"), tr("Backup created"), parent=root)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            messagebox.showerror(tr("Export failed"), str(exc), parent=root)
+
+    def import_backup():
+        if state["busy"]:
+            return
+        source = filedialog.askopenfilename(filetypes=[("ZIP", "*.zip")], parent=root)
+        if not source:
+            return
+        parent = filedialog.askdirectory(title=tr("Select backup destination parent"), parent=root)
+        if not parent:
+            return
+        name = simpledialog.askstring(tr("Backup"), tr("New folder name"), parent=root)
+        if not name:
+            return
+        try:
+            if Path(name).name != name or name in (".", "..") or ":" in name:
+                raise ValueError("Enter a folder name without a path")
+            from .backup import restore_backup
+            restore_backup(source, Path(parent) / name)
+            messagebox.showinfo(tr("Backup"), tr("Backup restored"), parent=root)
+        except (OSError, ValueError, sqlite3.Error, zipfile.BadZipFile) as exc:
+            messagebox.showerror(tr("Load failed"), str(exc), parent=root)
+
+    backup_menu.add_command(label=tr("Create backup"), command=export_backup)
+    backup_menu.add_command(label=tr("Restore backup"), command=import_backup)
     stop_stream = threading.Event()
     if restored:
         state["chat"] = restored

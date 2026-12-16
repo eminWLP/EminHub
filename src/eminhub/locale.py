@@ -1,6 +1,9 @@
 """Desktop interface labels."""
 
 TR = {
+    "Backup": "Yedek", "Create backup": "Yedek oluştur", "Restore backup": "Yedeği geri yükle",
+    "Select backup destination parent": "Yeni yedek klasörünün konumunu seç",
+    "New folder name": "Yeni klasör adı", "Backup restored": "Yedek geri yüklendi",
     "Set startup profile": "Başlangıç profilini kaydet",
     "Replace the default startup profile?": "Varsayılan başlangıç profili değiştirilsin mi?",
     "Routing failed": "Model seçimi başarısız", "Memory search failed": "Not araması başarısız",
