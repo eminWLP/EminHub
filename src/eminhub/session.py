@@ -34,11 +34,13 @@ def load_session(path, provider):
         raise ValueError("Unsupported session format")
     model = payload.get("model")
     messages = payload.get("messages")
-    if not isinstance(model, str) or not model or not isinstance(messages, list):
+    if (not isinstance(model, str) or not model.strip() or len(model) > 256
+            or not isinstance(messages, list) or len(messages) > 10000):
         raise ValueError("Invalid session")
     for message in messages:
         if (not isinstance(message, dict) or message.get("role") not in ("user", "assistant")
-                or not isinstance(message.get("content"), str)):
+                or not isinstance(message.get("content"), str)
+                or set(message) != {"role", "content"}):
             raise ValueError("Invalid session message")
     chat = Chat(model, provider)
     chat.messages = [{"role": m["role"], "content": m["content"]} for m in messages]
