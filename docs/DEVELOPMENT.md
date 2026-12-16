@@ -35,5 +35,7 @@ For terminal chat, pass a model name from `ollama list`.
 Run the standard-library test suite from the repository root with
 `python -m unittest discover -s tests -v`. The `build_zipapp.py` script in
 `scripts` creates a portable Python archive for machines with Python installed.
+GitHub Actions runs these checks on Windows with Python 3.11, 3.12 and 3.13.
+The test suite uses local HTTP stubs and does not require an Ollama model.
 
 Keep model output untrusted. Review changes before applying them. Avoid committing private workspace data.
