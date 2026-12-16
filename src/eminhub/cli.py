@@ -13,6 +13,7 @@ def main():
     commands.add_parser("status")
     for name in ("chat", "gui"):
         commands.add_parser(name).add_argument("--model")
+    commands.choices["chat"].add_argument("--root", help="Workspace for /attach and /find")
     mcp = commands.add_parser("mcp")
     mcp.add_argument("--root", required=True)
     find = commands.add_parser("search")
@@ -40,7 +41,9 @@ def main():
             if not model:
                 parser.exit(1, "Select a model using --model. Available: " + ", ".join(models) + "\n")
             chat = Chat(model, provider)
-            print("Enter /quit to exit.")
+            print("Commands: /quit, /save PATH, /load PATH, /attach PATH, /find QUERY. Attach and find require --root.")
+            attachment = None
+            workspace = Workspace(args.root) if args.root else None
             while True:
                 try:
                     message = input("> ")
@@ -48,8 +51,32 @@ def main():
                     break
                 if message == "/quit":
                     break
-                if message.strip():
-                    print(chat.send(message))
+                try:
+                    if message.startswith("/save "):
+                        from .session import save_session
+                        save_session(message[6:].strip(), chat)
+                        print("Saved")
+                    elif message.startswith("/load "):
+                        from .session import load_session
+                        chat = load_session(message[6:].strip(), provider)
+                        print("Loaded")
+                    elif message.startswith("/attach "):
+                        if workspace is None:
+                            print("Set --root first")
+                            continue
+                        name = message[8:].strip()
+                        attachment = {"name": name, "content": workspace.read(name)}
+                        print("Attached", name)
+                    elif message.startswith("/find "):
+                        if workspace is None:
+                            print("Set --root first")
+                            continue
+                        print(json.dumps(search(workspace, message[6:].strip()), ensure_ascii=False, indent=2))
+                    elif message.strip():
+                        print(chat.send(message, attachment))
+                        attachment = None
+                except (OSError, ValueError, RuntimeError) as exc:
+                    print("Error:", exc)
     except (RuntimeError, ValueError, OSError) as exc:
         parser.exit(1, str(exc) + "\n")
 
