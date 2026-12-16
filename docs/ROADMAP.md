@@ -25,5 +25,5 @@
 - Harden filesystem access against concurrent path changes and Windows junctions.
 - Evaluate semantic ranking quality against real user data.
 - Define additional approved tool workflows against the specification.
-- Validate the desktop interface and actual Ollama inference on Windows.
+- Validate interactive desktop flows and actual Ollama inference on Windows.
 - Validate Windows installation and distribution on a clean machine.
