@@ -17,6 +17,11 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers["Content-Length"])
         payload = json.loads(self.rfile.read(length))
         if self.path == "/api/chat":
+            if payload.get("model") == "redirect":
+                self.send_response(302)
+                self.send_header("Location", "https://example.org/")
+                self.end_headers()
+                return
             self.respond({"message": {"content": payload["messages"][-1]["content"]}})
         elif self.path == "/api/embed":
             self.respond({"embeddings": [[0.1, 0.2] for _ in payload["input"]]})
@@ -45,6 +50,8 @@ class OllamaHttpTests(unittest.TestCase):
             self.assertEqual(provider.models(), ["local"])
             self.assertEqual(provider.chat("local", [{"role": "user", "content": "hello"}]), "hello")
             self.assertEqual(provider.embed("embedding", ["one", "two"]), [[0.1, 0.2], [0.1, 0.2]])
+            with self.assertRaises(RuntimeError):
+                provider.chat("redirect", [{"role": "user", "content": "hello"}])
         finally:
             server.shutdown()
             server.server_close()

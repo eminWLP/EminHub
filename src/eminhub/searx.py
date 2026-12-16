@@ -38,7 +38,8 @@ class Searx:
             url = item["url"]
             try:
                 parsed = urlsplit(url)
-                valid = parsed.scheme in ("https", "http") and bool(parsed.hostname)
+                valid = (parsed.scheme in ("https", "http") and bool(parsed.hostname)
+                         and not parsed.username and not parsed.password)
             except ValueError:
                 valid = False
             if not valid:
