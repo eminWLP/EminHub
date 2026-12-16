@@ -221,6 +221,12 @@ snippets. EminHub does not download result pages in this workflow.
 
 ## Optional semantic search
 
+To evaluate retrieval, create a JSON file containing cases such as
+`[{"query":"installation","expected":["guide.md"]}]`. Run
+`eminhub evaluate --root DIRECTORY --cases cases.json`. Add
+`--index-db INDEX_PATH --model EMBEDDING_MODEL` to evaluate hybrid search.
+The report measures recall and reciprocal rank over distinct returned paths.
+
 After building an index, combine lexical and semantic results with
 `eminhub hybrid --root DIRECTORY --database INDEX_PATH --model EMBEDDING_MODEL "query"`.
 The output lists the sources that contributed to each result.

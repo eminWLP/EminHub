@@ -18,6 +18,7 @@ from .searx import Searx
 from .profile import apply_profile
 from .batch import propose_batch, apply_batch
 from .hybrid import hybrid_search
+from .evaluate import evaluate
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -71,6 +72,12 @@ def main():
     hybrid.add_argument("--model", required=True)
     hybrid.add_argument("--limit", type=int, default=10)
     hybrid.add_argument("query")
+    evaluation = commands.add_parser("evaluate", help="Measure workspace retrieval quality")
+    evaluation.add_argument("--root", required=True)
+    evaluation.add_argument("--cases", required=True)
+    evaluation.add_argument("--limit", type=int, default=5)
+    evaluation.add_argument("--index-db")
+    evaluation.add_argument("--model", help="Embedding model for hybrid evaluation")
     mcp = commands.add_parser("mcp")
     mcp.add_argument("--root", required=True)
     find = commands.add_parser("search")
@@ -180,6 +187,14 @@ def main():
             print("Applied:", proposal.relative)
             return
         provider = Ollama(args.ollama_url)
+        if args.command == "evaluate":
+            if bool(args.index_db) != bool(args.model):
+                raise ValueError("--index-db and --model must be supplied together")
+            workspace = Workspace(args.root)
+            index = (SemanticIndex(workspace, args.index_db, provider, args.model, create=False)
+                     if args.index_db else None)
+            print(json.dumps(evaluate(workspace, args.cases, args.limit, index), ensure_ascii=False, indent=2))
+            return
         if args.command == "hybrid":
             workspace = Workspace(args.root)
             index = SemanticIndex(workspace, args.database, provider, args.model, create=False)
