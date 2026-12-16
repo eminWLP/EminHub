@@ -72,6 +72,8 @@ For up to five files, use `eminhub suggest-batch --root DIRECTORY --model MODEL_
 and approve the displayed changes. Files are checked before applying. A failure
 during writing can leave earlier files changed, and the command reports which
 files were applied.
+The Workspace window also offers Batch suggestion. Enter relative paths as a
+JSON array and review the combined diff before applying.
 
 ## Documentation
 

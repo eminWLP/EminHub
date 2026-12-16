@@ -12,6 +12,7 @@ TR = {
     "Request failed": "İstek başarısız", "Session save failed": "Oturum kaydedilemedi",
     "Load existing": "Dosyayı yükle", "Review change": "Değişikliği incele",
     "Ask model": "Modele sor",
+    "Batch suggestion": "Toplu öneri",
     "Question": "Soru", "Research sources": "Araştırma kaynakları",
     "Include files from a selected workspace?": "Seçilen çalışma alanındaki dosyalar kullanılsın mı?",
     "Select workspace for local research": "Araştırma için çalışma alanını seç",

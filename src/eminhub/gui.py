@@ -17,6 +17,7 @@ import json
 from .session import save_session, load_session
 from .workspace import Workspace
 from .locale import translator
+from .batch import propose_batch, apply_batch
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
            index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
@@ -595,6 +596,58 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
 
         background(lambda: suggest(workspace, provider, model, relative, instruction), finished)
 
+    def batch_suggestion():
+        if not provider or not model or not background:
+            messagebox.showerror("Model unavailable", "Select a local model first", parent=win)
+            return
+        raw = simpledialog.askstring("Batch suggestion", 'Relative paths as JSON, for example ["a.txt","b.txt"]', parent=win)
+        if not raw:
+            return
+        try:
+            paths = json.loads(raw)
+            if not isinstance(paths, list) or any(not isinstance(p, str) for p in paths):
+                raise ValueError("Expected a list of paths")
+        except ValueError as exc:
+            messagebox.showerror("Invalid paths", str(exc), parent=win)
+            return
+        instruction = simpledialog.askstring("Batch suggestion", "Describe the change", parent=win)
+        if not instruction:
+            return
+        pending = tk.Toplevel(win)
+        pending.title("Generating suggestions")
+        ttk.Label(pending, text="Waiting for local model...").pack(padx=24, pady=20)
+
+        def finished(proposals, error):
+            if pending.winfo_exists():
+                pending.destroy()
+            if not win.winfo_exists():
+                return
+            if error:
+                messagebox.showerror("Suggestion failed", error, parent=win)
+                return
+            preview = tk.Toplevel(win)
+            preview.title("Review batch")
+            display = tk.Text(preview, width=90, height=25, wrap="none")
+            display.pack(fill="both", expand=True)
+            display.insert("1.0", "\n".join(p.diff or ("No changes: " + p.relative) for p in proposals))
+            display.configure(state="disabled")
+
+            def apply():
+                if not messagebox.askyesno("Approve", "Apply all displayed changes? A write failure can leave earlier files changed.", parent=preview):
+                    return
+                try:
+                    applied = apply_batch(workspace, proposals, approved=True)
+                except (OSError, ValueError, RuntimeError) as exc:
+                    messagebox.showerror("Apply failed", str(exc), parent=preview)
+                    return
+                preview.destroy()
+                messagebox.showinfo("Applied", "\n".join(applied) or "No changes", parent=win)
+
+            ttk.Button(preview, text="Approve and apply", command=apply).pack()
+
+        background(lambda: propose_batch(workspace, provider, model, paths, instruction), finished)
+
     ttk.Button(controls, text=tr("Load existing"), command=load).pack(side="left")
     ttk.Button(controls, text=tr("Review change"), command=review).pack(side="left", padx=8)
     ttk.Button(controls, text=tr("Ask model"), command=model_suggestion).pack(side="left")
+    ttk.Button(controls, text=tr("Batch suggestion"), command=batch_suggestion).pack(side="left")
