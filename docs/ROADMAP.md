@@ -1,31 +1,19 @@
 # Roadmap
 
-## Milestone 0: foundation
+## Implemented foundation
 
-- [x] Initial repository and project direction
-- [x] Python package skeleton and local Ollama status command
-- [x] Initial security baseline
-- [ ] Confirm requirements against the maintained project specification
-- [ ] Add architecture decision records and development guide
+- Python package, Windows launch script and command line
+- Local Ollama model listing and chat
+- Tk desktop chat, file attachment and explicit session save and load
+- Workspace text search and reviewed text replacement
+- Read-only MCP server and connection guide
+- Core checks for path restrictions, approval, sessions and local endpoints
 
-## Milestone 1: local assistant core
+## Work remaining
 
-- Ollama client with bounded requests, timeouts, and clear errors
-- Provider interface isolated from application logic
-- CLI chat loop with explicit model selection
-- No tool execution or file mutation
-
-## Milestone 2: reviewed workspace proposals
-
-- Read-only access limited to user-selected roots
-- Patch proposals with visible diffs
-- Explicit approval and safe apply path
-- Audit events without storing sensitive content
-
-## Milestone 3: interfaces and knowledge sources
-
-- GUI after core workflows stabilize
-- Optional read-only Obsidian integration
-- Search and retrieval quality evaluated on local data
-
-Milestones are gates: security and usability decisions should be reviewed before enabling higher-impact capabilities.
+- Compare implementation with the full project specification.
+- Harden filesystem access against concurrent path changes and Windows junctions.
+- Add persistent memory and retrieval if required by the specification.
+- Add task routing and any additional approved tool workflows defined in the specification.
+- Validate the desktop interface and actual Ollama inference on Windows.
+- Complete installation and distribution requirements.
