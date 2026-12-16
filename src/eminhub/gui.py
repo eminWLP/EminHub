@@ -43,6 +43,7 @@ from .locale import translator
 from .batch import propose_batch, apply_batch
 from .knowledge import list_files, ranked_search
 from .profile import save_profile
+from .doctor import diagnose
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
            index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
@@ -297,6 +298,24 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         background(lambda: assistant.plan(question), planned)
 
     ttk.Button(tools, text=tr("Local research"), command=research).pack(side="left", padx=8)
+
+    def check_environment():
+        if state["busy"]:
+            return
+        state["busy"] = True
+        status.set(tr("Checking environment"))
+
+        def finished(report, error):
+            state["busy"] = False
+            status.set(tr("Ready") if not error else tr("Request failed"))
+            if error:
+                messagebox.showerror(tr("Environment check"), error, parent=root)
+            else:
+                messagebox.showinfo(tr("Environment check"), json.dumps(report, ensure_ascii=False, indent=2), parent=root)
+
+        background(lambda: diagnose(provider, index_database=index_db), finished)
+
+    ttk.Button(tools, text=tr("Environment check"), command=check_environment).pack(side="left")
 
     def build_index():
         if state["busy"] or not index_db or not embedding_model:
