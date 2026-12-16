@@ -8,6 +8,9 @@ $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $VirtualPython = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
 $Archive = Join-Path $ProjectRoot "dist\eminhub.pyz"
 $Arguments = @($Mode)
+if ($Mode -eq "gui") {
+    $Arguments = @("launch")
+}
 
 if (Test-Path -LiteralPath $VirtualPython) {
     & $VirtualPython -m eminhub @Arguments

@@ -4,10 +4,36 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from eminhub.profile import apply_profile, load_profile, save_profile
+from eminhub.profile import apply_profile, configure_profile, default_profile, load_profile, save_profile
+from unittest.mock import patch
 
 
 class ProfileTests(unittest.TestCase):
+    def test_configure_validates_model_and_preserves_existing_profile(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "settings" / "profile.json"
+            with self.assertRaises(ValueError):
+                configure_profile(path, "missing", ["local"])
+            self.assertFalse(path.parent.exists())
+            configure_profile(path, None, ["local"], notes=True, session=True)
+            settings = load_profile(path)
+            self.assertEqual(settings["model"], "local")
+            self.assertEqual(Path(settings["memory_db"]), path.parent / "notes.sqlite3")
+            self.assertEqual(Path(settings["session"]), path.parent / "chat.json")
+            with self.assertRaises(FileExistsError):
+                configure_profile(path, "other", ["other"])
+            self.assertEqual(load_profile(path)["model"], "local")
+            configure_profile(path, "other", ["other"], overwrite=True)
+            self.assertEqual(load_profile(path)["model"], "other")
+
+    def test_ambiguous_model_requires_selection_and_default_path_is_read_only(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", {"LOCALAPPDATA": folder}):
+            path = default_profile()
+            self.assertEqual(path, Path(folder) / "EminHub" / "profile.json")
+            with self.assertRaises(ValueError):
+                configure_profile(path, None, ["a", "b"])
+            self.assertFalse(path.parent.exists())
+
     def test_save_profile_validates_before_replacing(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "profile.json"

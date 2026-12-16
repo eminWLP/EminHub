@@ -16,7 +16,7 @@ if "%~1"=="" (
 where py >nul 2>nul
 if not errorlevel 1 (
   if defined EMINHUB_MODE (
-    py -3 "%~dp0eminhub.pyz" gui
+    py -3 "%~dp0eminhub.pyz" launch
   ) else (
     py -3 "%~dp0eminhub.pyz" %*
   )
@@ -28,7 +28,7 @@ if errorlevel 1 (
   exit /b 1
 )
 if defined EMINHUB_MODE (
-  python "%~dp0eminhub.pyz" gui
+  python "%~dp0eminhub.pyz" launch
 ) else (
   python "%~dp0eminhub.pyz" %*
 )
@@ -40,6 +40,7 @@ GUIDE = """EminHub Windows portable bundle
 Requirements: Python 3.11+ with Tkinter, and Ollama for model chat.
 
 Run start.cmd to open the desktop interface.
+Run start.cmd configure --model MODEL_NAME to save startup settings.
 Run start.cmd doctor to check your environment.
 Run start.cmd --help to list commands.
 

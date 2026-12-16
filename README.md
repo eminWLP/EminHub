@@ -19,6 +19,20 @@ Python or uv installation:
 .\scripts\start.ps1 -Mode gui
 ```
 
+For a reusable Windows startup profile, select an installed model first.
+
+```powershell
+ollama list
+.\scripts\start.ps1 -Mode status
+py -3 -m eminhub configure --model MODEL_NAME
+```
+
+The last command requires the package to be installed or `src` on `PYTHONPATH`.
+Alternatively, after building the portable bundle, use
+`start.cmd configure --model MODEL_NAME`. The normal launcher reads the saved
+profile automatically. Add `--with-notes` or `--save-session` to opt into local
+storage. Existing profiles are preserved unless `--force` is supplied.
+
 If you prefer an installed command and have the Windows `py` launcher, create
 a virtual environment:
 

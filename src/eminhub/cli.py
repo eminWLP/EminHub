@@ -15,7 +15,7 @@ from .semantic import SemanticIndex
 from .suggest import suggest
 from .context import compact_notes, with_relevant_notes, file_context
 from .searx import Searx
-from .profile import apply_profile
+from .profile import apply_profile, configure_profile, default_profile
 from .batch import propose_batch, apply_batch
 from .hybrid import hybrid_search
 from .evaluate import evaluate
@@ -26,6 +26,15 @@ def main():
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("status")
+    launch_command = commands.add_parser("launch", help="Open the desktop using the default profile")
+    launch_command.add_argument("--profile", help="Use a specific startup profile")
+    setup = commands.add_parser("configure", help="Create a local startup profile")
+    setup.add_argument("--profile", help="Destination profile path")
+    setup.add_argument("--model", help="Installed Ollama model")
+    setup.add_argument("--language", choices=("en", "tr"), default="tr")
+    setup.add_argument("--with-notes", action="store_true", help="Enable local notes")
+    setup.add_argument("--save-session", action="store_true", help="Automatically save chat locally")
+    setup.add_argument("--force", action="store_true", help="Replace an existing profile")
     doctor = commands.add_parser("doctor", help="Check the local environment")
     doctor.add_argument("--root")
     doctor.add_argument("--index-db")
@@ -140,6 +149,18 @@ def main():
     actions.add_parser("export").add_argument("path")
     actions.add_parser("import").add_argument("path")
     args = parser.parse_args()
+    if args.command == "launch":
+        profile = Path(args.profile).expanduser() if args.profile else default_profile()
+        explicit = bool(args.profile)
+        url = args.ollama_url
+        args = parser.parse_args(["gui"])
+        args.ollama_url = url
+        args.profile = str(profile) if explicit or profile.is_file() else None
+        args.language = "tr"
+        args.stream = True
+        if args.profile:
+            args.language = None
+            args.stream = False
     try:
         if args.command == "checkpoint":
             workspace = Workspace(args.root)
@@ -217,6 +238,12 @@ def main():
             print("Applied:", proposal.relative)
             return
         provider = Ollama(args.ollama_url)
+        if args.command == "configure":
+            path = configure_profile(args.profile or default_profile(), args.model, provider.models(),
+                                     language=args.language, notes=args.with_notes,
+                                     session=args.save_session, overwrite=args.force)
+            print("Profile saved:", path)
+            return
         if args.command == "evaluate":
             if bool(args.index_db) != bool(args.model):
                 raise ValueError("--index-db and --model must be supplied together")

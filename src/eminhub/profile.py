@@ -8,6 +8,30 @@ FIELDS = {"model", "memory_db", "route_config", "index_db", "embedding_model",
           "auto_memory", "searx_url", "session", "root", "stream", "language"}
 
 
+def default_profile():
+    """Return the per-user startup profile location without creating files."""
+    base = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CONFIG_HOME")
+    return (Path(base) if base else Path.home() / ".config") / "EminHub" / "profile.json"
+
+
+def configure_profile(path, model, models, *, language="tr", notes=False, session=False, overwrite=False):
+    if not model:
+        if len(models) != 1:
+            raise ValueError("Select an installed model with --model")
+        model = models[0]
+    if model not in models:
+        raise ValueError("Model is not installed in Ollama: " + model)
+    path = Path(path).expanduser().resolve()
+    settings = {"model": model, "language": language, "stream": True}
+    if notes:
+        settings["memory_db"] = str(path.parent / "notes.sqlite3")
+    if session:
+        settings["session"] = str(path.parent / "chat.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    save_profile(path, settings, overwrite=overwrite)
+    return path
+
+
 def load_profile(path):
     with Path(path).open("rb") as stream:
         raw = stream.read(65537)
@@ -36,7 +60,7 @@ def apply_profile(args):
             setattr(args, key, value)
 
 
-def save_profile(path, settings):
+def save_profile(path, settings, *, overwrite=True):
     """Write a validated profile atomically to the selected destination."""
     if not isinstance(settings, dict) or set(settings) - FIELDS:
         raise ValueError("Unknown profile settings")
@@ -58,7 +82,13 @@ def save_profile(path, settings):
             stream.write(raw)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, destination)
+        if overwrite:
+            os.replace(temporary, destination)
+        elif os.name == "nt":
+            # Windows rename fails if the destination already exists.
+            os.rename(temporary, destination)
+        else:
+            os.link(temporary, destination)
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)

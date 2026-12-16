@@ -39,3 +39,18 @@ başlangıç ayarlarını JSON dosyasına yazabilirsin.
 GitHub Actions başarılı olduğunda `eminhub-windows-bundle` çıktısı Windows ZIP
 paketini içerir. Çıkardıktan sonra `start.cmd` dosyasını çalıştır. Python 3.11
 ve üzeri, masaüstü için Tkinter ve sohbet için Ollama gerekir.
+# Kalıcı başlangıç ayarları
+
+Kurulu modelleri `ollama list` ile gör. Paket kuruluysa aşağıdaki komutla
+başlangıç profilini oluşturabilirsin.
+
+```powershell
+eminhub configure --model MODEL_ADI
+eminhub launch
+```
+
+ZIP paketinde aynı işlemler `start.cmd configure --model MODEL_ADI` ve
+`start.cmd` ile yapılır. `--with-notes` yerel notları etkinleştirir.
+`--save-session` sohbeti otomatik kaydeder. Bu seçenekler kişisel verileri
+yerel diskte saklar. Var olan profili değiştirmek için `--force` gerekir.
+
