@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import json
 
-from .knowledge import search, ranked_search
+from .knowledge import search, ranked_search, list_files
 
 MAX_STEPS = 4
 MAX_CONTEXT = 24000
@@ -10,7 +10,7 @@ PLAN_SCHEMA = {
     "type": "object",
     "properties": {"steps": {"type": "array", "maxItems": MAX_STEPS, "items": {
         "type": "object", "properties": {
-            "tool": {"type": "string", "enum": ["search_files", "ranked_search", "read_file", "recall_notes",
+            "tool": {"type": "string", "enum": ["search_files", "ranked_search", "list_files", "read_file", "recall_notes",
                                                    "search_index", "web_search"]},
             "argument": {"type": "string", "maxLength": 512},
         }, "required": ["tool", "argument"], "additionalProperties": False,
@@ -38,7 +38,7 @@ def parse_plan(raw):
     result = []
     for item in data["steps"]:
         if (not isinstance(item, dict) or set(item) != {"tool", "argument"}
-                or item["tool"] not in ("search_files", "ranked_search", "read_file", "recall_notes", "search_index", "web_search")
+                or item["tool"] not in ("search_files", "ranked_search", "list_files", "read_file", "recall_notes", "search_index", "web_search")
                 or not isinstance(item["argument"], str)
                 or not 0 < len(item["argument"]) <= 512):
             raise ValueError("Plan contains an invalid step")
@@ -65,7 +65,7 @@ def source_labels(evidence):
                 continue
             if tool == "recall_notes" and isinstance(record.get("id"), int):
                 labels.append("note: " + str(record["id"]))
-            elif tool in ("search_files", "ranked_search", "search_index") and isinstance(record.get("path"), str):
+            elif tool in ("search_files", "ranked_search", "list_files", "search_index") and isinstance(record.get("path"), str):
                 labels.append("file: " + record["path"])
             elif tool == "web_search" and isinstance(record.get("url"), str):
                 labels.append("web: " + record["url"])
@@ -86,7 +86,7 @@ class ResearchAssistant:
             raise ValueError("Question must contain 1 to 4096 characters")
         available = []
         if self.workspace:
-            available.extend(("search_files", "ranked_search", "read_file"))
+            available.extend(("search_files", "ranked_search", "list_files", "read_file"))
         if self.memory:
             available.append("recall_notes")
         if self.semantic:
@@ -97,7 +97,7 @@ class ResearchAssistant:
             "Select at most 4 read-only retrieval steps to answer the question. "
             "Return only JSON with this shape: {\"steps\":[{\"tool\":\"search_files\",\"argument\":\"query\"}]}. "
             "Allowed tools: " + ", ".join(available) + ". "
-            "read_file takes a relative file path. Other tools take search terms. "
+            "read_file takes a relative file path. list_files takes the argument '.'. Other tools take search terms. "
             "You may return an empty steps list. Do not execute anything."
         )
         messages = [
@@ -109,12 +109,14 @@ class ResearchAssistant:
         else:
             raw = self.provider.chat(self.model, messages)
         steps = parse_plan(raw)
-        if any((step.tool in ("search_files", "ranked_search", "read_file") and not self.workspace)
+        if any((step.tool in ("search_files", "ranked_search", "list_files", "read_file") and not self.workspace)
                or (step.tool == "recall_notes" and not self.memory)
                or (step.tool == "search_index" and not self.semantic)
                or (step.tool == "web_search" and not self.web) for step in steps):
             raise ValueError("Plan requests an unavailable source")
         for step in steps:
+            if step.tool == "list_files" and step.argument != ".":
+                raise ValueError("list_files requires '.'")
             if step.tool == "read_file":
                 self.workspace.path(step.argument)
         return steps
@@ -139,6 +141,10 @@ class ResearchAssistant:
                 if self.workspace is None:
                     raise ValueError("Workspace unavailable")
                 value = json.dumps(ranked_search(self.workspace, step.argument, 10), ensure_ascii=False)
+            elif step.tool == "list_files":
+                if self.workspace is None or step.argument != ".":
+                    raise ValueError("Invalid file listing")
+                value = json.dumps(list_files(self.workspace, 100), ensure_ascii=False)
             elif step.tool == "recall_notes":
                 if self.memory is None:
                     raise ValueError("Notes unavailable")

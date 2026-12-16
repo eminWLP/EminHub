@@ -34,3 +34,7 @@ class RankedSearchTests(unittest.TestCase):
                                                 approved=True)
             self.assertEqual(answer, "answer")
             self.assertEqual(source_labels(evidence), ["file: one.txt"])
+            _, listing = assistant.answer("files", [Step("list_files", ".")], approved=True)
+            self.assertIn("module.rs", source_labels(listing)[0])
+            with self.assertRaises(ValueError):
+                assistant.answer("files", [Step("list_files", "../")], approved=True)
