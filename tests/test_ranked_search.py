@@ -6,6 +6,7 @@ import unittest
 from eminhub.knowledge import ranked_search
 from eminhub.mcp_server import respond
 from eminhub.workspace import Workspace
+from eminhub.assistant import ResearchAssistant, Step, source_labels
 
 
 class RankedSearchTests(unittest.TestCase):
@@ -22,3 +23,11 @@ class RankedSearchTests(unittest.TestCase):
                        "params": {"name": "ranked_search", "arguments": {"query": "python install"}}}
             response = respond(workspace, json.dumps(request))
             self.assertEqual(json.loads(response["result"]["content"][0]["text"])[0]["line"], 2)
+            class Provider:
+                def chat(self, model, messages):
+                    return "answer"
+            assistant = ResearchAssistant(Provider(), "local", workspace)
+            answer, evidence = assistant.answer("python install", [Step("ranked_search", "python install")],
+                                                approved=True)
+            self.assertEqual(answer, "answer")
+            self.assertEqual(source_labels(evidence), ["file: one.txt"])
