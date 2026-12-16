@@ -301,6 +301,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             return
         try:
             restored = load_session(filename, provider)
+            if session:
+                save_session(session, restored)
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror("Load failed", str(exc))
             return
