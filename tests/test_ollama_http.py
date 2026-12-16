@@ -31,6 +31,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Location", "https://example.org/")
                 self.end_headers()
                 return
+            if isinstance(payload.get("format"), dict):
+                schema = payload["format"]
+                content = ('{"steps":[{"tool":"read_file","argument":"sample.txt"}]}'
+                           if "steps" in schema.get("properties", {}) else '{"ready":true}')
+                self.respond({"message": {"content": content}})
+                return
             self.respond({"message": {"content": payload["messages"][-1]["content"]}})
         elif self.path == "/api/embed":
             self.respond({"embeddings": [[0.1, 0.2] for _ in payload["input"]]})
@@ -50,6 +56,19 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class OllamaHttpTests(unittest.TestCase):
+    def test_release_smoke_over_http(self):
+        from eminhub.smoke import live_smoke
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            report = live_smoke(Ollama("http://127.0.0.1:" + str(server.server_port)), "local", "embed")
+            self.assertTrue(report["ok"], report)
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
     def test_stream_commits_only_completed_response(self):
         from eminhub.chat import Chat
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
