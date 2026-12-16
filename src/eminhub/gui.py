@@ -20,6 +20,35 @@ from .session import save_session, load_session, export_chat_markdown, SessionGu
 from .workspace import Workspace, display_diff
 
 
+def flow_button(parent, **options):
+    """Wrap toolbar buttons when the window becomes narrow."""
+    if not hasattr(parent, "_flow_buttons"):
+        parent._flow_buttons = []
+        parent._flow_layout = None
+
+        def layout(event=None):
+            buttons = parent._flow_buttons
+            if not buttons:
+                return
+            width = parent.winfo_width()
+            cell = max(button.winfo_reqwidth() + 8 for button in buttons)
+            columns = max(1, width // max(1, cell))
+            signature = (columns, len(buttons))
+            if signature == parent._flow_layout:
+                return
+            parent._flow_layout = signature
+            for i, button in enumerate(buttons):
+                button.grid_forget()
+                button.grid(row=i // columns, column=i % columns, sticky="w", padx=4, pady=2)
+
+        parent.bind("<Configure>", layout, add="+")
+        parent._flow_relayout = layout
+    button = ttk.Button(parent, **options)
+    parent._flow_buttons.append(button)
+    parent.after_idle(parent._flow_relayout)
+    return button
+
+
 def text_view(parent, *, readonly=False, width=80, height=24):
     container = ttk.Frame(parent)
     container.pack(fill="both", expand=True)
@@ -59,6 +88,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     root = tk.Tk()
     root.title("EminHub")
     root.geometry("850x620")
+    root.minsize(480, 360)
     menu = tk.Menu(root)
     backup_menu = tk.Menu(menu, tearoff=False)
     menu.add_cascade(label=tr("Backup"), menu=backup_menu)
@@ -350,7 +380,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             ttk.Button(preview, text=tr("Approve and answer"), command=approve).pack()
         background(lambda: assistant.plan(question), planned)
 
-    ttk.Button(tools, text=tr("Local research"), command=research).pack(side="left", padx=8)
+    flow_button(tools, text=tr("Local research"), command=research)
 
     def check_environment():
         if state["busy"]:
@@ -368,7 +398,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
         background(lambda: diagnose(provider, index_database=index_db), finished)
 
-    ttk.Button(tools, text=tr("Environment check"), command=check_environment).pack(side="left")
+    flow_button(tools, text=tr("Environment check"), command=check_environment)
 
     def check_model():
         if state["busy"] or not model.get():
@@ -392,7 +422,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
         background(lambda: live_smoke(provider, selected), finished)
 
-    ttk.Button(tools, text=tr("Model verification"), command=check_model).pack(side="left", padx=8)
+    flow_button(tools, text=tr("Model verification"), command=check_model)
 
     def build_index():
         if state["busy"] or not index_db or not embedding_model:
@@ -435,7 +465,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         background(lambda emit: index.build(progress=emit, cancelled=cancel.is_set), finished, progress)
 
     if index_db and embedding_model:
-        ttk.Button(tools, text=tr("Build index"), command=build_index).pack(side="left")
+        flow_button(tools, text=tr("Build index"), command=build_index)
 
         def index_status():
             if state["busy"]:
@@ -461,7 +491,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
             background(index.status, finished)
 
-        ttk.Button(tools, text=tr("Index status"), command=index_status).pack(side="left")
+        flow_button(tools, text=tr("Index status"), command=index_status)
 
     def save_note():
         content = simpledialog.askstring(tr("Save note"), tr("Note text"), parent=root)
@@ -691,12 +721,12 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         else:
             status.set("Exported: " + filename)
 
-    ttk.Button(file_controls, text=tr("Workspace"), command=lambda: workspace_dialog(
-        provider, model.get(), background, tr)).pack(side="left")
-    ttk.Button(file_controls, text=tr("Attach file"), command=attach_file).pack(side="left", padx=8)
-    ttk.Button(file_controls, text=tr("Attach files"), command=attach_files).pack(side="left")
-    ttk.Button(file_controls, text=tr("Save chat"), command=save_chat).pack(side="left", padx=8)
-    ttk.Button(file_controls, text=tr("Load chat"), command=load_chat).pack(side="left")
+    flow_button(file_controls, text=tr("Workspace"), command=lambda: workspace_dialog(
+        provider, model.get(), background, tr))
+    flow_button(file_controls, text=tr("Attach file"), command=attach_file)
+    flow_button(file_controls, text=tr("Attach files"), command=attach_files)
+    flow_button(file_controls, text=tr("Save chat"), command=save_chat)
+    flow_button(file_controls, text=tr("Load chat"), command=load_chat)
     ttk.Button(controls, text=tr("Export chat"), command=export_chat).pack(side="left", padx=8)
 
     def save_settings(use_default=False):
@@ -728,8 +758,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         else:
             status.set("Profile saved: " + filename)
 
-    ttk.Button(file_controls, text=tr("Save profile"), command=save_settings).pack(side="left", padx=8)
-    ttk.Button(file_controls, text=tr("Set startup profile"), command=lambda: save_settings(True)).pack(side="left")
+    flow_button(file_controls, text=tr("Save profile"), command=save_settings)
+    flow_button(file_controls, text=tr("Set startup profile"), command=lambda: save_settings(True))
     ttk.Label(frame, textvariable=status).pack(anchor="w")
     entry.bind("<Return>", lambda event: send())
     refresh_models()

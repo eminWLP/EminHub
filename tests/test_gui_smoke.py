@@ -22,6 +22,26 @@ class GuiSmokeTests(unittest.TestCase):
         # Release Tk objects on the thread that created the interpreter.
         gc.collect()
 
+    def test_toolbar_wraps_when_window_shrinks(self):
+        from eminhub.gui import flow_button
+        try:
+            root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("No desktop display available")
+        try:
+            frame = ttk.Frame(root)
+            frame.pack(fill="x")
+            buttons = [flow_button(frame, text="Toolbar action " + str(i)) for i in range(5)]
+            root.geometry("1000x300")
+            root.update()
+            wide = int(buttons[-1].grid_info()["row"])
+            root.geometry("300x300")
+            root.update()
+            narrow = int(buttons[-1].grid_info()["row"])
+            self.assertGreater(narrow, wide)
+        finally:
+            root.destroy()
+
     def test_backup_menu_exports_selected_notes(self):
         original = tk.Tk.mainloop
         with tempfile.TemporaryDirectory() as folder:
