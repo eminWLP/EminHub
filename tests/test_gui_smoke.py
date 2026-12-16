@@ -129,6 +129,12 @@ class GuiSmokeTests(unittest.TestCase):
                     find(root, ttk.Button, "Load existing").invoke()
                 self.assertTrue(confirm.called)
                 self.assertEqual(editor.get("1.0", "end-1c"), "guide content edited")
+                window = editor.winfo_toplevel()
+                callback = window.protocol("WM_DELETE_WINDOW")
+                with patch.object(messagebox, "askyesno", return_value=False) as confirm_close:
+                    window.tk.call(callback)
+                self.assertTrue(confirm_close.called)
+                self.assertTrue(window.winfo_exists())
             finally:
                 root.destroy()
 
