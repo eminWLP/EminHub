@@ -22,6 +22,39 @@ class GuiSmokeTests(unittest.TestCase):
         # Release Tk objects on the thread that created the interpreter.
         gc.collect()
 
+    def test_backup_menu_exports_selected_notes(self):
+        original = tk.Tk.mainloop
+        with tempfile.TemporaryDirectory() as folder:
+            database = Path(folder) / "notes.sqlite3"
+            destination = Path(folder) / "backup.zip"
+            from eminhub.memory import Memory
+            from eminhub.backup import restore_backup
+            Memory(database).add("private note")
+
+            def short_mainloop(root):
+                def exercise():
+                    try:
+                        menu = root.nametowidget(root.cget("menu"))
+                        backup = root.nametowidget(menu.entrycget("Backup", "menu"))
+                        backup.invoke(0)
+                    finally:
+                        root.quit()
+                root.after(100, exercise)
+                original(root)
+                for callback in root.tk.call("after", "info"):
+                    root.after_cancel(callback)
+                root.destroy()
+
+            try:
+                with (patch.object(tk.Tk, "mainloop", short_mainloop),
+                      patch.object(filedialog, "asksaveasfilename", return_value=str(destination)),
+                      patch.object(messagebox, "showinfo")):
+                    launch(Provider(), memory_db=database)
+            except tk.TclError:
+                self.skipTest("No desktop display available")
+            restore_backup(destination, Path(folder) / "restored")
+            self.assertTrue((Path(folder) / "restored/notes.json").is_file())
+
     def test_new_chat_does_not_overwrite_when_declined(self):
         original = tk.Tk.mainloop
         with tempfile.TemporaryDirectory() as folder:
