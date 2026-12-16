@@ -8,6 +8,19 @@ from eminhub.workspace import Workspace
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_unanswerable_queries_are_counted_separately(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "docs"
+            root.mkdir()
+            (root / "a.txt").write_text("python")
+            cases = Path(folder) / "cases.json"
+            cases.write_text('[{"query":"python","expected":[]},{"query":"unknown","expected":[]}]')
+            report = evaluate(Workspace(root), cases)
+            self.assertIsNone(report["mean_recall"])
+            self.assertEqual(report["false_hits"], 1)
+            self.assertEqual(report["no_result_count"], 1)
+            self.assertGreaterEqual(report["p95_ms"], report["median_ms"])
+
     def test_evaluation_counts_distinct_files(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "workspace"
