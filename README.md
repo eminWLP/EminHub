@@ -70,6 +70,8 @@ The chat retains full conversation history locally while sending at most
 ## Sessions and file context
 
 The desktop interface can save and load conversations and attach a selected UTF-8 file to the next message. Attachments become part of the conversation and are included in saved sessions.
+Changing the selected model in the desktop interface keeps the current
+conversation. Use New chat to clear its history.
 
 Terminal chat supports `/save PATH`, `/load PATH`, `/attach PATH`, `/find QUERY` and `/quit`. Start chat with `--root DIRECTORY` to enable workspace attachment and search.
 Use `chat --model MODEL_NAME --session C:\Private\eminhub-chat.json` to

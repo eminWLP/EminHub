@@ -65,6 +65,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             model.set(models[0] if models else "")
 
     def refresh_models():
+        if state["busy"]:
+            return
         status.set("Loading models")
         background(provider.models, loaded)
 
@@ -82,7 +84,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                 messagebox.showerror("Routing failed", str(exc), parent=root)
                 return
             model.set(selected)
-        if state["chat"] is None or (not router and state["chat"].model != selected):
+        if state["chat"] is None:
             state["chat"] = Chat(selected, provider)
         chat = state["chat"]
         chat.model = selected
@@ -112,6 +114,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         if state["busy"]:
             return
         state["chat"] = None
+        state["attachment"] = None
+        status.set("Ready")
         log.configure(state="normal")
         log.delete("1.0", "end")
         log.configure(state="disabled")
