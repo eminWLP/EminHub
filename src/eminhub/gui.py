@@ -351,22 +351,81 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             return
         win = tk.Toplevel(root)
         win.title("Local notes")
+        choices = tk.Listbox(win, height=6, exportselection=False)
+        choices.pack(fill="x")
         display = tk.Text(win, width=70, height=18, wrap="word")
         display.pack(fill="both", expand=True)
-        display.insert("1.0", "\n\n".join(str(n["id"]) + ": " + n["content"] for n in matches) or "No matches")
-        display.configure(state="disabled")
+
+        def redraw(event=None):
+            selected = choices.curselection()
+            content = matches[selected[0]]["content"] if selected else "No selection"
+            display.configure(state="normal")
+            display.delete("1.0", "end")
+            display.insert("1.0", content)
+            display.configure(state="disabled")
+
+        def populate():
+            choices.delete(0, "end")
+            for note in matches:
+                choices.insert("end", str(note["id"]) + ": " + note["content"][:70].replace("\n", " "))
+            if matches:
+                choices.selection_set(0)
+            redraw()
+
+        choices.bind("<<ListboxSelect>>", redraw)
+        populate()
 
         def attach_notes():
-            if state["busy"] or not matches:
+            selected = choices.curselection()
+            if state["busy"] or not selected:
                 return
             if state["attachment"] is not None:
                 if not messagebox.askyesno("Replace attachment", "Replace the pending attachment with these notes?", parent=win):
                     return
-            state["attachment"] = {"notes": compact_notes(matches)}
+            state["attachment"] = {"notes": compact_notes([matches[selected[0]]])}
             status.set("Notes attached to next message")
             win.destroy()
 
-        ttk.Button(win, text="Attach shown notes", command=attach_notes).pack()
+        def delete_note():
+            selected = choices.curselection()
+            if not selected:
+                return
+            note = matches[selected[0]]
+            if not messagebox.askyesno(tr("Approve"), tr("Delete selected note?"), parent=win):
+                return
+            try:
+                notes.remove(note["id"])
+            except (OSError, sqlite3.Error) as exc:
+                messagebox.showerror("Delete failed", str(exc), parent=win)
+                return
+            matches.pop(selected[0])
+            populate()
+
+        def backup_notes():
+            filename = filedialog.asksaveasfilename(defaultextension=".json", parent=win)
+            if filename:
+                try:
+                    notes.export(filename)
+                except (OSError, ValueError, sqlite3.Error) as exc:
+                    messagebox.showerror("Export failed", str(exc), parent=win)
+
+        def restore_notes():
+            filename = filedialog.askopenfilename(parent=win, filetypes=[("JSON", "*.json")])
+            if filename and messagebox.askyesno(tr("Approve"), "Import notes from this backup?", parent=win):
+                try:
+                    count = notes.import_file(filename)
+                    matches[:] = notes.retrieve(query) if query.strip() else notes.search()
+                    populate()
+                    status.set("Imported notes: " + str(count))
+                except (OSError, ValueError, sqlite3.Error) as exc:
+                    messagebox.showerror("Import failed", str(exc), parent=win)
+
+        actions = ttk.Frame(win)
+        actions.pack(fill="x")
+        ttk.Button(actions, text=tr("Attach note"), command=attach_notes).pack(side="left")
+        ttk.Button(actions, text=tr("Delete note"), command=delete_note).pack(side="left")
+        ttk.Button(actions, text=tr("Export notes"), command=backup_notes).pack(side="left")
+        ttk.Button(actions, text=tr("Import notes"), command=restore_notes).pack(side="left")
 
     if notes:
         ttk.Button(controls, text=tr("Save note"), command=save_note).pack(side="left")

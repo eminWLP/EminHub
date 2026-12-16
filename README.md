@@ -117,6 +117,8 @@ notes in full. This does not perform semantic or embedding search.
 
 Launch the desktop interface with `eminhub gui --memory-db C:\Private\eminhub.sqlite3`
 to save, search and attach notes from the interface.
+The note search window also supports deleting a selected note and exporting
+or importing JSON backups.
 
 The optional SQLite note store saves only notes you explicitly add. The database
 contains plain text. Keep it in a private directory outside the repository.

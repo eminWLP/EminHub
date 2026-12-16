@@ -28,6 +28,8 @@ TR = {
     "Select up to 8 workspace files": "En fazla 8 dosya seç",
     "Attach text file": "Metin dosyası ekle", "Attachment failed": "Dosya eklenemedi",
     "Note text": "Not metni", "Search text": "Arama metni",
+    "Attach note": "Notu ekle", "Delete note": "Notu sil", "Delete selected note?": "Seçili not silinsin mi?",
+    "Export notes": "Notları dışa aktar", "Import notes": "Notları içe aktar",
     "Save failed": "Kaydedilemedi", "Load failed": "Yüklenemedi",
 }
 
