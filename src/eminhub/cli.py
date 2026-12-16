@@ -37,6 +37,9 @@ def main():
     listing = actions.add_parser("search")
     listing.add_argument("query", nargs="?", default="")
     listing.add_argument("--limit", type=int, default=20)
+    retrieval = actions.add_parser("retrieve")
+    retrieval.add_argument("query")
+    retrieval.add_argument("--limit", type=int, default=5)
     actions.add_parser("remove").add_argument("id", type=int)
     args = parser.parse_args()
     try:
@@ -46,6 +49,8 @@ def main():
                 print(store.add(args.content))
             elif args.action == "search":
                 print(json.dumps(store.search(args.query, args.limit), ensure_ascii=False, indent=2))
+            elif args.action == "retrieve":
+                print(json.dumps(store.retrieve(args.query, args.limit), ensure_ascii=False, indent=2))
             else:
                 print("Removed" if store.remove(args.id) else "Note not found")
             return
@@ -99,7 +104,7 @@ def main():
                         elif command == "/recall":
                             print(json.dumps(notes.search(value), ensure_ascii=False, indent=2))
                         else:
-                            attachment = {"notes": notes.search(value)}
+                            attachment = {"notes": notes.retrieve(value)}
                             print("Matching notes attached to next message")
                     elif message.startswith("/save "):
                         from .session import save_session

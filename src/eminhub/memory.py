@@ -45,3 +45,20 @@ class Memory:
         with self._connect() as connection:
             cursor = connection.execute("DELETE FROM notes WHERE id = ?", (int(note_id),))
             return cursor.rowcount == 1
+
+    def retrieve(self, query, limit=5):
+        from .retrieval import rank_notes
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                "SELECT id, substr(content, 1, 4000) AS content, created_at FROM notes ORDER BY id DESC LIMIT 1000"
+            ).fetchall()
+            ranked = rank_notes(query, [dict(row) for row in rows], limit)
+            results = []
+            for note in ranked:
+                row = connection.execute(
+                    "SELECT id, content, created_at FROM notes WHERE id = ?", (note["id"],)
+                ).fetchone()
+                if row:
+                    results.append(dict(row))
+            return results

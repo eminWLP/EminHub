@@ -114,7 +114,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None):
         if query is None:
             return
         try:
-            matches = notes.search(query)
+            matches = notes.retrieve(query) if query.strip() else notes.search()
         except (ValueError, OSError, sqlite3.Error) as exc:
             messagebox.showerror("Search failed", str(exc), parent=root)
             return

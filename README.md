@@ -55,6 +55,11 @@ Terminal chat supports `/save PATH`, `/load PATH`, `/attach PATH`, `/find QUERY`
 
 ## Local notes
 
+Rank notes by words with `eminhub memory --database PATH retrieve "query"`.
+Chat context and desktop note search use local lexical ranking. Ranking considers
+the first 4,000 characters of the 1,000 most recent notes and returns matching
+notes in full. This does not perform semantic or embedding search.
+
 Launch the desktop interface with `eminhub gui --memory-db C:\Private\eminhub.sqlite3`
 to save, search and attach notes from the interface.
 
