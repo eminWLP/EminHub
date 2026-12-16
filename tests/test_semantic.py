@@ -1,6 +1,8 @@
 from pathlib import Path
 import tempfile
 import unittest
+import sqlite3
+from contextlib import closing
 
 from eminhub.semantic import SemanticIndex
 from eminhub.workspace import Workspace
@@ -17,6 +19,19 @@ class FakeEmbedder:
 
 
 class SemanticTests(unittest.TestCase):
+    def test_rejects_unrelated_database_without_modifying_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            database = Path(folder) / "other.sqlite3"
+            with closing(sqlite3.connect(database)) as db, db:
+                db.execute("CREATE TABLE important (value TEXT)")
+            with self.assertRaises(ValueError):
+                SemanticIndex(Workspace(root), database, FakeEmbedder(), "embedding")
+            with closing(sqlite3.connect(database)) as db:
+                tables = [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+            self.assertEqual(tables, ["important"])
+
     def test_read_only_open_never_creates_or_builds_index(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "workspace"

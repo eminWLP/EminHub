@@ -46,6 +46,7 @@ class SemanticIndex:
             with closing(self._connect()) as db:
                 try:
                     binding = dict(db.execute("SELECT key, value FROM metadata"))
+                    db.execute("SELECT path, ordinal, line, digest, content, vector FROM chunks LIMIT 0")
                 except sqlite3.DatabaseError as exc:
                     raise ValueError("Invalid index database") from exc
                 if binding.get("root") != str(workspace.root) or binding.get("model") != model:
@@ -53,6 +54,14 @@ class SemanticIndex:
             return
         self.database.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as db, db:
+            tables = {row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")}
+            if tables and tables != {"metadata", "chunks"}:
+                raise ValueError("Database is not an EminHub index")
+            if tables:
+                binding = dict(db.execute("SELECT key, value FROM metadata"))
+                if binding.get("root") != str(workspace.root) or binding.get("model") != model:
+                    raise ValueError("Index belongs to a different workspace or model")
             db.execute("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS chunks (path TEXT NOT NULL, ordinal INTEGER NOT NULL, "
                        "line INTEGER NOT NULL, digest TEXT NOT NULL, content TEXT NOT NULL, "
