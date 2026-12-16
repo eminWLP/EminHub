@@ -1,6 +1,8 @@
 """Explicit local conversation export and import."""
 import json
+import os
 from pathlib import Path
+import tempfile
 
 MAX_BYTES = 4 * 1024 * 1024
 
@@ -9,7 +11,17 @@ def save_session(path, chat):
                       ensure_ascii=False, indent=2).encode("utf-8")
     if len(data) > MAX_BYTES:
         raise ValueError("Session exceeds size limit")
-    Path(path).write_bytes(data)
+    destination = Path(path)
+    fd, temporary = tempfile.mkstemp(dir=destination.parent, prefix=".eminhub-")
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 def load_session(path, provider):
     from .chat import Chat
