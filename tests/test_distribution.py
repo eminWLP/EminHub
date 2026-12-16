@@ -3,9 +3,23 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 
 class DistributionTests(unittest.TestCase):
+    def test_windows_bundle_contains_launcher_and_runnable_archive(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory) / "bundle.zip"
+            subprocess.run([sys.executable, str(root / "scripts/build_bundle.py"),
+                            "--output", str(bundle)], check=True, capture_output=True)
+            with zipfile.ZipFile(bundle) as package:
+                self.assertEqual(set(package.namelist()), {"eminhub.pyz", "start.cmd", "README.txt"})
+                package.extractall(directory)
+            result = subprocess.run([sys.executable, "-I", str(Path(directory) / "eminhub.pyz"), "--help"],
+                                    check=True, capture_output=True, text=True)
+            self.assertIn("hybrid", result.stdout)
+
     def test_archive_runs_without_source_on_pythonpath(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as directory:

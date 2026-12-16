@@ -1,0 +1,66 @@
+"""Build a Windows portable bundle requiring an installed Python runtime."""
+import argparse
+from pathlib import Path
+import tempfile
+import zipfile
+
+from build_zipapp import build
+
+LAUNCHER = r"""@echo off
+setlocal
+if "%~1"=="" (
+  set "EMINHUB_MODE=gui"
+) else (
+  set "EMINHUB_MODE="
+)
+where py >nul 2>nul
+if not errorlevel 1 (
+  if defined EMINHUB_MODE (
+    py -3 "%~dp0eminhub.pyz" gui
+  ) else (
+    py -3 "%~dp0eminhub.pyz" %*
+  )
+  exit /b
+)
+where python >nul 2>nul
+if errorlevel 1 (
+  echo Python 3.11 or newer is required.
+  exit /b 1
+)
+if defined EMINHUB_MODE (
+  python "%~dp0eminhub.pyz" gui
+) else (
+  python "%~dp0eminhub.pyz" %*
+)
+exit /b
+"""
+
+GUIDE = """EminHub Windows portable bundle
+
+Requirements: Python 3.11+ with Tkinter, and Ollama for model chat.
+
+Run start.cmd to open the desktop interface.
+Run start.cmd doctor to check your environment.
+Run start.cmd --help to list commands.
+
+Local chat and note files may contain private information.
+Keep them in a private directory.
+"""
+
+
+def bundle(destination):
+    destination = Path(destination).resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as folder:
+        archive = build(Path(folder) / "eminhub.pyz")
+        with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as package:
+            package.write(archive, "eminhub.pyz")
+            package.writestr("start.cmd", LAUNCHER.replace("\n", "\r\n"))
+            package.writestr("README.txt", GUIDE)
+    return destination
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", default="dist/eminhub-windows.zip")
+    print(bundle(parser.parse_args().output))

@@ -162,8 +162,11 @@ changes when a note ID already belongs to different content.
 
 Build and run the archive with Python 3.11 or newer. Tkinter is required for
 the desktop interface and Ollama is required for inference.
-Successful GitHub Actions runs also provide an `eminhub-python-archive`
-artifact for seven days. Download and extract it before running the archive.
+Successful GitHub Actions runs also provide an `eminhub-windows-bundle`
+artifact for seven days. Extract the artifact and its included Windows ZIP,
+then run `start.cmd`. Python and Ollama are still required for chat.
+
+Build the same bundle locally with `python scripts/build_bundle.py`.
 
 ```powershell
 python scripts/build_zipapp.py --output dist/eminhub.pyz
