@@ -19,6 +19,19 @@ class FakeEmbedder:
 
 
 class SemanticTests(unittest.TestCase):
+    def test_cancelled_build_does_not_store_partial_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            (root / "guide.txt").write_text("x" * 3000, encoding="utf-8")
+            index = SemanticIndex(Workspace(root), Path(folder) / "index.sqlite3", FakeEmbedder(), "embedding")
+            stop = []
+            report = index.build(progress=lambda event: stop.append(True), cancelled=lambda: bool(stop))
+            self.assertTrue(report["cancelled"])
+            self.assertFalse(report["complete"])
+            self.assertEqual(index.status()["chunks"], 0)
+            self.assertEqual(index.build()["updated_files"], 1)
+
     def test_rejects_unrelated_database_without_modifying_it(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "workspace"

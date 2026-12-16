@@ -290,16 +290,27 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             return
         state["busy"] = True
         status.set("Building semantic index")
+        cancel = threading.Event()
+        progress_window = tk.Toplevel(root)
+        progress_window.title(tr("Build index"))
+        progress_text = tk.StringVar(value="Preparing index")
+        ttk.Label(progress_window, textvariable=progress_text).pack(padx=20, pady=12)
+        ttk.Button(progress_window, text=tr("Stop"), command=cancel.set).pack(pady=8)
+        progress_window.protocol("WM_DELETE_WINDOW", cancel.set)
+
+        def progress(event):
+            progress_text.set(event["status"] + ": " + event["path"])
 
         def finished(report, error):
             state["busy"] = False
+            progress_window.destroy()
             status.set("Index failed" if error else "Index updated")
             if error:
                 messagebox.showerror("Index failed", error, parent=root)
             else:
                 messagebox.showinfo("Index report", json.dumps(report, indent=2), parent=root)
 
-        background(index.build, finished)
+        background(lambda emit: index.build(progress=emit, cancelled=cancel.is_set), finished, progress)
 
     if index_db and embedding_model:
         ttk.Button(bar, text=tr("Build index"), command=build_index).pack(side="left")
