@@ -10,6 +10,7 @@ from build_zipapp import build
 
 LAUNCHER = r"""@echo off
 setlocal
+if exist "%~dp0python-path.txt" goto installed
 if "%~1"=="" (
   set "EMINHUB_MODE=gui"
 ) else (
@@ -35,6 +36,9 @@ if defined EMINHUB_MODE (
   python "%~dp0eminhub.pyz" %*
 )
 exit /b
+:installed
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0launch-installed.ps1" %*
+exit /b %errorlevel%
 """
 
 GUIDE = """EminHub Windows portable bundle
@@ -60,7 +64,8 @@ def bundle(destination):
         archive = build(Path(folder) / "eminhub.pyz")
         files = {"eminhub.pyz": archive.read_bytes(),
                  "start.cmd": LAUNCHER.replace("\n", "\r\n").encode("utf-8"),
-                 "install.ps1": Path(__file__).with_name("install.ps1").read_bytes()}
+                 "install.ps1": Path(__file__).with_name("install.ps1").read_bytes(),
+                 "launch-installed.ps1": Path(__file__).with_name("launch-installed.ps1").read_bytes()}
         manifest = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
         with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as package:
             for name, data in files.items():

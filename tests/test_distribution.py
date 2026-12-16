@@ -32,6 +32,11 @@ class DistributionTests(unittest.TestCase):
             self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
             subprocess.run(command + ["-Force"], check=True, capture_output=True)
             self.assertEqual(marker.read_text(encoding="utf-8"), "keep")
+            self.assertEqual(Path((target / "python-path.txt").read_text(encoding="utf-8-sig")).resolve(),
+                             Path(sys.executable).resolve())
+            launched = subprocess.run(["cmd", "/d", "/c", str(target / "start.cmd"), "--help"],
+                                      check=True, capture_output=True, text=True)
+            self.assertIn("smoke", launched.stdout)
             result = subprocess.run([sys.executable, "-I", str(target / "eminhub.pyz"), "--help"],
                                     check=True, capture_output=True, text=True)
             self.assertIn("smoke", result.stdout)
@@ -47,7 +52,7 @@ class DistributionTests(unittest.TestCase):
             subprocess.run([sys.executable, str(root / "scripts/build_bundle.py"),
                             "--output", str(bundle)], check=True, capture_output=True)
             with zipfile.ZipFile(bundle) as package:
-                self.assertEqual(set(package.namelist()), {"eminhub.pyz", "start.cmd", "README.txt", "install.ps1", "checksums.json"})
+                self.assertEqual(set(package.namelist()), {"eminhub.pyz", "start.cmd", "README.txt", "install.ps1", "launch-installed.ps1", "checksums.json"})
                 manifest = json.loads(package.read("checksums.json"))
                 for name, checksum in manifest.items():
                     self.assertEqual(hashlib.sha256(package.read(name)).hexdigest(), checksum)
