@@ -7,11 +7,23 @@ import hashlib
 import os
 import stat
 import tempfile
+import unicodedata
 
 LIMIT = 1024 * 1024
 
 def digest(data):
     return hashlib.sha256(data).hexdigest() if data is not None else None
+
+
+def display_diff(diff):
+    """Make control and formatting characters visible during review."""
+    result = []
+    for char in diff.replace("\r\n", "\n"):
+        if char == "\n" or unicodedata.category(char) not in ("Cc", "Cf"):
+            result.append(char)
+        else:
+            result.append("\\u" + format(ord(char), "04x"))
+    return "".join(result)
 
 
 def opened_path(fd):

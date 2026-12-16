@@ -4,10 +4,18 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from eminhub.workspace import Workspace, lock_windows_parents
+from eminhub.workspace import Workspace, lock_windows_parents, display_diff
 
 
 class WorkspaceIdentityTests(unittest.TestCase):
+    def test_review_escapes_terminal_and_bidi_controls(self):
+        shown = display_diff("+abc\x1b[2J\rhidden\u202edef\r\n")
+        self.assertNotIn("\x1b", shown)
+        self.assertNotIn("\u202e", shown)
+        self.assertIn("\\u001b", shown)
+        self.assertIn("\\u000d", shown)
+        self.assertTrue(shown.endswith("\n"))
+
     @unittest.skipUnless(os.name == "nt", "Windows directory handles required")
     def test_windows_parent_cannot_be_renamed_while_locked(self):
         with tempfile.TemporaryDirectory() as folder:

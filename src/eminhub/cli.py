@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from .ollama import Ollama
 from .chat import Chat, validate_context
-from .workspace import Workspace
+from .workspace import Workspace, display_diff
 from .knowledge import search, ranked_search, list_files
 from .memory import Memory
 from .routing import Router
@@ -183,7 +183,7 @@ def main():
                 return
             proposals = restore_proposals(workspace, args.source)
             for proposal in proposals:
-                print(proposal.diff or ("No changes: " + proposal.relative))
+                print(display_diff(proposal.diff or ("No changes: " + proposal.relative)))
             if args.dry_run or not any(p.diff for p in proposals):
                 return
             if input("Apply displayed restore? Type APPLY: ").strip() == "APPLY":
@@ -252,7 +252,7 @@ def main():
             if not proposal.diff:
                 print("No changes")
                 return
-            print(proposal.diff)
+            print(display_diff(proposal.diff))
             if args.dry_run:
                 return
             if input("Apply the displayed change? Type APPLY: ").strip() != "APPLY":
@@ -299,7 +299,7 @@ def main():
             workspace = Workspace(args.root)
             proposals = propose_batch(workspace, provider, args.model, args.paths, args.instruction)
             for proposal in proposals:
-                print(proposal.diff or ("No changes: " + proposal.relative))
+                print(display_diff(proposal.diff or ("No changes: " + proposal.relative)))
             if args.dry_run or not any(p.diff for p in proposals):
                 return
             if input("Apply all displayed changes? Type APPLY: ").strip() != "APPLY":
@@ -313,7 +313,7 @@ def main():
             if not proposal.diff:
                 print("No changes")
                 return
-            print(proposal.diff)
+            print(display_diff(proposal.diff))
             if args.dry_run:
                 return
             if input("Apply the displayed model change? Type APPLY: ").strip() != "APPLY":

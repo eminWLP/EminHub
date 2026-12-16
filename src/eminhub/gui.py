@@ -17,7 +17,7 @@ import json
 import tempfile
 import zipfile
 from .session import save_session, load_session, export_chat_markdown, SessionGuard
-from .workspace import Workspace
+from .workspace import Workspace, display_diff
 
 
 def text_view(parent, *, readonly=False, width=80, height=24):
@@ -799,7 +799,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
         preview.title("Review " + proposal.relative)
         preview.geometry("760x480")
         display = text_view(preview, readonly=True)
-        set_view_text(display, proposal.diff, readonly=True)
+        set_view_text(display, display_diff(proposal.diff), readonly=True)
         def apply():
             if not messagebox.askyesno(tr("Approve"), tr("Apply this displayed change?"), parent=preview):
                 return
@@ -881,7 +881,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
             preview = tk.Toplevel(win)
             preview.title(tr("Review batch"))
             display = text_view(preview, readonly=True, width=90, height=25)
-            set_view_text(display, "\n".join(p.diff or ("No changes: " + p.relative) for p in proposals),
+            set_view_text(display, display_diff("\n".join(p.diff or ("No changes: " + p.relative) for p in proposals)),
                           readonly=True)
 
             def apply():
@@ -932,7 +932,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
         preview = tk.Toplevel(win)
         preview.title(tr("Review"))
         display = text_view(preview, readonly=True)
-        set_view_text(display, "\n".join(p.diff or p.relative for p in proposals), readonly=True)
+        set_view_text(display, display_diff("\n".join(p.diff or p.relative for p in proposals)), readonly=True)
 
         def apply():
             if not messagebox.askyesno(tr("Approve"), tr("Apply all displayed changes? A write failure can leave earlier files changed."), parent=preview):
