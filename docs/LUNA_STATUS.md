@@ -12,6 +12,16 @@ EminHub deposunda teknik sorumlu olarak çalış. Önce AGENTS.md varsa oku. Ard
 - Açık kanıtlar arasında gerçek Ollama, iki saat kesintisiz yük, temiz Windows hesabı, gerçek modelle hibrit kıyaslama ve orijinal şartname bulunuyor.
 - Bu kayıt planlama durumunu gösterir. Yeni sürüm uygulaması henüz başlamadı.
 
+## 16 Aralık 2026 · Uygulama ilerlemesi
+
+- Kaynak başlatıcı eski PYZ'yi varsayılan açmıyor. CI paket sürümünü pyproject.toml üzerinden doğruluyor. [Değişiklik](https://github.com/eminWLP/EminHub/commit/e84f662115b91ef733a0a67ed6be341af06f43e5)
+- Yedek içeriği yazma öncesinde doğrulanıp sayılarla gösteriliyor. CLI için backup inspect eklendi. [Değişiklik](https://github.com/eminWLP/EminHub/commit/15afc6e5c3a6e1e1c9d7ff51f1ae7942e89ac7d4)
+- Düzenleyici açılıştan sonra değişen dosyayı reddediyor. [Değişiklik](https://github.com/eminWLP/EminHub/commit/7413e06edeafc8625b86909cfe4259a4cfb7b75c)
+- Bu üç commit'in Windows CI sonuçları geçti. Son yerel takım 149 testten 147'sini geçti, ikisi ortam izni nedeniyle atlandı.
+- Belge bazlı arama ölçümü için aynı dosyanın satırları tek sonuç sayılıyor. Son değişikliğin CI sonucu bekleniyor.
+- 1.7.0 henüz tamamlanmadı. Sürüm numarası 1.0.0 olarak kaldı. İki saatlik kesintisiz yük, gerçek Ollama ve temiz hesap deneyi açık.
+- Sonraki iş yükseltme sırasında veri kurtarma ve yedek çakışması testleri. Ardından profil ve oturum sözleşmeleri.
+
 ## Her adımda güncellenecek alanlar
 
 | Alan | Kaydedilecek bilgi |
