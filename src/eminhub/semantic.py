@@ -107,6 +107,20 @@ class SemanticIndex:
         seen = set()
         complete = True
         with closing(self._connect()) as db:
+            # Remove only entries whose source is confirmed missing. Unreadable
+            # or protected paths are retained until a complete scan can resolve them.
+            removed = 0
+            stored_paths = [row[0] for row in db.execute("SELECT DISTINCT path FROM chunks")]
+            for stored_path in stored_paths:
+                try:
+                    source = self.workspace.path(stored_path)
+                    source.stat()
+                except FileNotFoundError:
+                    with db:
+                        db.execute("DELETE FROM chunks WHERE path = ?", (stored_path,))
+                    removed += 1
+                except (OSError, ValueError):
+                    continue
             for path in self._paths():
                 scanned += 1
                 seen.add(path)
@@ -126,8 +140,10 @@ class SemanticIndex:
                 if len(content) > 110100:
                     truncated += 1
                 if not pieces:
-                    with db:
-                        db.execute("DELETE FROM chunks WHERE path = ?", (path,))
+                    if previous:
+                        with db:
+                            db.execute("DELETE FROM chunks WHERE path = ?", (path,))
+                        updated += 1
                     continue
                 vectors = []
                 if progress:
@@ -158,12 +174,13 @@ class SemanticIndex:
                 with db:
                     for path in stored - seen:
                         db.execute("DELETE FROM chunks WHERE path = ?", (path,))
+                        removed += 1
             count = db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
         if count > MAX_CHUNKS:
             raise ValueError("Index exceeds 1000 chunks; use a smaller workspace")
         return {"updated_files": updated, "scanned_files": scanned,
                 "skipped_files": skipped, "truncated_files": truncated,
-                "chunks": count, "complete": complete}
+                "removed_files": removed, "chunks": count, "complete": complete}
 
     def query(self, text, limit=5):
         if not isinstance(text, str) or not text.strip() or len(text) > 4000:

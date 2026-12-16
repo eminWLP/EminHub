@@ -41,6 +41,8 @@ class SemanticTests(unittest.TestCase):
             self.assertEqual(index.build()["updated_files"], 1)
             (root / "plants.txt").unlink()
             self.assertEqual(index.status()["stale_files"], 1)
+            self.assertEqual(index.build()["removed_files"], 1)
+            self.assertEqual(index.status()["stale_files"], 0)
             with self.assertRaises(ValueError):
                 SemanticIndex(Workspace(root), Path(folder) / "index.sqlite3", provider, "other-model")
 
