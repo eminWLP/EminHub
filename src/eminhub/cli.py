@@ -51,8 +51,8 @@ def main():
     web = commands.add_parser("web", help="Search a user-run local SearxNG instance")
     web.add_argument("query")
     web.add_argument("--searx-url", default="http://127.0.0.1:8080")
-    semantic = commands.add_parser("index", help="Build or search a local embedding index")
-    semantic.add_argument("action", choices=("build", "query"))
+    semantic = commands.add_parser("index", help="Build, inspect or search a local embedding index")
+    semantic.add_argument("action", choices=("build", "query", "status"))
     semantic.add_argument("--root", required=True)
     semantic.add_argument("--database", required=True)
     semantic.add_argument("--model", required=True, help="Installed Ollama embedding model")
@@ -162,6 +162,8 @@ def main():
             if args.action == "build":
                 print(json.dumps(semantic_index.build(progress=lambda event: print(
                     json.dumps(event, ensure_ascii=False), file=sys.stderr)), ensure_ascii=False))
+            elif args.action == "status":
+                print(json.dumps(semantic_index.status(), ensure_ascii=False, indent=2))
             else:
                 if not args.text:
                     raise ValueError("Query requires --text")

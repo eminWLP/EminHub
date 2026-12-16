@@ -32,10 +32,15 @@ class SemanticTests(unittest.TestCase):
             count = provider.calls
             self.assertEqual(index.build()["updated_files"], 0)
             self.assertEqual(provider.calls, count)
+            self.assertEqual(index.status(), {"indexed_files": 2, "chunks": 2, "stale_files": 0})
+            self.assertEqual(provider.calls, count)
             self.assertEqual(index.query("Python", 1)[0]["path"], "guide.txt")
             first.write_text("Changed content", encoding="utf-8")
+            self.assertEqual(index.status()["stale_files"], 1)
             self.assertNotIn("guide.txt", [item["path"] for item in index.query("Python")])
             self.assertEqual(index.build()["updated_files"], 1)
+            (root / "plants.txt").unlink()
+            self.assertEqual(index.status()["stale_files"], 1)
             with self.assertRaises(ValueError):
                 SemanticIndex(Workspace(root), Path(folder) / "index.sqlite3", provider, "other-model")
 

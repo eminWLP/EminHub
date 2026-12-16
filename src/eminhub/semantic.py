@@ -55,6 +55,21 @@ class SemanticIndex:
     def _connect(self):
         return sqlite3.connect(self.database, timeout=10)
 
+    def status(self):
+        """Report indexed files and stale entries without an embedding request."""
+        with closing(self._connect()) as db:
+            rows = db.execute("SELECT path, digest, COUNT(*) FROM chunks GROUP BY path, digest").fetchall()
+        stale = 0
+        for path, expected, _ in rows:
+            try:
+                content = self.workspace.read(path)
+                if hashlib.sha256(content.encode("utf-8")).hexdigest() != expected:
+                    stale += 1
+            except (OSError, ValueError, UnicodeError):
+                stale += 1
+        return {"indexed_files": len({path for path, _, _ in rows}),
+                "chunks": sum(count for _, _, count in rows), "stale_files": stale}
+
     def _paths(self):
         visited = 0
         self._scan_complete = True

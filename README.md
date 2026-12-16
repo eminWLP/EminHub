@@ -184,6 +184,7 @@ index for a selected workspace and search it with the same model.
 ```powershell
 ollama pull embeddinggemma
 eminhub index build --root C:\Projects\Notes --database C:\Private\notes-index.sqlite3 --model embeddinggemma
+eminhub index status --root C:\Projects\Notes --database C:\Private\notes-index.sqlite3 --model embeddinggemma
 eminhub index query --root C:\Projects\Notes --database C:\Private\notes-index.sqlite3 --model embeddinggemma --text "project setup"
 eminhub ask --root C:\Projects\Notes --model YOUR_CHAT_MODEL --index-db C:\Private\notes-index.sqlite3 --embedding-model embeddinggemma "How do I set up this project?"
 eminhub gui --index-db C:\Private\notes-index.sqlite3 --embedding-model embeddinggemma
@@ -193,7 +194,9 @@ Indexing is incremental. Run `index build` again after files change. Each run
 updates up to 50 changed files. The index stores text excerpts and vectors as
 plain text in SQLite, so keep its database in a private directory outside the
 workspace. Search verifies a file has not changed before showing a match. The
-index is limited to 1,000 excerpts and reads text files up to 1 MiB each.
+`index status` command reports indexed chunks and changed or missing files
+without requesting an embedding from Ollama. The index is limited to 1,000
+excerpts and reads text files up to 1 MiB each.
 At most the first 110,100 characters of each file are indexed. The build report
 counts skipped and truncated files, and `complete: false` means another build
 run is needed.
