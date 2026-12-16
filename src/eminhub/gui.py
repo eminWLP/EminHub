@@ -35,6 +35,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     frame.pack(fill="both", expand=True)
     bar = ttk.Frame(frame)
     bar.pack(fill="x")
+    tools = ttk.Frame(frame)
+    tools.pack(fill="x", pady=(4, 0))
     ttk.Label(bar, text=tr("Model")).pack(side="left")
     model = tk.StringVar(value=initial_model or "")
     selector = ttk.Combobox(bar, textvariable=model, state="readonly", width=32)
@@ -271,7 +273,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             ttk.Button(preview, text=tr("Approve and answer"), command=approve).pack()
         background(lambda: assistant.plan(question), planned)
 
-    ttk.Button(bar, text=tr("Local research"), command=research).pack(side="left", padx=8)
+    ttk.Button(tools, text=tr("Local research"), command=research).pack(side="left", padx=8)
 
     def build_index():
         if state["busy"] or not index_db or not embedding_model:
@@ -314,7 +316,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         background(lambda emit: index.build(progress=emit, cancelled=cancel.is_set), finished, progress)
 
     if index_db and embedding_model:
-        ttk.Button(bar, text=tr("Build index"), command=build_index).pack(side="left")
+        ttk.Button(tools, text=tr("Build index"), command=build_index).pack(side="left")
 
         def index_status():
             if state["busy"]:
@@ -340,7 +342,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
             background(index.status, finished)
 
-        ttk.Button(bar, text=tr("Index status"), command=index_status).pack(side="left")
+        ttk.Button(tools, text=tr("Index status"), command=index_status).pack(side="left")
 
     def save_note():
         content = simpledialog.askstring(tr("Save note"), tr("Note text"), parent=root)
