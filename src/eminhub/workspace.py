@@ -12,6 +12,29 @@ LIMIT = 1024 * 1024
 def digest(data):
     return hashlib.sha256(data).hexdigest() if data is not None else None
 
+
+def opened_path(fd):
+    """Resolve the actual Windows file handle before reading its contents."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+    function = ctypes.WinDLL("kernel32", use_last_error=True).GetFinalPathNameByHandleW
+    function.argtypes = (wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD)
+    function.restype = wintypes.DWORD
+    handle = msvcrt.get_osfhandle(fd)
+    buffer = ctypes.create_unicode_buffer(32768)
+    size = function(handle, buffer, len(buffer), 0)
+    if not size or size >= len(buffer):
+        raise OSError(ctypes.get_last_error(), "Cannot verify opened file path")
+    value = buffer.value
+    if value.startswith("\\\\?\\UNC\\"):
+        value = "\\\\" + value[8:]
+    elif value.startswith("\\\\?\\"):
+        value = value[4:]
+    return Path(value)
+
 @dataclass(frozen=True)
 class Proposal:
     relative: str
@@ -64,6 +87,9 @@ class Workspace:
         flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
         with os.fdopen(os.open(path, flags), "rb") as stream:
             opened = os.fstat(stream.fileno())
+            actual = opened_path(stream.fileno())
+            if actual is not None and actual != path:
+                raise ValueError("Opened file is outside the reviewed path")
             if not stat.S_ISREG(opened.st_mode) or getattr(opened, "st_nlink", 1) > 1:
                 raise ValueError("Linked or non-regular files are not supported")
             checked = self.path(relative).stat()
