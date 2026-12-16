@@ -4,7 +4,11 @@ from pathlib import Path
 from .retrieval import tokens, rank_notes
 from .workspace import Workspace, LIMIT
 
-EXTENSIONS = {".md", ".txt", ".py", ".json", ".toml", ".yaml", ".yml"}
+EXTENSIONS = {
+    ".md", ".txt", ".py", ".json", ".toml", ".yaml", ".yml",
+    ".cs", ".rs", ".js", ".ts", ".tsx", ".jsx", ".html", ".css",
+    ".c", ".h", ".cpp", ".hpp", ".go", ".java", ".sql", ".ps1",
+}
 EXCLUDED = {".git", ".venv", "venv", "node_modules", "__pycache__", ".obsidian"}
 
 def ranked_search(workspace, query, limit=10):
