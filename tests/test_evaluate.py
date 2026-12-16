@@ -8,6 +8,16 @@ from eminhub.workspace import Workspace
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_evaluation_counts_distinct_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            (root / "a.txt").write_text("python\npython\npython", encoding="utf-8")
+            (root / "b.txt").write_text("python", encoding="utf-8")
+            cases = Path(folder) / "cases.json"
+            cases.write_text('[{"query":"python","expected":["a.txt","b.txt"]}]', encoding="utf-8")
+            self.assertEqual(evaluate(Workspace(root), cases, 2)["mean_recall"], 1)
+
     def test_compare_reports_both_modes_and_delta(self):
         class Index:
             def query(self, query, limit):

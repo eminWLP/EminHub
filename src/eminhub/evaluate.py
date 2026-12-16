@@ -26,9 +26,10 @@ def evaluate(workspace, cases_file, limit=5, index=None):
         prepared.append((case["query"], expected))
     results = []
     for query, expected in prepared:
-        rows = (hybrid_search(workspace, index, query, limit) if index
-                else ranked_search(workspace, query, limit))
-        paths = list(dict.fromkeys(row["path"] for row in rows))
+        # Measure document retrieval, so multiple matching lines count once.
+        rows = (hybrid_search(workspace, index, query, 20) if index
+                else ranked_search(workspace, query, 20))
+        paths = list(dict.fromkeys(row["path"] for row in rows))[:limit]
         hits = expected.intersection(paths)
         first = next((i for i, path in enumerate(paths, 1) if path in expected), None)
         results.append({"query": query, "paths": paths, "recall": len(hits) / len(expected),
