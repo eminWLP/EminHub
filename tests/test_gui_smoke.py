@@ -22,6 +22,54 @@ class GuiSmokeTests(unittest.TestCase):
         # Release Tk objects on the thread that created the interpreter.
         gc.collect()
 
+    def test_streamed_desktop_response(self):
+        class StreamProvider(Provider):
+            def chat_stream(self, model, messages, on_chunk):
+                on_chunk("hello ")
+                on_chunk("world")
+                return "hello world"
+
+        original = tk.Tk.mainloop
+        observed = []
+
+        def find(widget, cls, label=None):
+            for child in widget.winfo_children():
+                if (isinstance(child, cls) and not (cls is ttk.Entry and isinstance(child, ttk.Combobox))
+                        and (label is None or child.cget("text") == label)):
+                    return child
+                result = find(child, cls, label)
+                if result:
+                    return result
+
+        def short_mainloop(root):
+            def send():
+                find(root, ttk.Entry).insert(0, "question")
+                find(root, ttk.Button, "Send").invoke()
+
+            deadline = time.monotonic() + 10
+
+            def check():
+                content = find(root, tk.Text).get("1.0", "end")
+                if "hello world" in content or time.monotonic() >= deadline:
+                    observed.append(content)
+                    root.quit()
+                else:
+                    root.after(30, check)
+
+            root.after(100, send)
+            root.after(150, check)
+            original(root)
+            for callback in root.tk.call("after", "info"):
+                root.after_cancel(callback)
+            root.destroy()
+
+        try:
+            with patch.object(tk.Tk, "mainloop", short_mainloop):
+                launch(StreamProvider(), stream=True)
+        except tk.TclError:
+            self.skipTest("No desktop display available")
+        self.assertIn("hello world", observed[0])
+
     def test_build_index_from_desktop(self):
         class EmbedProvider(Provider):
             def embed(self, model, texts):

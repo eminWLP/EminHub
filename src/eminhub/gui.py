@@ -19,7 +19,7 @@ from .workspace import Workspace
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
            index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
-           session=None):
+           session=None, stream=False):
     router = Router.load(route_config) if route_config else None
     restored = load_session(session, provider) if session and Path(session).exists() else None
     notes = Memory(memory_db) if memory_db else None
@@ -63,23 +63,30 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         for item in state["chat"].messages:
             append(item["role"] + ": " + item["content"])
 
-    def background(work, done):
+    def background(work, done, on_event=None):
         results = queue.Queue()
 
         def run():
             try:
-                value, error = work(), None
+                value, error = (work(lambda event: results.put(("event", event, None)))
+                                if on_event else work()), None
             except Exception as exc:
                 value, error = None, str(exc)
-            results.put((value, error))
+            results.put(("done", value, error))
 
         def poll():
-            try:
-                value, error = results.get_nowait()
-            except queue.Empty:
-                root.after(30, poll)
-                return
-            done(value, error)
+            for _ in range(100):
+                try:
+                    kind, value, error = results.get_nowait()
+                except queue.Empty:
+                    root.after(30, poll)
+                    return
+                if kind == "event":
+                    on_event(value)
+                else:
+                    done(value, error)
+                    return
+            root.after(10, poll)
 
         threading.Thread(target=run, daemon=True).start()
         root.after(30, poll)
@@ -128,8 +135,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         entry.delete(0, "end")
         append("You: " + msg)
         status.set("Generating")
-        def work():
-            answer = chat.send(msg, attachment)
+        def work(emit=None):
+            answer = chat.send(msg, attachment, on_chunk=emit) if emit else chat.send(msg, attachment)
             save_error = None
             if session:
                 try:
@@ -145,10 +152,21 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             if error and state["attachment"] is None:
                 state["attachment"] = original_attachment
                 entry.insert(0, msg)
-            append("Error: " + error if error else "EminHub: " + result[0])
+            if stream:
+                append("Error: " + error if error else "")
+            else:
+                append("Error: " + error if error else "EminHub: " + result[0])
             if not error and result[1]:
                 messagebox.showerror("Session save failed", result[1], parent=root)
-        background(work, done)
+        def show_chunk(part):
+            log.configure(state="normal")
+            log.insert("end", part)
+            log.see("end")
+            log.configure(state="disabled")
+
+        if stream:
+            append("EminHub:")
+        background(work, done, show_chunk) if stream else background(work, done)
 
     def clear():
         if state["busy"]:
