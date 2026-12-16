@@ -1,5 +1,7 @@
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, filedialog, messagebox, simpledialog
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -12,6 +14,62 @@ class Provider:
 
 
 class GuiSmokeTests(unittest.TestCase):
+    def test_notes_research_without_workspace_folder(self):
+        class ResearchProvider(Provider):
+            def chat(self, model, messages):
+                return '{"steps":[{"tool":"recall_notes","argument":"hello"}]}' if len(messages) == 2 else "Found note"
+
+        original = tk.Tk.mainloop
+        with tempfile.TemporaryDirectory() as folder:
+            from eminhub.memory import Memory
+            database = Path(folder) / "notes.sqlite3"
+            Memory(database).add("hello from a note")
+            observed = []
+
+            def find_button(widget, label):
+                for child in widget.winfo_children():
+                    if isinstance(child, ttk.Button) and child.cget("text") == label:
+                        return child
+                    found = find_button(child, label)
+                    if found:
+                        return found
+                return None
+
+            def short_mainloop(root):
+                root.after(100, lambda: find_button(root, "Local research").invoke())
+
+                def approve():
+                    button = find_button(root, "Approve and answer")
+                    if button:
+                        button.invoke()
+                    else:
+                        root.after(20, approve)
+
+                root.after(180, approve)
+
+                def finish():
+                    def collect(widget):
+                        if isinstance(widget, tk.Text):
+                            observed.append(widget.get("1.0", "end"))
+                        for child in widget.winfo_children():
+                            collect(child)
+                    collect(root)
+                    root.quit()
+
+                root.after(700, finish)
+                original(root)
+                root.destroy()
+
+            try:
+                with (patch.object(tk.Tk, "mainloop", short_mainloop),
+                      patch.object(simpledialog, "askstring", return_value="What is saved?"),
+                      patch.object(messagebox, "askyesno", return_value=False),
+                      patch.object(filedialog, "askdirectory", side_effect=AssertionError("Folder requested"))):
+                    launch(ResearchProvider(), initial_model="local", memory_db=database)
+            except tk.TclError:
+                self.skipTest("No desktop display available")
+            self.assertTrue(any("Found note" in value and "note: 1" in value for value in observed))
+
     def test_desktop_window_and_controls(self):
         original = tk.Tk.mainloop
         observed = []
