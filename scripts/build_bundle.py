@@ -9,7 +9,7 @@ import zipfile
 from build_zipapp import build
 
 LAUNCHER = r"""@echo off
-setlocal
+setlocal DisableDelayedExpansion
 if exist "%~dp0python-path.txt" goto installed
 if "%~1"=="" (
   set "EMINHUB_MODE=gui"

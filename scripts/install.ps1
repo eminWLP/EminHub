@@ -46,8 +46,10 @@ if (!$Python -or $Python.Source -like '*\WindowsApps\python*.exe') {
 }
 & $Python.Source @PythonArgs -c 'import sys, tkinter; sys.exit(0 if sys.version_info >= (3, 11) else 1)'
 if ($LASTEXITCODE -ne 0) { throw 'Python 3.11 or newer with Tkinter is required.' }
-$Executable = & $Python.Source @PythonArgs -c 'import sys; print(sys.executable)'
-if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $Executable -PathType Leaf)) {
+$EncodedExecutable = & $Python.Source @PythonArgs -c "import sys,base64; print(base64.b64encode(sys.executable.encode('utf-8')).decode('ascii'))"
+if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the Python executable.' }
+$Executable = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($EncodedExecutable))
+if (!(Test-Path -LiteralPath $Executable -PathType Leaf)) {
     throw 'Cannot resolve the Python executable.'
 }
 $Target = [IO.Path]::GetFullPath($InstallDirectory)
