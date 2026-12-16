@@ -1,11 +1,44 @@
 """Explicit local conversation export and import."""
 import json
 import hashlib
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import tempfile
 
 MAX_BYTES = 4 * 1024 * 1024
+
+
+@contextmanager
+def session_lock(path):
+    """Coordinate autosaves from cooperating EminHub processes."""
+    lock_path = Path(str(path) + ".lock")
+    with lock_path.open("a+b") as stream:
+        if os.name == "nt":
+            import msvcrt
+            if stream.seek(0, os.SEEK_END) == 0:
+                stream.write(b"\0")
+                stream.flush()
+            stream.seek(0)
+            try:
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                raise ValueError("Session is being saved by another process") from exc
+            try:
+                yield
+            finally:
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            try:
+                fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise ValueError("Session is being saved by another process") from exc
+            try:
+                yield
+            finally:
+                fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
 class SessionGuard:
@@ -25,10 +58,11 @@ class SessionGuard:
         return hashlib.sha256(data).digest()
 
     def save(self, chat):
-        if self._fingerprint() != self.fingerprint:
-            raise ValueError("Saved session changed externally. Save the chat to another file.")
-        save_session(self.path, chat)
-        self.fingerprint = self._fingerprint()
+        with session_lock(self.path):
+            if self._fingerprint() != self.fingerprint:
+                raise ValueError("Saved session changed externally. Save the chat to another file.")
+            save_session(self.path, chat)
+            self.fingerprint = self._fingerprint()
 
 def validate_session(model, messages):
     if (not isinstance(model, str) or not model.strip() or len(model) > 256

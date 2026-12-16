@@ -3,10 +3,20 @@ import tempfile
 import unittest
 
 from eminhub.chat import Chat
-from eminhub.session import SessionGuard, save_session, load_session
+from eminhub.session import SessionGuard, save_session, load_session, session_lock
 
 
 class SessionGuardTests(unittest.TestCase):
+    def test_concurrent_save_is_rejected_while_locked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "chat.json"
+            guard = SessionGuard(path)
+            with session_lock(path):
+                with self.assertRaisesRegex(ValueError, "another process"):
+                    guard.save(Chat("local"))
+            guard.save(Chat("local"))
+            self.assertTrue(path.is_file())
+
     def test_external_update_is_preserved(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "chat.json"

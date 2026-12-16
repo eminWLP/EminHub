@@ -51,5 +51,6 @@ risks. Other processes can still modify a file between the final hash check
 and replacement. Non-Windows directory locking is not implemented.
 
 Autosave detects changes to the saved session before replacing it. This is an
-optimistic check and does not provide a cross-process transaction. Keep backups
-for important conversations and workspace files.
+optimistic check for external programs. Cooperating EminHub autosaves also
+lock a persistent `.lock` sidecar while checking and writing. Other programs
+can still modify the session. Keep backups for important conversations and files.
