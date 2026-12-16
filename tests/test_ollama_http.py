@@ -11,7 +11,10 @@ from eminhub.ollama import Ollama
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/tags":
-            self.respond({"models": [{"name": "local"}]})
+            self.respond({"models": [
+                {"name": name} for name in ("local", "embed", "embedding", "partial", "redirect")
+            ] + [{"name": "gpt:120b-cloud"}, {"name": "alias", "remote_host": "https://example.org"},
+                 {"name": "other-alias", "remote_model": "remote"}]})
         else:
             self.send_error(404)
 
@@ -142,7 +145,8 @@ class OllamaHttpTests(unittest.TestCase):
             worker.join(timeout=2)
     def test_oversized_model_reply_is_rejected(self):
         provider = Ollama()
-        with patch.object(provider, "request", return_value={"message": {"content": "x" * 65537}}):
+        with (patch.object(provider, "require_local_model", return_value=("local", {})),
+              patch.object(provider, "request", return_value={"message": {"content": "x" * 65537}})):
             with self.assertRaises(ValueError):
                 provider.chat("local", [{"role": "user", "content": "short"}])
 
@@ -152,7 +156,7 @@ class OllamaHttpTests(unittest.TestCase):
         worker.start()
         try:
             provider = Ollama("http://127.0.0.1:" + str(server.server_port))
-            self.assertEqual(provider.models(), ["local"])
+            self.assertEqual(provider.models(), ["local", "embed", "embedding", "partial", "redirect"])
             self.assertEqual(provider.model_info("local")["capabilities"], ["completion", "tools"])
             self.assertEqual(provider.chat("local", [{"role": "user", "content": "hello"}]), "hello")
             self.assertEqual(provider.embed("embedding", ["one", "two"]), [[0.1, 0.2], [0.1, 0.2]])
@@ -162,3 +166,22 @@ class OllamaHttpTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             worker.join(timeout=2)
+
+    def test_remote_and_unknown_models_never_receive_user_data(self):
+        provider = Ollama()
+        tags = {"models": [{"name": "local:latest"}, {"name": "a:cloud"},
+                           {"name": "alias", "remote_host": "https://example.org"},
+                           {"name": "second", "remote_model": "remote"}]}
+        for model in ("a:cloud", "alias", "second", "missing"):
+            with self.subTest(model=model), patch.object(provider, "request", return_value=tags) as request:
+                for action in (lambda: provider.chat(model, [{"role": "user", "content": "private"}]),
+                               lambda: provider.chat_stream(model, [], lambda part: None),
+                               lambda: provider.chat_stream_cancellable(model, [], lambda part: None, threading.Event()),
+                               lambda: provider.structured_chat(model, [], {"type": "object"}),
+                               lambda: provider.embed(model, ["private"]),
+                               lambda: provider.model_info(model)):
+                    with self.assertRaisesRegex(ValueError, "not a local model"):
+                        action()
+                self.assertTrue(all(call.args == ("/api/tags",) for call in request.call_args_list))
+        with patch.object(provider, "request", return_value=tags):
+            self.assertEqual(provider.require_local_model("local")[0], "local:latest")

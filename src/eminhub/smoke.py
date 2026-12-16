@@ -4,6 +4,7 @@ import tempfile
 
 from .assistant import ResearchAssistant, Step
 from .chat import Chat
+from .ollama import installed_model_name
 from .workspace import Workspace
 
 
@@ -21,7 +22,8 @@ def live_smoke(provider, model, embedding_model=None):
         if not condition:
             raise ValueError(message)
 
-    check("model_list", lambda: require(model in provider.models(), "Chat model not installed"))
+    check("model_list", lambda: require(installed_model_name(model, provider.models()) is not None,
+                                        "Chat model not installed"))
     if not checks[-1]["ok"]:
         return {"ok": False, "checks": checks}
 

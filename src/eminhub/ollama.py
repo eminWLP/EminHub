@@ -13,6 +13,17 @@ class NoRedirect(HTTPRedirectHandler):
         raise ValueError("Redirects are disabled")
 
 
+def installed_model_name(model, names):
+    """Resolve Ollama's implicit :latest tag without guessing other tags."""
+    if not isinstance(model, str) or not 0 < len(model) <= 256:
+        return None
+    if model in names:
+        return model
+    if ":" not in model.rsplit("/", 1)[-1] and model + ":latest" in names:
+        return model + ":latest"
+    return None
+
+
 def read_chat_stream(response, on_chunk, cancel_event=None):
     parts, size, received = [], 0, 0
     while True:
@@ -64,17 +75,40 @@ class Ollama:
         except (OSError, URLError, ValueError) as exc:
             raise RuntimeError("Ollama request failed: " + str(exc)) from exc
 
-    def models(self):
+    def _local_models(self):
         models = self.request("/api/tags").get("models")
         if not isinstance(models, list) or len(models) > 10000:
             raise ValueError("Invalid model list")
-        return [m["name"] for m in models if isinstance(m, dict)
-                and isinstance(m.get("name"), str) and 0 < len(m["name"]) <= 256]
+        local = {}
+        for item in models:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("name")
+            if (not isinstance(name, str) or not 0 < len(name) <= 256
+                    or name.lower().endswith("cloud")
+                    or item.get("remote_model") or item.get("remote_host")):
+                continue
+            local[name] = item
+        return local
 
-    def model_info(self, model):
+    def models(self):
+        return list(self._local_models())
+
+    def require_local_model(self, model):
+        """Only send user data to a model listed as local by this Ollama server."""
         if not isinstance(model, str) or not 0 < len(model) <= 256:
             raise ValueError("Select a valid local model")
+        models = self._local_models()
+        name = installed_model_name(model, models)
+        if name is None:
+            raise ValueError("Model is unavailable or is not a local model")
+        return name, models[name]
+
+    def model_info(self, model):
+        model, _ = self.require_local_model(model)
         result = self.request("/api/show", {"model": model})
+        if result.get("remote_model") or result.get("remote_host"):
+            raise ValueError("Remote models are disabled")
         capabilities = result.get("capabilities", [])
         if (not isinstance(capabilities, list) or len(capabilities) > 64
                 or any(not isinstance(item, str) or len(item) > 64 for item in capabilities)):
@@ -86,8 +120,7 @@ class Ollama:
                    if isinstance(details.get(key), str)}}
 
     def chat(self, model, messages):
-        if not model:
-            raise ValueError("Select a model first")
+        model, _ = self.require_local_model(model)
         result = self.request("/api/chat", {"model": model, "messages": messages, "stream": False})
         message = result.get("message")
         content = message.get("content") if isinstance(message, dict) else None
@@ -96,8 +129,7 @@ class Ollama:
         return content
 
     def chat_stream(self, model, messages, on_chunk):
-        if not model:
-            raise ValueError("Select a model first")
+        model, _ = self.require_local_model(model)
         body = json.dumps({"model": model, "messages": messages, "stream": True}).encode("utf-8")
         request = Request(self.base + "/api/chat", data=body, headers={"Content-Type": "application/json"})
         try:
@@ -109,10 +141,9 @@ class Ollama:
     def chat_stream_cancellable(self, model, messages, on_chunk, cancel_event):
         """Allow cancellation even while Ollama is preparing its first token."""
         from urllib.parse import urlsplit
-        if not model:
-            raise ValueError("Select a model first")
         if cancel_event.is_set():
             raise RuntimeError("Response stopped")
+        model, _ = self.require_local_model(model)
         address = urlsplit(self.base)
         connection = http.client.HTTPConnection(address.hostname, address.port or 80, timeout=120)
         finished = threading.Event()
@@ -154,6 +185,7 @@ class Ollama:
     def structured_chat(self, model, messages, schema):
         if not model or not isinstance(schema, dict):
             raise ValueError("Select a model and provide a JSON schema")
+        model, _ = self.require_local_model(model)
         result = self.request("/api/chat", {
             "model": model, "messages": messages, "format": schema, "stream": False,
         })
@@ -168,6 +200,7 @@ class Ollama:
             raise ValueError("Select a model and provide 1 to 8 texts")
         if any(not isinstance(item, str) or len(item) > 4000 for item in texts):
             raise ValueError("Embedding input exceeds size limit")
+        model, _ = self.require_local_model(model)
         vectors = self.request("/api/embed", {"model": model, "input": texts}).get("embeddings")
         if not isinstance(vectors, list) or len(vectors) != len(texts):
             raise ValueError("Invalid embedding response")

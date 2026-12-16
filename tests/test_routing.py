@@ -18,6 +18,10 @@ class RoutingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             router.select("debug", [])
 
+    def test_resolves_implicit_latest_tag(self):
+        router = Router({"general": "base", "code": "coder"})
+        self.assertEqual(router.select("debug", ["base:latest", "coder:latest"]).model, "coder:latest")
+
     def test_configuration_validation(self):
         for config in ({}, {"general": ""}, {"general": "base", "unknown": "x"}, []):
             with self.assertRaises(ValueError):

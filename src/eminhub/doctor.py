@@ -2,6 +2,7 @@
 import platform
 import sys
 from pathlib import Path
+from .ollama import installed_model_name
 
 
 def format_report(report, translate=lambda text: text):
@@ -62,7 +63,7 @@ def diagnose(provider, root=None, index_database=None, chat_model=None, embeddin
     for name, model in (("chat_inference", chat_model), ("embedding_inference", embedding_model)):
         if not model:
             continue
-        if not reachable or model not in models:
+        if not reachable or installed_model_name(model, models) is None:
             checks.append({"name": name, "ok": False, "detail": "Model is not available"})
             continue
         try:

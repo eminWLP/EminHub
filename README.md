@@ -46,6 +46,13 @@ ollama list
 ```
 
 Use `ollama pull MODEL_NAME` if you need to download a model. Model downloads require an internet connection. Local inference uses your computer's resources.
+
+EminHub lists models reported as local by Ollama and checks the list again
+before sending chat or embedding data. Cloud names and entries marked with
+remote model or host metadata are rejected. Use the exact name shown by
+`ollama list` or omit the `:latest` tag. For an additional server-side
+boundary, disable cloud features in Ollama and restart the server. Trust the
+local Ollama server and its model configuration.
 Use `eminhub gui --language tr` for Turkish main window controls. Some
 dialogs and error messages remain in English.
 The `doctor` command checks Python, Tkinter, Ollama and installed models. It

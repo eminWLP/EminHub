@@ -10,6 +10,16 @@ import unittest
 
 
 class LocalModelHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != "/api/tags":
+            self.send_error(404)
+            return
+        raw = json.dumps({"models": [{"name": "chat"}, {"name": "embed"}]}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
     def do_POST(self):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path == "/api/embed":

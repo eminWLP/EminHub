@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 from .retrieval import fold_text
+from .ollama import installed_model_name
 
 
 @dataclass(frozen=True)
@@ -40,10 +41,10 @@ class Router:
         folded = fold_text(message)
         category = next((name for name, words in self.KEYWORDS.items()
                          if any(fold_text(word) in folded for word in words)), "general")
-        model = self.models.get(category)
-        if model in installed:
+        model = installed_model_name(self.models.get(category), installed)
+        if model is not None:
             return Route(model, category, "Configured model is installed")
-        fallback = self.models["general"]
-        if fallback in installed:
+        fallback = installed_model_name(self.models["general"], installed)
+        if fallback is not None:
             return Route(fallback, category, "Using general model")
         raise ValueError("No configured model is installed for this task")

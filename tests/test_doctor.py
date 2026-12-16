@@ -46,6 +46,16 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("embedding_inference", [c["name"] for c in report["checks"]])
         self.assertFalse(diagnose(Provider(), chat_model="missing")["ok"])
 
+    def test_inference_accepts_implicit_latest_tag(self):
+        class Provider:
+            def models(self):
+                return ["chat:latest"]
+
+            def chat(self, model, messages):
+                return "ready"
+
+        self.assertTrue(diagnose(Provider(), chat_model="chat")["ok"])
+
     def test_reports_model_and_workspace_conditions(self):
         class Provider:
             def models(self):
