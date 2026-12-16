@@ -122,7 +122,13 @@ class GuiSmokeTests(unittest.TestCase):
                 self.assertEqual(choices.get(0), "guide.txt")
                 choices.selection_set(0)
                 find(root, ttk.Button, "Open selected").invoke()
-                self.assertEqual(find(root, tk.Text).get("1.0", "end-1c"), "guide content")
+                editor = find(root, tk.Text)
+                self.assertEqual(editor.get("1.0", "end-1c"), "guide content")
+                editor.insert("end", " edited")
+                with patch.object(messagebox, "askyesno", return_value=False) as confirm:
+                    find(root, ttk.Button, "Load existing").invoke()
+                self.assertTrue(confirm.called)
+                self.assertEqual(editor.get("1.0", "end-1c"), "guide content edited")
             finally:
                 root.destroy()
 
