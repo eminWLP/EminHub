@@ -22,13 +22,16 @@ def apply_batch(workspace, proposals, *, approved=False):
     if len(set(paths)) != len(paths):
         raise ValueError("Duplicate file paths")
     # Check every source before starting. Each individual write checks again.
+    originals = {}
     for proposal in proposals:
         path = workspace.path(proposal.relative)
         if not path.parent.is_dir():
             raise ValueError("Parent directory does not exist: " + proposal.relative)
         if proposal.diff and path.exists() and not path.stat().st_mode & stat.S_IWUSR:
             raise PermissionError("Source file is read-only: " + proposal.relative)
-        if digest(workspace.read_bytes(proposal.relative)) != proposal.before_hash:
+        original = workspace.read_bytes(proposal.relative)
+        originals[proposal.relative] = original
+        if digest(original) != proposal.before_hash:
             raise ValueError("File changed since review: " + proposal.relative)
         if workspace.propose(proposal.relative, proposal.replacement) != proposal:
             raise ValueError("Proposal changed: " + proposal.relative)
@@ -38,6 +41,22 @@ def apply_batch(workspace, proposals, *, approved=False):
             try:
                 workspace.apply(proposal, approved=True)
             except (OSError, ValueError) as exc:
-                raise RuntimeError("Batch stopped after " + repr(applied) + ": " + str(exc)) from exc
+                restored, unresolved = [], []
+                for relative in reversed(applied):
+                    previous = originals[relative]
+                    written = next(p for p in proposals if p.relative == relative)
+                    if previous is None:
+                        unresolved.append(relative)
+                        continue
+                    try:
+                        if digest(workspace.read_bytes(relative)) != digest(written.replacement.encode("utf-8")):
+                            raise ValueError("File changed after application")
+                        rollback = workspace.propose(relative, previous.decode("utf-8"))
+                        workspace.apply(rollback, approved=True)
+                        restored.append(relative)
+                    except (OSError, ValueError):
+                        unresolved.append(relative)
+                raise RuntimeError("Batch stopped: " + str(exc) + "; restored " + repr(restored)
+                                   + "; review manually " + repr(unresolved)) from exc
             applied.append(proposal.relative)
     return applied
