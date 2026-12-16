@@ -42,7 +42,7 @@ def set_view_text(view, content, *, readonly=False):
 from .locale import translator
 from .batch import propose_batch, apply_batch
 from .knowledge import list_files, ranked_search
-from .profile import save_profile
+from .profile import save_profile, default_profile
 from .doctor import diagnose
 from .checkpoint import create_checkpoint, restore_proposals
 
@@ -609,10 +609,17 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     ttk.Button(file_controls, text=tr("Load chat"), command=load_chat).pack(side="left")
     ttk.Button(controls, text=tr("Export chat"), command=export_chat).pack(side="left", padx=8)
 
-    def save_settings():
+    def save_settings(use_default=False):
         if state["busy"]:
             return
-        filename = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON", "*.json")], parent=root)
+        if use_default:
+            destination = default_profile()
+            if destination.exists() and not messagebox.askyesno(
+                    tr("Approve"), tr("Replace the default startup profile?"), parent=root):
+                return
+            filename = str(destination)
+        else:
+            filename = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON", "*.json")], parent=root)
         if not filename:
             return
         settings = {"language": language, "stream": stream, "auto_memory": auto_memory}
@@ -623,6 +630,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                 settings[key] = (str(Path(value).expanduser().resolve())
                                  if key in ("memory_db", "route_config", "index_db", "session") else str(value))
         try:
+            if use_default:
+                destination.parent.mkdir(parents=True, exist_ok=True)
             save_profile(filename, settings)
         except (OSError, ValueError) as exc:
             messagebox.showerror(tr("Save failed"), str(exc), parent=root)
@@ -630,6 +639,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             status.set("Profile saved: " + filename)
 
     ttk.Button(file_controls, text=tr("Save profile"), command=save_settings).pack(side="left", padx=8)
+    ttk.Button(file_controls, text=tr("Set startup profile"), command=lambda: save_settings(True)).pack(side="left")
     ttk.Label(frame, textvariable=status).pack(anchor="w")
     entry.bind("<Return>", lambda event: send())
     refresh_models()

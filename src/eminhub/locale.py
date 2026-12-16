@@ -1,6 +1,8 @@
 """Desktop interface labels."""
 
 TR = {
+    "Set startup profile": "Başlangıç profilini kaydet",
+    "Replace the default startup profile?": "Varsayılan başlangıç profili değiştirilsin mi?",
     "Routing failed": "Model seçimi başarısız", "Memory search failed": "Not araması başarısız",
     "No sources": "Kaynak yok", "Configure notes or local web search, or select a workspace.": "Notları veya yerel web aramasını yapılandır ya da çalışma alanı seç.",
     "Index failed": "Dizin işlemi başarısız", "Index report": "Dizin raporu", "Index status": "Dizin durumu",
