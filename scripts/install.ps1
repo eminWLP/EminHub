@@ -57,19 +57,60 @@ if ((Test-Path -LiteralPath $Target) -and !$Force) {
     throw 'Install directory already exists. Use -Force to update application files.'
 }
 New-Item -ItemType Directory -Path $Target -Force | Out-Null
-foreach ($Name in @('eminhub.pyz', 'start.cmd', 'launch-installed.ps1')) {
-    $Destination = Join-Path $Target $Name
-    $Temporary = Join-Path $Target ([IO.Path]::GetRandomFileName())
-    try {
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $Name) -Destination $Temporary
+$Stage = Join-Path $Target ([IO.Path]::GetRandomFileName())
+if ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Stage)) -ne $Target.TrimEnd('\')) {
+    throw 'Invalid staging directory.'
+}
+New-Item -ItemType Directory -Path $Stage | Out-Null
+$Applied = @()
+$KeepStage = $false
+try {
+    $Names = @('eminhub.pyz', 'start.cmd', 'launch-installed.ps1', 'python-path.txt')
+    foreach ($Name in $Names) {
+        $Temporary = Join-Path $Stage $Name
+        $Destination = Join-Path $Target $Name
+        if (Test-Path -LiteralPath $Destination -PathType Container) {
+            throw "Destination is a directory: $Name"
+        }
+        if (Test-Path -LiteralPath $Destination -PathType Leaf) {
+            Copy-Item -LiteralPath $Destination -Destination (Join-Path $Stage ($Name + '.previous'))
+        }
+        if ($Name -eq 'python-path.txt') {
+            [IO.File]::WriteAllText($Temporary, [string]$Executable, [Text.Encoding]::UTF8)
+        } else {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot $Name) -Destination $Temporary
+        }
+    }
+    foreach ($Name in $Names) {
+        $Destination = Join-Path $Target $Name
+        $Temporary = Join-Path $Stage $Name
         if (Test-Path -LiteralPath $Destination) {
             [IO.File]::Replace($Temporary, $Destination, [System.Management.Automation.Language.NullString]::Value)
         } else {
             [IO.File]::Move($Temporary, $Destination)
         }
-    } finally {
-        if (Test-Path -LiteralPath $Temporary) { Remove-Item -LiteralPath $Temporary }
+        $Applied += $Name
+    }
+} catch {
+    $Failure = $_
+    foreach ($Name in $Applied) {
+        $Destination = Join-Path $Target $Name
+        $Previous = Join-Path $Stage ($Name + '.previous')
+        try {
+            if (Test-Path -LiteralPath $Previous) {
+                [IO.File]::Copy($Previous, $Destination, $true)
+            } else {
+                [IO.File]::Delete($Destination)
+            }
+        } catch {
+            $KeepStage = $true
+        }
+    }
+    if ($KeepStage) { throw "Update failed. Recovery files remain in $Stage. $Failure" }
+    throw $Failure
+} finally {
+    if (!$KeepStage) {
+        Remove-Item -LiteralPath $Stage -Recurse -Force
     }
 }
-[IO.File]::WriteAllText((Join-Path $Target 'python-path.txt'), [string]$Executable, [Text.Encoding]::UTF8)
 Write-Output "Installed. Run $Target\start.cmd"

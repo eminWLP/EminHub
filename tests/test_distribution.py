@@ -11,6 +11,16 @@ import json
 
 
 class DistributionTests(unittest.TestCase):
+    def test_repeated_builds_are_identical(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            for script in ("build_zipapp.py", "build_bundle.py"):
+                outputs = [Path(directory) / (str(i) + "-" + script + ".zip") for i in range(2)]
+                for output in outputs:
+                    subprocess.run([sys.executable, str(root / "scripts" / script),
+                                    "--output", str(output)], check=True, capture_output=True)
+                self.assertEqual(outputs[0].read_bytes(), outputs[1].read_bytes())
+
     @unittest.skipUnless(os.name == "nt" and shutil.which("powershell"), "Windows PowerShell required")
     def test_windows_install_and_update(self):
         root = Path(__file__).resolve().parents[1]
@@ -32,6 +42,24 @@ class DistributionTests(unittest.TestCase):
             self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
             subprocess.run(command + ["-Force"], check=True, capture_output=True)
             self.assertEqual(marker.read_text(encoding="utf-8"), "keep")
+            if os.name == "nt":
+                import ctypes
+                from ctypes import wintypes
+                kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+                create = kernel.CreateFileW
+                create.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                   wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+                create.restype = wintypes.HANDLE
+                handle = create(str(target / "start.cmd"), 0x80000000, 1, None, 3, 0, None)
+                self.assertNotEqual(handle, wintypes.HANDLE(-1).value)
+                original_archive = (target / "eminhub.pyz").read_bytes()
+                (target / "eminhub.pyz").write_bytes(b"previous version")
+                try:
+                    self.assertNotEqual(subprocess.run(command + ["-Force"], capture_output=True).returncode, 0)
+                finally:
+                    kernel.CloseHandle(wintypes.HANDLE(handle))
+                self.assertEqual((target / "eminhub.pyz").read_bytes(), b"previous version")
+                (target / "eminhub.pyz").write_bytes(original_archive)
             self.assertEqual(Path((target / "python-path.txt").read_text(encoding="utf-8-sig")).resolve(),
                              Path(sys.executable).resolve())
             launched = subprocess.run(["cmd", "/d", "/c", str(target / "start.cmd"), "--help"],

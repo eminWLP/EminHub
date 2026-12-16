@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import zipfile
 
-from build_zipapp import build
+from build_zipapp import build, write_entry
 
 LAUNCHER = r"""@echo off
 setlocal DisableDelayedExpansion
@@ -67,11 +67,11 @@ def bundle(destination):
                  "install.ps1": Path(__file__).with_name("install.ps1").read_bytes(),
                  "launch-installed.ps1": Path(__file__).with_name("launch-installed.ps1").read_bytes()}
         manifest = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
-        with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as package:
+        with zipfile.ZipFile(destination, "w") as package:
             for name, data in files.items():
-                package.writestr(name, data)
-            package.writestr("checksums.json", json.dumps(manifest, indent=2))
-            package.writestr("README.txt", GUIDE)
+                write_entry(package, name, data)
+            write_entry(package, "checksums.json", json.dumps(manifest, indent=2))
+            write_entry(package, "README.txt", GUIDE)
     return destination
 
 
