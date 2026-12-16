@@ -40,6 +40,9 @@ def main():
     doctor.add_argument("--index-db")
     doctor.add_argument("--model", help="Run a local chat inference check with this model")
     doctor.add_argument("--embedding-model", help="Run a local embedding inference check")
+    smoke = commands.add_parser("smoke", help="Run opt-in local Ollama end-to-end checks")
+    smoke.add_argument("--model", required=True)
+    smoke.add_argument("--embedding-model")
     for name in ("chat", "gui"):
         commands.add_parser(name).add_argument("--model")
         commands.choices[name].add_argument("--profile", help="Load local startup settings from JSON")
@@ -238,6 +241,13 @@ def main():
             print("Applied:", proposal.relative)
             return
         provider = Ollama(args.ollama_url)
+        if args.command == "smoke":
+            from .smoke import live_smoke
+            report = live_smoke(provider, args.model, args.embedding_model)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            if not report["ok"]:
+                parser.exit(1)
+            return
         if args.command == "configure":
             path = configure_profile(args.profile or default_profile(), args.model, provider.models(),
                                      language=args.language, notes=args.with_notes,

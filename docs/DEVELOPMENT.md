@@ -40,3 +40,10 @@ The test suite uses local HTTP stubs and does not require an Ollama model.
 Use `python scripts/build_bundle.py` to create the Windows ZIP bundle.
 
 Keep model output untrusted. Review changes before applying them. Avoid committing private workspace data.
+# Live release verification
+
+Run `eminhub smoke --model MODEL_NAME` on the target Windows computer with
+Ollama running. Add `--embedding-model MODEL_NAME` to verify embeddings.
+The command runs local inference and exits nonzero on failure. Record the
+model names and report before declaring a release ready. CI uses fake providers
+and cannot establish live model compatibility.

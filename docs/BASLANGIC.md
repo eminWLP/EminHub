@@ -41,6 +41,14 @@ paketini içerir. Çıkardıktan sonra `start.cmd` dosyasını çalıştır. Pyt
 ve üzeri, masaüstü için Tkinter ve sohbet için Ollama gerekir.
 # Kalıcı başlangıç ayarları
 
+## Gerçek model doğrulaması
+
+Ollama çalışırken `eminhub smoke --model MODEL_ADI` komutunu kullan.
+Bu komut sohbet, akış, yapılandırılmış yanıt ve araştırma iş akışını yerel
+modelle sınar. İsteğe bağlı `--embedding-model MODEL_ADI` gömme testini ekler.
+Testler geçici bir klasör kullanır ve model kaynaklarını tüketir. Masaüstünde
+Model doğrulama düğmesi aynı kontrolleri başlatır.
+
 Kurulu modelleri `ollama list` ile gör. Paket kuruluysa aşağıdaki komutla
 başlangıç profilini oluşturabilirsin.
 

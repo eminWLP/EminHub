@@ -1,6 +1,10 @@
 """Desktop interface labels."""
 
 TR = {
+    "Model verification": "Model doğrulama", "Run local model checks?": "Yerel model testleri çalıştırılsın mı?",
+    "Passed": "Başarılı", "model_list": "Model listesi", "chat": "Sohbet",
+    "stream": "Akış", "structured": "Yapılandırılmış yanıt",
+    "research_and_workspace": "Araştırma ve çalışma alanı", "embedding": "Gömme modeli",
     "Model": "Model", "Refresh models": "Modelleri yenile", "Send": "Gönder",
     "Stop": "Durdur", "New chat": "Yeni sohbet", "Local research": "Yerel araştırma",
     "Build index": "Dizini oluştur", "Index status": "Dizin durumu",

@@ -321,6 +321,30 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
     ttk.Button(tools, text=tr("Environment check"), command=check_environment).pack(side="left")
 
+    def check_model():
+        if state["busy"] or not model.get():
+            return
+        if not messagebox.askyesno(tr("Model verification"), tr("Run local model checks?"), parent=root):
+            return
+        from .smoke import live_smoke
+        selected = model.get()
+        state["busy"] = True
+        status.set(tr("Checking environment"))
+
+        def finished(report, error):
+            state["busy"] = False
+            status.set(tr("Request failed") if error or not report["ok"] else tr("Ready"))
+            if error:
+                messagebox.showerror(tr("Model verification"), error, parent=root)
+            else:
+                lines = [tr(item["name"]) + " · " + (tr("Passed") if item["ok"] else item.get("error", tr("Request failed")))
+                         for item in report["checks"]]
+                messagebox.showinfo(tr("Model verification"), "\n".join(lines), parent=root)
+
+        background(lambda: live_smoke(provider, selected), finished)
+
+    ttk.Button(tools, text=tr("Model verification"), command=check_model).pack(side="left", padx=8)
+
     def build_index():
         if state["busy"] or not index_db or not embedding_model:
             return
