@@ -63,6 +63,35 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class OllamaHttpTests(unittest.TestCase):
+    def test_cancel_while_discovering_models(self):
+        started, release, cancel = threading.Event(), threading.Event(), threading.Event()
+
+        class SlowTags(Handler):
+            def do_GET(self):
+                started.set()
+                release.wait(5)
+                super().do_GET()
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), SlowTags)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            provider = Ollama("http://127.0.0.1:" + str(server.server_port))
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(provider.chat_stream_cancellable, "local", [], lambda part: None, cancel)
+                self.assertTrue(started.wait(3))
+                cancel.set()
+                try:
+                    with self.assertRaisesRegex(RuntimeError, "Response stopped"):
+                        future.result(timeout=3)
+                finally:
+                    release.set()
+        finally:
+            release.set()
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
     def test_cancel_before_first_token(self):
         started, release, cancel = threading.Event(), threading.Event(), threading.Event()
         class SlowHandler(Handler):

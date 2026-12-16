@@ -2,6 +2,7 @@
 import json
 import math
 import http.client
+import queue
 import socket
 import threading
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
@@ -140,47 +141,86 @@ class Ollama:
 
     def chat_stream_cancellable(self, model, messages, on_chunk, cancel_event):
         """Allow cancellation even while Ollama is preparing its first token."""
-        from urllib.parse import urlsplit
         if cancel_event.is_set():
             raise RuntimeError("Response stopped")
-        model, _ = self.require_local_model(model)
+        from urllib.parse import urlsplit
         address = urlsplit(self.base)
-        connection = http.client.HTTPConnection(address.hostname, address.port or 80, timeout=120)
-        finished = threading.Event()
-        watcher = None
-        watch_socket = None
+        events = queue.Queue(maxsize=32)
+        stopped = threading.Event()
+        active_socket = []
+
+        def publish(kind, value):
+            while not stopped.is_set():
+                try:
+                    events.put((kind, value), timeout=0.05)
+                    return
+                except queue.Full:
+                    pass
+            raise RuntimeError("Response stopped")
+
+        def read_response():
+            connection = None
+            try:
+                local_model, _ = self.require_local_model(model)
+                if stopped.is_set():
+                    return
+                connection = http.client.HTTPConnection(address.hostname, address.port or 80, timeout=120)
+                body = json.dumps({"model": local_model, "messages": messages, "stream": True}).encode("utf-8")
+                connection.request("POST", "/api/chat", body, {"Content-Type": "application/json"})
+                active_socket.append(connection.sock)
+                if stopped.is_set():
+                    return
+                try:
+                    # Keep ownership of the socket until the response has been read.
+                    with http.client.HTTPResponse(connection.sock) as response:
+                        response.begin()
+                        if response.status != 200:
+                            raise ValueError("HTTP " + str(response.status))
+                        answer = read_chat_stream(response, lambda part: publish("chunk", part), stopped)
+                except (OSError, http.client.HTTPException, ValueError) as exc:
+                    raise RuntimeError("Ollama stream failed: " + str(exc)) from exc
+            except Exception as exc:
+                if not stopped.is_set():
+                    try:
+                        publish("error", exc)
+                    except RuntimeError:
+                        pass
+                return
+            finally:
+                if connection:
+                    connection.close()
+            if not stopped.is_set():
+                try:
+                    publish("done", answer)
+                except RuntimeError:
+                    pass
+
+        threading.Thread(target=read_response, daemon=True).start()
+        completed = False
         try:
-            body = json.dumps({"model": model, "messages": messages, "stream": True}).encode("utf-8")
-            connection.request("POST", "/api/chat", body, {"Content-Type": "application/json"})
-            # HTTPConnection may close its socket after receiving response headers.
-            watch_socket = connection.sock.dup()
-
-            def watch():
-                while not finished.wait(0.1):
-                    if cancel_event.is_set():
-                        try:
-                            watch_socket.shutdown(socket.SHUT_RDWR)
-                        except OSError:
-                            pass
-                        return
-
-            watcher = threading.Thread(target=watch, daemon=True)
-            watcher.start()
-            with connection.getresponse() as response:
-                if response.status != 200:
-                    raise ValueError("HTTP " + str(response.status))
-                return read_chat_stream(response, on_chunk, cancel_event)
-        except (OSError, http.client.HTTPException, ValueError) as exc:
-            if cancel_event.is_set():
-                raise RuntimeError("Response stopped") from exc
-            raise RuntimeError("Ollama stream failed: " + str(exc)) from exc
+            while True:
+                if cancel_event.is_set():
+                    raise RuntimeError("Response stopped")
+                try:
+                    kind, value = events.get(timeout=0.05)
+                except queue.Empty:
+                    continue
+                if cancel_event.is_set():
+                    raise RuntimeError("Response stopped")
+                if kind == "chunk":
+                    on_chunk(value)
+                elif kind == "error":
+                    raise value
+                else:
+                    completed = True
+                    return value
         finally:
-            finished.set()
-            connection.close()
-            if watcher:
-                watcher.join(timeout=0.2)
-            if watch_socket:
-                watch_socket.close()
+            stopped.set()
+            if not completed and active_socket:
+                try:
+                    active_socket[0].shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
 
     def structured_chat(self, model, messages, schema):
         if not model or not isinstance(schema, dict):
