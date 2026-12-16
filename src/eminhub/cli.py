@@ -16,6 +16,9 @@ def main():
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("status")
+    doctor = commands.add_parser("doctor", help="Check the local environment")
+    doctor.add_argument("--root")
+    doctor.add_argument("--index-db")
     for name in ("chat", "gui"):
         commands.add_parser(name).add_argument("--model")
     commands.choices["chat"].add_argument("--root", help="Workspace for /attach and /find")
@@ -79,6 +82,13 @@ def main():
             print(json.dumps(search(Workspace(args.root), args.query, args.limit), ensure_ascii=False, indent=2))
             return
         provider = Ollama(args.ollama_url)
+        if args.command == "doctor":
+            from .doctor import diagnose
+            report = diagnose(provider, args.root, args.index_db)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            if not report["ok"]:
+                parser.exit(1)
+            return
         if args.command == "index":
             semantic_index = SemanticIndex(Workspace(args.root), args.database, provider, args.model)
             if args.action == "build":

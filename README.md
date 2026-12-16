@@ -17,10 +17,13 @@ py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
 ollama list
 .\.venv\Scripts\eminhub.exe status
+.\.venv\Scripts\eminhub.exe doctor
 .\.venv\Scripts\eminhub.exe gui
 ```
 
 Use `ollama pull MODEL_NAME` if you need to download a model. Model downloads require an internet connection. Local inference uses your computer's resources.
+The `doctor` command checks Python, Tkinter, Ollama and installed models. It
+can also check a selected directory with `doctor --root DIRECTORY`.
 
 ## Commands
 

@@ -14,6 +14,7 @@
 - Bounded MCP input and JSON-RPC validation
 - Reviewed local research across workspace files and explicit notes
 - Optional local semantic index with incremental updates
+- Local environment diagnostics for Python, Tkinter and Ollama
 
 ## Work remaining
 
