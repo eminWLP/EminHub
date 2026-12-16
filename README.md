@@ -93,6 +93,8 @@ Changing the selected model in the desktop interface keeps the current
 conversation. Use New chat to clear its history.
 
 Terminal chat supports `/save PATH`, `/load PATH`, `/attach PATH`, `/find QUERY` and `/quit`. Start chat with `--root DIRECTORY` to enable workspace attachment and search.
+Use `/files ["src/main.py","README.md"]` to attach up to eight workspace files
+within the total attachment limit. The desktop has an Attach files button.
 Use `chat --model MODEL_NAME --session C:\Private\eminhub-chat.json` to
 resume an existing session and save after each successful answer. Session files
 contain your complete conversation as plain text.

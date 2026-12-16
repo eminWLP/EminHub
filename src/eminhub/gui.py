@@ -11,7 +11,7 @@ from .routing import Router
 from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
 from .suggest import suggest
-from .context import compact_notes, with_relevant_notes
+from .context import compact_notes, with_relevant_notes, file_context
 from .searx import Searx
 import json
 from .session import save_session, load_session
@@ -351,6 +351,25 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             return
         status.set("Attached: " + path.name)
 
+    def attach_files():
+        if state["busy"]:
+            return
+        folder = filedialog.askdirectory(title="Select workspace for attachments")
+        if not folder:
+            return
+        names = filedialog.askopenfilenames(initialdir=folder, title="Select up to 8 workspace files")
+        if not names:
+            return
+        try:
+            workspace = Workspace(folder)
+            paths = [str(Path(name).relative_to(workspace.root)) for name in names]
+            attachment = file_context(workspace, paths)
+        except (OSError, ValueError, UnicodeError) as exc:
+            messagebox.showerror("Attachment failed", str(exc), parent=root)
+            return
+        state["attachment"] = attachment
+        status.set("Attached " + str(len(paths)) + " files")
+
     def save_chat():
         if state["busy"] or state["chat"] is None:
             return
@@ -385,6 +404,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     ttk.Button(controls, text="Workspace", command=lambda: workspace_dialog(
         provider, model.get(), background)).pack(side="left")
     ttk.Button(controls, text="Attach file", command=attach_file).pack(side="left", padx=8)
+    ttk.Button(controls, text="Attach files", command=attach_files).pack(side="left")
     ttk.Button(controls, text="Save chat", command=save_chat).pack(side="left", padx=8)
     ttk.Button(controls, text="Load chat", command=load_chat).pack(side="left")
     ttk.Label(frame, textvariable=status).pack(anchor="w")

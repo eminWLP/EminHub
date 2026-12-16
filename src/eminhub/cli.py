@@ -13,7 +13,7 @@ from .routing import Router
 from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
 from .suggest import suggest
-from .context import compact_notes, with_relevant_notes
+from .context import compact_notes, with_relevant_notes, file_context
 from .searx import Searx
 from .profile import apply_profile
 
@@ -230,7 +230,7 @@ def main():
                 if not model:
                     parser.exit(1, "Select a model using --model. Available: " + ", ".join(models) + "\n")
                 chat = Chat(model, provider)
-            print("Commands: /quit, /save PATH, /load PATH, /attach PATH, /find QUERY. Attach and find require --root.")
+            print("Commands: /quit, /save PATH, /load PATH, /attach PATH, /files JSON_ARRAY, /find QUERY. File commands require --root.")
             attachment = None
             workspace = Workspace(args.root) if args.root else None
             notes = Memory(args.memory_db) if args.memory_db else None
@@ -273,6 +273,12 @@ def main():
                         name = message[8:].strip()
                         attachment = validate_context({"name": name, "content": workspace.read(name)})
                         print("Attached", name)
+                    elif message.startswith("/files "):
+                        if workspace is None:
+                            print("Set --root first")
+                            continue
+                        attachment = file_context(workspace, json.loads(message[7:]))
+                        print("Files attached")
                     elif message.startswith("/find "):
                         if workspace is None:
                             print("Set --root first")
