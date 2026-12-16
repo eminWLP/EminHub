@@ -1,5 +1,6 @@
 """Desktop interface for local chat and reviewed text changes."""
 import threading
+import queue
 import sqlite3
 from pathlib import Path
 import tkinter as tk
@@ -57,16 +58,25 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             append(item["role"] + ": " + item["content"])
 
     def background(work, done):
+        results = queue.Queue()
+
         def run():
             try:
                 value, error = work(), None
             except Exception as exc:
                 value, error = None, str(exc)
+            results.put((value, error))
+
+        def poll():
             try:
-                root.after(0, lambda: done(value, error))
-            except tk.TclError:
-                pass
+                value, error = results.get_nowait()
+            except queue.Empty:
+                root.after(30, poll)
+                return
+            done(value, error)
+
         threading.Thread(target=run, daemon=True).start()
+        root.after(30, poll)
 
     def loaded(models, error):
         state["models"] = models or []

@@ -1,4 +1,5 @@
 import tkinter as tk
+import gc
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from pathlib import Path
 import tempfile
@@ -16,6 +17,10 @@ class Provider:
 
 
 class GuiSmokeTests(unittest.TestCase):
+    def tearDown(self):
+        # Release Tk objects on the thread that created the interpreter.
+        gc.collect()
+
     def test_build_index_from_desktop(self):
         class EmbedProvider(Provider):
             def embed(self, model, texts):
