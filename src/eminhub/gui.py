@@ -1,12 +1,14 @@
 """Desktop interface for local chat and reviewed text changes."""
 import threading
+import sqlite3
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox, simpledialog
 from .chat import Chat
+from .memory import Memory
 from .session import save_session, load_session
 from .workspace import Workspace
 
-def launch(provider, initial_model=None):
+def launch(provider, initial_model=None, memory_db=None):
     root = tk.Tk()
     root.title("EminHub")
     root.geometry("850x620")
@@ -26,6 +28,7 @@ def launch(provider, initial_model=None):
     controls = ttk.Frame(frame)
     controls.pack(fill="x", pady=8)
     state = {"chat": None, "busy": False, "attachment": None}
+    notes = Memory(memory_db) if memory_db else None
 
     def append(text):
         log.configure(state="normal")
@@ -81,6 +84,50 @@ def launch(provider, initial_model=None):
 
     ttk.Button(controls, text="Send", command=send).pack(side="left")
     ttk.Button(controls, text="New chat", command=clear).pack(side="left", padx=8)
+
+    def save_note():
+        content = simpledialog.askstring("Save note", "Note text", parent=root)
+        if content is None:
+            return
+        try:
+            note_id = notes.add(content)
+            status.set("Saved note " + str(note_id))
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            messagebox.showerror("Save failed", str(exc), parent=root)
+
+    def find_notes():
+        if state["busy"]:
+            return
+        query = simpledialog.askstring("Find notes", "Search text", parent=root)
+        if query is None:
+            return
+        try:
+            matches = notes.search(query)
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            messagebox.showerror("Search failed", str(exc), parent=root)
+            return
+        win = tk.Toplevel(root)
+        win.title("Local notes")
+        display = tk.Text(win, width=70, height=18, wrap="word")
+        display.pack(fill="both", expand=True)
+        display.insert("1.0", "\n\n".join(str(n["id"]) + ": " + n["content"] for n in matches) or "No matches")
+        display.configure(state="disabled")
+
+        def attach_notes():
+            if state["busy"] or not matches:
+                return
+            if state["attachment"] is not None:
+                if not messagebox.askyesno("Replace attachment", "Replace the pending attachment with these notes?", parent=win):
+                    return
+            state["attachment"] = {"notes": matches}
+            status.set("Notes attached to next message")
+            win.destroy()
+
+        ttk.Button(win, text="Attach shown notes", command=attach_notes).pack()
+
+    if notes:
+        ttk.Button(controls, text="Save note", command=save_note).pack(side="left")
+        ttk.Button(controls, text="Find notes", command=find_notes).pack(side="left", padx=8)
     def attach_file():
         from pathlib import Path
         if state["busy"]:

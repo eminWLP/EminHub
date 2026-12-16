@@ -55,6 +55,9 @@ Terminal chat supports `/save PATH`, `/load PATH`, `/attach PATH`, `/find QUERY`
 
 ## Local notes
 
+Launch the desktop interface with `eminhub gui --memory-db C:\Private\eminhub.sqlite3`
+to save, search and attach notes from the interface.
+
 The optional SQLite note store saves only notes you explicitly add. The database
 contains plain text. Keep it in a private directory outside the repository.
 
