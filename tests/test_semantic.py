@@ -20,6 +20,21 @@ class FakeEmbedder:
 
 
 class SemanticTests(unittest.TestCase):
+    def test_rejects_index_with_unexpected_trigger(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            database = Path(folder) / "index.sqlite3"
+            workspace = Workspace(root)
+            SemanticIndex(workspace, database, FakeEmbedder(), "embed")
+            with closing(sqlite3.connect(database)) as db, db:
+                db.execute("CREATE TRIGGER unexpected AFTER INSERT ON chunks BEGIN SELECT 1; END")
+            before = database.read_bytes()
+            for create in (True, False):
+                with self.assertRaises(ValueError):
+                    SemanticIndex(workspace, database, FakeEmbedder(), "embed", create=create)
+            self.assertEqual(database.read_bytes(), before)
+
     def test_build_does_not_generate_chunks_past_document_limit(self):
         def bounded_chunks(content):
             for i in range(100):

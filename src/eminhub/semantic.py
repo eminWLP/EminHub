@@ -14,6 +14,25 @@ MAX_FILES = 50
 MAX_CHUNKS = 1000
 
 
+def validate_index_schema(db, *, allow_empty=False):
+    """Reject unrelated tables, views and triggers before accessing an index."""
+    objects = set(db.execute("SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"))
+    if not objects and allow_empty:
+        return False
+    if objects != {("table", "metadata"), ("table", "chunks")}:
+        raise ValueError("Database is not an EminHub index")
+    expected = {
+        "metadata": [("key", "TEXT", 1), ("value", "TEXT", 0)],
+        "chunks": [("path", "TEXT", 1), ("ordinal", "INTEGER", 2), ("line", "INTEGER", 0),
+                   ("digest", "TEXT", 0), ("content", "TEXT", 0), ("vector", "TEXT", 0)],
+    }
+    for table, shape in expected.items():
+        columns = [(row[1], row[2].upper(), row[5]) for row in db.execute("PRAGMA table_info(" + table + ")")]
+        if columns != shape:
+            raise ValueError("Invalid index schema")
+    return True
+
+
 def chunks(content):
     for start in range(0, len(content), 1100):
         part = content[start:start + 1200]
@@ -46,6 +65,7 @@ class SemanticIndex:
         if not create:
             with closing(self._connect()) as db:
                 try:
+                    validate_index_schema(db)
                     binding = dict(db.execute("SELECT key, value FROM metadata"))
                     db.execute("SELECT path, ordinal, line, digest, content, vector FROM chunks LIMIT 0")
                 except sqlite3.DatabaseError as exc:
@@ -55,11 +75,8 @@ class SemanticIndex:
             return
         self.database.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as db, db:
-            tables = {row[0] for row in db.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")}
-            if tables and tables != {"metadata", "chunks"}:
-                raise ValueError("Database is not an EminHub index")
-            if tables:
+            db.execute("BEGIN IMMEDIATE")
+            if validate_index_schema(db, allow_empty=True):
                 binding = dict(db.execute("SELECT key, value FROM metadata"))
                 if binding.get("root") != str(workspace.root) or binding.get("model") != model:
                     raise ValueError("Index belongs to a different workspace or model")
