@@ -30,15 +30,27 @@ def cosine(left, right):
 
 
 class SemanticIndex:
-    def __init__(self, workspace, database, provider, model):
+    def __init__(self, workspace, database, provider, model, *, create=True):
         self.workspace = workspace
         self.database = Path(database).expanduser().resolve()
         if self.database.is_relative_to(workspace.root):
             raise ValueError("Store the index outside the selected workspace")
         if not model:
             raise ValueError("Select an embedding model")
+        if not create and not self.database.is_file():
+            raise ValueError("Index not found; build it first")
         self.provider = provider
         self.model = model
+        self.create = create
+        if not create:
+            with closing(self._connect()) as db:
+                try:
+                    binding = dict(db.execute("SELECT key, value FROM metadata"))
+                except sqlite3.DatabaseError as exc:
+                    raise ValueError("Invalid index database") from exc
+                if binding.get("root") != str(workspace.root) or binding.get("model") != model:
+                    raise ValueError("Index belongs to a different workspace or model")
+            return
         self.database.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
@@ -53,6 +65,8 @@ class SemanticIndex:
                 db.execute("INSERT OR IGNORE INTO metadata(key,value) VALUES (?,?)", (key, value))
 
     def _connect(self):
+        if not self.create:
+            return sqlite3.connect(self.database.as_uri() + "?mode=ro", uri=True, timeout=10)
         return sqlite3.connect(self.database, timeout=10)
 
     def status(self):
@@ -100,6 +114,8 @@ class SemanticIndex:
                 yield relative
 
     def build(self, progress=None):
+        if not self.create:
+            raise PermissionError("Open the index for building first")
         updated = 0
         scanned = 0
         skipped = 0

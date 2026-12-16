@@ -182,7 +182,7 @@ def main():
         provider = Ollama(args.ollama_url)
         if args.command == "hybrid":
             workspace = Workspace(args.root)
-            index = SemanticIndex(workspace, args.database, provider, args.model)
+            index = SemanticIndex(workspace, args.database, provider, args.model, create=False)
             print(json.dumps(hybrid_search(workspace, index, args.query, args.limit),
                              ensure_ascii=False, indent=2))
             return
@@ -221,7 +221,8 @@ def main():
                 parser.exit(1)
             return
         if args.command == "index":
-            semantic_index = SemanticIndex(Workspace(args.root), args.database, provider, args.model)
+            semantic_index = SemanticIndex(Workspace(args.root), args.database, provider, args.model,
+                                           create=args.action == "build")
             if args.action == "build":
                 print(json.dumps(semantic_index.build(progress=lambda event: print(
                     json.dumps(event, ensure_ascii=False), file=sys.stderr)), ensure_ascii=False))
@@ -244,7 +245,7 @@ def main():
             if args.index_db and (not args.root or not args.embedding_model):
                 raise ValueError("--index-db requires --root and --embedding-model")
             workspace = Workspace(args.root) if args.root else None
-            semantic_index = (SemanticIndex(workspace, args.index_db, provider, args.embedding_model)
+            semantic_index = (SemanticIndex(workspace, args.index_db, provider, args.embedding_model, create=False)
                               if args.index_db else None)
             assistant = ResearchAssistant(
                 provider, args.model,

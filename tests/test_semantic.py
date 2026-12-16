@@ -17,6 +17,21 @@ class FakeEmbedder:
 
 
 class SemanticTests(unittest.TestCase):
+    def test_read_only_open_never_creates_or_builds_index(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            database = Path(folder) / "index.sqlite3"
+            workspace = Workspace(root)
+            with self.assertRaises(ValueError):
+                SemanticIndex(workspace, database, FakeEmbedder(), "embedding", create=False)
+            self.assertFalse(database.exists())
+            SemanticIndex(workspace, database, FakeEmbedder(), "embedding")
+            reader = SemanticIndex(workspace, database, FakeEmbedder(), "embedding", create=False)
+            self.assertEqual(reader.status()["chunks"], 0)
+            with self.assertRaises(PermissionError):
+                reader.build()
+
     def test_build_incremental_query_and_stale_results(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "workspace"

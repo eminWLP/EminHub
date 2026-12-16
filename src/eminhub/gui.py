@@ -221,7 +221,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             return
         try:
             workspace = Workspace(folder) if folder else None
-            semantic = (SemanticIndex(workspace, index_db, provider, embedding_model)
+            semantic = (SemanticIndex(workspace, index_db, provider, embedding_model, create=False)
                         if index_db and workspace else None)
         except (OSError, ValueError) as exc:
             messagebox.showerror(tr("Workspace failed"), str(exc), parent=root)
@@ -310,7 +310,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             if not folder:
                 return
             try:
-                index = SemanticIndex(Workspace(folder), index_db, provider, embedding_model)
+                index = SemanticIndex(Workspace(folder), index_db, provider, embedding_model, create=False)
             except (OSError, ValueError, sqlite3.Error) as exc:
                 messagebox.showerror("Index failed", str(exc), parent=root)
                 return
