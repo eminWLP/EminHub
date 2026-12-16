@@ -1,6 +1,7 @@
 """Desktop interface labels."""
 
 TR = {
+    "Model details": "Model ayrıntıları",
     "Find sessions": "Sohbetleri ara", "Select session directory": "Sohbet klasörünü seç",
     "Search results are limited": "Arama sonuçları sınırlandırıldı",
     "Backup": "Yedek", "Create backup": "Yedek oluştur", "Restore backup": "Yedeği geri yükle",

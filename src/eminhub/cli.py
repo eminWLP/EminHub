@@ -25,7 +25,8 @@ def main():
     parser = argparse.ArgumentParser(prog="eminhub")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("status")
+    status_command = commands.add_parser("status")
+    status_command.add_argument("--details", action="store_true", help="Show local model capabilities")
     launch_command = commands.add_parser("launch", help="Open the desktop using the default profile")
     launch_command.add_argument("--profile", help="Use a specific startup profile")
     setup = commands.add_parser("configure", help="Create a local startup profile")
@@ -353,7 +354,12 @@ def main():
             print(json.dumps(asdict(Router.load(args.config).select(args.message, provider.models())), ensure_ascii=False))
             return
         if args.command == "status":
-            print("Ollama models:", ", ".join(provider.models()) or "(none)")
+            models = provider.models()
+            if args.details:
+                print(json.dumps({"models": [provider.model_info(model) for model in models[:100]],
+                                  "truncated": len(models) > 100}, ensure_ascii=False, indent=2))
+            else:
+                print("Ollama models:", ", ".join(models) or "(none)")
         elif args.command == "ask":
             if not args.root and not args.memory_db and not args.searx_url:
                 raise ValueError("Select --root, --memory-db or --searx-url")

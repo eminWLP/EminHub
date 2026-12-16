@@ -38,6 +38,20 @@ class Ollama:
         return [m["name"] for m in models if isinstance(m, dict)
                 and isinstance(m.get("name"), str) and 0 < len(m["name"]) <= 256]
 
+    def model_info(self, model):
+        if not isinstance(model, str) or not 0 < len(model) <= 256:
+            raise ValueError("Select a valid local model")
+        result = self.request("/api/show", {"model": model})
+        capabilities = result.get("capabilities", [])
+        if (not isinstance(capabilities, list) or len(capabilities) > 64
+                or any(not isinstance(item, str) or len(item) > 64 for item in capabilities)):
+            raise ValueError("Invalid model capabilities")
+        details = result.get("details")
+        details = details if isinstance(details, dict) else {}
+        return {"name": model, "capabilities": capabilities,
+                **{key: details[key][:128] for key in ("family", "parameter_size", "quantization_level")
+                   if isinstance(details.get(key), str)}}
+
     def chat(self, model, messages):
         if not model:
             raise ValueError("Select a model first")

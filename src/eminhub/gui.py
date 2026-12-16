@@ -101,7 +101,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     tools.pack(fill="x", pady=(4, 0))
     ttk.Label(bar, text=tr("Model")).pack(side="left")
     model = tk.StringVar(value=initial_model or "")
-    selector = ttk.Combobox(bar, textvariable=model, state="readonly", width=32)
+    selector = ttk.Combobox(bar, textvariable=model, state="readonly", width=24)
     selector.pack(side="left", padx=8)
     status = tk.StringVar(value=tr("Loading models"))
     transcript = ttk.Frame(frame)
@@ -217,6 +217,22 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         background(provider.models, loaded)
 
     ttk.Button(bar, text=tr("Refresh models"), command=refresh_models).pack(side="left")
+
+    def model_details():
+        if state["busy"] or not model.get():
+            return
+        selected = model.get()
+        state["busy"] = True
+
+        def finished(info, error):
+            state["busy"] = False
+            if error:
+                messagebox.showerror(tr("Model details"), error, parent=root)
+            else:
+                messagebox.showinfo(tr("Model details"), json.dumps(info, ensure_ascii=False, indent=2), parent=root)
+        background(lambda: provider.model_info(selected), finished)
+
+    ttk.Button(bar, text=tr("Model details"), command=model_details).pack(side="left", padx=4)
 
     def send():
         msg = entry.get().strip()

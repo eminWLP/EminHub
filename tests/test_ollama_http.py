@@ -17,7 +17,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers["Content-Length"])
         payload = json.loads(self.rfile.read(length))
-        if self.path == "/api/chat":
+        if self.path == "/api/show":
+            self.respond({"capabilities": ["completion", "tools"],
+                          "details": {"family": "test", "parameter_size": "8B"}})
+        elif self.path == "/api/chat":
             if payload.get("stream"):
                 raw = b'{"message":{"content":"hel"},"done":false}\n{"message":{"content":"lo"},"done":true}\n'
                 if payload.get("model") == "partial":
@@ -105,6 +108,7 @@ class OllamaHttpTests(unittest.TestCase):
         try:
             provider = Ollama("http://127.0.0.1:" + str(server.server_port))
             self.assertEqual(provider.models(), ["local"])
+            self.assertEqual(provider.model_info("local")["capabilities"], ["completion", "tools"])
             self.assertEqual(provider.chat("local", [{"role": "user", "content": "hello"}]), "hello")
             self.assertEqual(provider.embed("embedding", ["one", "two"]), [[0.1, 0.2], [0.1, 0.2]])
             with self.assertRaises(RuntimeError):

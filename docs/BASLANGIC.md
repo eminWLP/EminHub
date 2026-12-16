@@ -65,6 +65,10 @@ bulunamazsa `-PythonPath` ile belirtilebilir. Ollama ayrıca kurulmalıdır.
 
 ## Gerçek model doğrulaması
 
+`eminhub status --details` kurulu modellerin bildirilen yeteneklerini ve
+model bilgilerini gösterir. Masaüstünde Model ayrıntıları düğmesi seçili
+modeli sorgular. Eski Ollama sürümleri yetenek listesi döndürmeyebilir.
+
 Ollama çalışırken `eminhub smoke --model MODEL_ADI` komutunu kullan.
 Bu komut sohbet, akış, yapılandırılmış yanıt ve araştırma iş akışını yerel
 modelle sınar. İsteğe bağlı `--embedding-model MODEL_ADI` gömme testini ekler.
