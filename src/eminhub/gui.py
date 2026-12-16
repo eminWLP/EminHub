@@ -213,6 +213,9 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     def clear():
         if state["busy"]:
             return
+        if session and state["chat"] and state["chat"].messages:
+            if not messagebox.askyesno(tr("Approve"), tr("Replace the saved session with an empty chat?"), parent=root):
+                return
         empty = Chat(model.get() or state["chat"].model, provider) if session and (model.get() or state["chat"]) else None
         if session and empty:
             try:
@@ -546,6 +549,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         try:
             restored = load_session(filename, provider)
             if session:
+                if not messagebox.askyesno(tr("Approve"), tr("Replace the autosaved session with this chat?"), parent=root):
+                    return
                 save_session(session, restored)
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror("Load failed", str(exc))

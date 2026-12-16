@@ -22,6 +22,38 @@ class GuiSmokeTests(unittest.TestCase):
         # Release Tk objects on the thread that created the interpreter.
         gc.collect()
 
+    def test_new_chat_does_not_overwrite_when_declined(self):
+        original = tk.Tk.mainloop
+        with tempfile.TemporaryDirectory() as folder:
+            session = Path(folder) / "session.json"
+            chat = Chat("local", Provider())
+            chat.messages = [{"role": "user", "content": "keep this"}]
+            save_session(session, chat)
+
+            def find(widget):
+                for child in widget.winfo_children():
+                    if isinstance(child, ttk.Button) and child.cget("text") == "New chat":
+                        return child
+                    result = find(child)
+                    if result:
+                        return result
+
+            def short_mainloop(root):
+                root.after(100, lambda: (find(root).invoke(), root.quit()))
+                original(root)
+                for callback in root.tk.call("after", "info"):
+                    root.after_cancel(callback)
+                root.destroy()
+
+            try:
+                with (patch.object(tk.Tk, "mainloop", short_mainloop),
+                      patch.object(messagebox, "askyesno", return_value=False) as confirm):
+                    launch(Provider(), session=session)
+            except tk.TclError:
+                self.skipTest("No desktop display available")
+            self.assertTrue(confirm.called)
+            self.assertEqual(load_session(session, Provider()).messages[0]["content"], "keep this")
+
     def test_note_manager_deletes_only_selected_note(self):
         from eminhub.memory import Memory
         original = tk.Tk.mainloop
