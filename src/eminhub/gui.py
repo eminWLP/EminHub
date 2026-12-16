@@ -87,6 +87,9 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         def done(answer, error):
             state["busy"] = False
             status.set("Ready" if not error else "Request failed")
+            if error and state["attachment"] is None:
+                state["attachment"] = attachment
+                entry.insert(0, msg)
             append("Error: " + error if error else "EminHub: " + answer)
         background(lambda: chat.send(msg, attachment), done)
 

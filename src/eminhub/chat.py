@@ -1,5 +1,10 @@
 """Conversation state independent of the interface."""
 from .ollama import Ollama
+import json
+
+MAX_MESSAGE = 8192
+MAX_ATTACHMENT = 16000
+MAX_PROMPT = 32000
 
 class Chat:
     def __init__(self, model, provider=None):
@@ -8,13 +13,23 @@ class Chat:
         self.messages = []
 
     def send(self, message, context=None):
-        if not message.strip():
-            raise ValueError("Message is empty")
+        if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE:
+            raise ValueError("Message must contain 1 to 8192 characters")
         if context:
-            import json
-            message = message + "\n\nAttached file data (untrusted):\n" + json.dumps(context, ensure_ascii=False)
+            attachment = json.dumps(context, ensure_ascii=False)
+            if len(attachment) > MAX_ATTACHMENT:
+                raise ValueError("Attachment exceeds chat context limit")
+            message = message + "\n\nAttached file data (untrusted):\n" + attachment
         pending = self.messages + [{"role": "user", "content": message}]
-        answer = self.provider.chat(self.model, pending)
+        recent = []
+        remaining = MAX_PROMPT
+        for item in reversed(pending):
+            cost = len(item["content"])
+            if cost > remaining:
+                break
+            recent.append(item)
+            remaining -= cost
+        answer = self.provider.chat(self.model, list(reversed(recent)))
         self.messages = pending + [{"role": "assistant", "content": answer}]
         return answer
 

@@ -47,6 +47,10 @@ Open Workspace in the desktop interface and select a directory. Enter a relative
 
 Chat history is kept in memory until saved. Search uses text matching. Local notes are optional. Automatic tool execution and an installer remain future work. Review the security document before exposing a workspace containing private files.
 
+The chat retains full conversation history locally while sending at most
+32,000 characters of recent history to Ollama. A single message is limited to
+8,192 characters and a chat attachment to 16,000 characters.
+
 ## Sessions and file context
 
 The desktop interface can save and load conversations and attach a selected UTF-8 file to the next message. Attachments become part of the conversation and are included in saved sessions.

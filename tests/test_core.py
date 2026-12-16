@@ -15,6 +15,25 @@ class FakeProvider:
         return "reply to " + messages[-1]["content"]
 
 class CoreTests(unittest.TestCase):
+    def test_chat_keeps_history_but_bounds_provider_request(self):
+        class RecordingProvider:
+            def __init__(self):
+                self.requests = []
+
+            def chat(self, model, messages):
+                self.requests.append(messages)
+                return "ok"
+
+        provider = RecordingProvider()
+        chat = Chat("local", provider)
+        for _ in range(8):
+            chat.send("x" * 8000)
+        self.assertEqual(len(chat.messages), 16)
+        self.assertLessEqual(sum(len(m["content"]) for m in provider.requests[-1]), 32000)
+        with self.assertRaises(ValueError):
+            chat.send("brief", {"content": "x" * 16000})
+        self.assertEqual(len(chat.messages), 16)
+
     def test_memory_persists_and_removes_notes(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "notes.sqlite3"
