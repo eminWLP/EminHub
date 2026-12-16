@@ -65,7 +65,7 @@ The desktop Workspace window also has an Ask model button for this workflow.
 
 ## Current limits
 
-Chat history is kept in memory until saved. Search uses text matching. Local notes are optional. Automatic tool execution and an installer remain future work. Review the security document before exposing a workspace containing private files.
+Chat sessions can be saved manually or saved after each successful terminal answer with `--session`. Plain text search, optional semantic search and reviewed read-only retrieval are available. EminHub does not run model proposed commands. A native Windows installer is still planned. Review the security document before selecting a workspace containing private files.
 
 The chat retains full conversation history locally while sending at most
 32,000 characters of recent history to Ollama. A single message is limited to

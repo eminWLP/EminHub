@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added reviewed local SearxNG search and optional automatic note context.
+- Added structured research plans, index coverage reporting and source labels.
+- Improved desktop model refresh, chat continuity and attachment restoration.
+- Preserved file mode during approved replacements and tightened MCP validation.
+- Added multiple local Python launch paths to the Windows script.
+
 ## 0.2.0 — 2026-12-16
 
 - Added reviewed local research with workspace files and explicit notes.
