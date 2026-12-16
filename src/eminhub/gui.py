@@ -44,6 +44,7 @@ from .batch import propose_batch, apply_batch
 from .knowledge import list_files, ranked_search
 from .profile import save_profile
 from .doctor import diagnose
+from .checkpoint import create_checkpoint, restore_proposals
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
            index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
@@ -817,3 +818,50 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
     ttk.Button(controls, text=tr("Review change"), command=review).pack(side="left", padx=8)
     ttk.Button(controls, text=tr("Ask model"), command=model_suggestion).pack(side="left")
     ttk.Button(controls, text=tr("Batch suggestion"), command=batch_suggestion).pack(side="left")
+
+    def backup_file():
+        relative = path.get().strip()
+        if not relative:
+            messagebox.showerror(tr("Read failed"), "Select a file first", parent=win)
+            return
+        destination = filedialog.asksaveasfilename(defaultextension=".json", parent=win)
+        if not destination:
+            return
+        try:
+            create_checkpoint(workspace, [relative], destination)
+        except (OSError, ValueError, UnicodeError) as exc:
+            messagebox.showerror(tr("Export failed"), str(exc), parent=win)
+        else:
+            messagebox.showinfo(tr("Applied"), tr("Backup created"), parent=win)
+
+    def restore_backup():
+        source = filedialog.askopenfilename(filetypes=[("JSON", "*.json")], parent=win)
+        if not source:
+            return
+        try:
+            proposals = restore_proposals(workspace, source)
+        except (OSError, ValueError, UnicodeError) as exc:
+            messagebox.showerror(tr("Read failed"), str(exc), parent=win)
+            return
+        preview = tk.Toplevel(win)
+        preview.title(tr("Review"))
+        display = text_view(preview, readonly=True)
+        set_view_text(display, "\n".join(p.diff or p.relative for p in proposals), readonly=True)
+
+        def apply():
+            if not messagebox.askyesno(tr("Approve"), tr("Apply all displayed changes? A write failure can leave earlier files changed."), parent=preview):
+                return
+            try:
+                apply_batch(workspace, proposals, approved=True)
+            except (OSError, ValueError, RuntimeError) as exc:
+                messagebox.showerror(tr("Apply failed"), str(exc), parent=preview)
+                return
+            preview.destroy()
+            messagebox.showinfo(tr("Applied"), tr("File updated"), parent=win)
+
+        ttk.Button(preview, text=tr("Approve"), command=apply).pack()
+
+    backup_controls = ttk.Frame(win)
+    backup_controls.pack(fill="x")
+    ttk.Button(backup_controls, text=tr("Backup file"), command=backup_file).pack(side="left")
+    ttk.Button(backup_controls, text=tr("Restore backup"), command=restore_backup).pack(side="left")
