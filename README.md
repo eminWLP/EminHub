@@ -103,6 +103,7 @@ JSON array and review the combined diff before applying.
 - [Architecture](docs/ARCHITECTURE.md)
 - [Security](docs/SECURITY.md)
 - [Development](docs/DEVELOPMENT.md)
+- [Release verification](docs/RELEASE_CHECKLIST.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Changelog](CHANGELOG.md)
 
