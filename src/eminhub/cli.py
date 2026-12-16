@@ -95,6 +95,7 @@ def main():
     evaluation.add_argument("--limit", type=int, default=5)
     evaluation.add_argument("--index-db")
     evaluation.add_argument("--model", help="Embedding model for hybrid evaluation")
+    evaluation.add_argument("--compare", action="store_true", help="Compare text and hybrid retrieval")
     mcp = commands.add_parser("mcp")
     mcp.add_argument("--root", required=True)
     find = commands.add_parser("search")
@@ -257,9 +258,15 @@ def main():
         if args.command == "evaluate":
             if bool(args.index_db) != bool(args.model):
                 raise ValueError("--index-db and --model must be supplied together")
+            if args.compare and not args.index_db:
+                raise ValueError("--compare requires --index-db and --model")
             workspace = Workspace(args.root)
             index = (SemanticIndex(workspace, args.index_db, provider, args.model, create=False)
                      if args.index_db else None)
+            if args.compare:
+                from .evaluate import compare
+                print(json.dumps(compare(workspace, args.cases, index, args.limit), ensure_ascii=False, indent=2))
+                return
             print(json.dumps(evaluate(workspace, args.cases, args.limit, index), ensure_ascii=False, indent=2))
             return
         if args.command == "hybrid":

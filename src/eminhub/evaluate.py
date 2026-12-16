@@ -36,3 +36,13 @@ def evaluate(workspace, cases_file, limit=5, index=None):
     return {"mode": "hybrid" if index else "text", "limit": limit, "cases": results,
             "mean_recall": sum(r["recall"] for r in results) / len(results),
             "mean_reciprocal_rank": sum(r["reciprocal_rank"] for r in results) / len(results)}
+
+
+def compare(workspace, cases_file, index, limit=5):
+    """Measure both retrieval methods against the same labeled cases."""
+    if index is None:
+        raise ValueError("Comparison requires a semantic index")
+    text = evaluate(workspace, cases_file, limit)
+    hybrid = evaluate(workspace, cases_file, limit, index)
+    return {"text": text, "hybrid": hybrid, "delta": {
+        key: hybrid[key] - text[key] for key in ("mean_recall", "mean_reciprocal_rank")}}

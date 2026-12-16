@@ -2,7 +2,7 @@
 from pathlib import Path
 import tempfile
 
-from .assistant import ResearchAssistant
+from .assistant import ResearchAssistant, Step
 from .chat import Chat
 from .workspace import Workspace
 
@@ -52,6 +52,9 @@ def live_smoke(provider, model, embedding_model=None):
             assistant = ResearchAssistant(provider, model, store)
             steps = assistant.plan("What is the sample color? Use read_file on sample.txt.")
             require(isinstance(steps, list), "Invalid research plan")
+            answer, evidence = assistant.answer(
+                "What is the sample color?", [Step("read_file", "sample.txt")], approved=True)
+            require(bool(answer.strip()) and "blue" in evidence[0]["result"], "Research failed")
             proposal = store.propose("sample.txt", "The sample color is green.")
             store.apply(proposal, approved=True)
             require("green" in store.read("sample.txt"), "Workspace edit failed")
