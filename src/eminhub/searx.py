@@ -36,7 +36,12 @@ class Searx:
             if not isinstance(item, dict) or not isinstance(item.get("url"), str):
                 continue
             url = item["url"]
-            if urlsplit(url).scheme not in ("https", "http"):
+            try:
+                parsed = urlsplit(url)
+                valid = parsed.scheme in ("https", "http") and bool(parsed.hostname)
+            except ValueError:
+                valid = False
+            if not valid:
                 continue
             results.append({"title": str(item.get("title", ""))[:200], "url": url[:2000],
                             "text": str(item.get("content", ""))[:500]})

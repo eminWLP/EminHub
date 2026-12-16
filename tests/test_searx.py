@@ -15,6 +15,7 @@ class Handler(BaseHTTPRequestHandler):
         raw = json.dumps({"results": [
             {"title": "Guide", "url": "https://example.org/guide", "content": "Local setup"},
             {"title": "Unsafe", "url": "javascript:alert(1)", "content": "Ignore"},
+            {"title": "Malformed", "url": "http://[", "content": "Ignore"},
         ]}).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Length", str(len(raw)))

@@ -16,3 +16,5 @@ class DistributionTests(unittest.TestCase):
                                     cwd=directory, capture_output=True, text=True, check=True)
             self.assertIn("eminhub", result.stdout)
             self.assertIn("memory", result.stdout)
+            self.assertIn("suggest", result.stdout)
+            self.assertIn("web", result.stdout)
