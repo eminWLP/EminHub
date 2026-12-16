@@ -1,6 +1,13 @@
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
 
 from eminhub.context import with_relevant_notes
+from eminhub.cli import main
+from eminhub.memory import Memory
 
 
 class Store:
@@ -21,3 +28,30 @@ class AutoContextTests(unittest.TestCase):
         manual = {"notes": [{"id": 1, "content": "chosen"}]}
         self.assertEqual(with_relevant_notes(store, "question", manual), manual)
         self.assertEqual(store.calls, 1)
+
+    def test_terminal_chat_receives_matching_note(self):
+        with tempfile.TemporaryDirectory() as folder:
+            database = Path(folder) / "notes.sqlite3"
+            Memory(database).add("Python setup note")
+
+            class Provider:
+                messages = []
+
+                def __init__(self, *args):
+                    pass
+
+                def models(self):
+                    return ["local"]
+
+                def chat(self, model, messages):
+                    self.messages = messages
+                    Provider.messages = messages
+                    return "answer"
+
+            with patch("sys.argv", ["eminhub", "chat", "--model", "local",
+                                     "--memory-db", str(database), "--auto-memory"]), \
+                    patch("eminhub.cli.Ollama", Provider), \
+                    patch("builtins.input", side_effect=["Python question", "/quit"]), \
+                    redirect_stdout(StringIO()):
+                main()
+            self.assertIn("Python setup note", Provider.messages[-1]["content"])
