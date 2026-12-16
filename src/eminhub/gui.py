@@ -60,10 +60,15 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     def loaded(models, error):
         state["models"] = models or []
         status.set(error or ("Ready" if models else "No local models found"))
-        if models:
-            selector["values"] = models
-            if not model.get():
-                model.set(models[0])
+        selector["values"] = models or []
+        if model.get() not in (models or []):
+            model.set(models[0] if models else "")
+
+    def refresh_models():
+        status.set("Loading models")
+        background(provider.models, loaded)
+
+    ttk.Button(bar, text="Refresh models", command=refresh_models).pack(side="left")
 
     def send():
         msg = entry.get().strip()
@@ -270,7 +275,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     ttk.Button(controls, text="Load chat", command=load_chat).pack(side="left")
     ttk.Label(frame, textvariable=status).pack(anchor="w")
     entry.bind("<Return>", lambda event: send())
-    background(provider.models, loaded)
+    refresh_models()
     root.mainloop()
 
 def workspace_dialog(provider=None, model=None, background=None):

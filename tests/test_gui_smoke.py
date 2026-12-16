@@ -35,3 +35,4 @@ class GuiSmokeTests(unittest.TestCase):
             self.skipTest("No desktop display available")
         self.assertIn("Local research", observed)
         self.assertIn("Workspace", observed)
+        self.assertIn("Refresh models", observed)
