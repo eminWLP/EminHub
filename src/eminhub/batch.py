@@ -52,6 +52,8 @@ def apply_batch(workspace, proposals, *, approved=False):
                         if digest(workspace.read_bytes(relative)) != digest(written.replacement.encode("utf-8")):
                             raise ValueError("File changed after application")
                         rollback = workspace.propose(relative, previous.decode("utf-8"))
+                        if rollback.before_hash != digest(written.replacement.encode("utf-8")):
+                            raise ValueError("File changed while preparing rollback")
                         workspace.apply(rollback, approved=True)
                         restored.append(relative)
                     except (OSError, ValueError):

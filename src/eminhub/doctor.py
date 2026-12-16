@@ -88,4 +88,5 @@ def diagnose(provider, root=None, index_database=None, chat_model=None, embeddin
         "embedding_inference": "Check the embedding model name and Ollama logs, then retry.",
     }
     return {"ok": all(item["ok"] for item in checks), "checks": checks,
-            "next_steps": [guidance[item["name"]] for item in checks if not item["ok"]]}
+            "next_steps": [guidance[item["name"]] for item in checks if not item["ok"]
+                           and (reachable or item["name"] != "models")]}

@@ -47,8 +47,11 @@ class WorkspaceIdentityTests(unittest.TestCase):
     def test_credential_files_are_protected(self):
         with tempfile.TemporaryDirectory() as folder:
             workspace = Workspace(folder)
-            for name in (".npmrc", ".pypirc", ".netrc", ".git-credentials", ".kube/config"):
-                with self.assertRaises(ValueError):
+            for name in (".npmrc", ".pypirc", ".netrc", ".git-credentials", ".kube/config",
+                         ".docker/config.json", ".envrc", "keys/id_ed25519", "credentials.json",
+                         "application_default_credentials.json", "service-account.json",
+                         "terraform.tfstate", "terraform.tfstate.backup", ".terraform/state"):
+                with self.subTest(name=name), self.assertRaises(ValueError):
                     workspace.path(name)
 
     def test_hardlinks_are_rejected(self):

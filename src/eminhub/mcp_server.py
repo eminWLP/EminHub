@@ -7,16 +7,16 @@ from . import __version__
 
 TOOLS = [
     {"name": "read_file", "description": "Read a UTF-8 file in the selected workspace.",
-     "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}},
+     "inputSchema": {"type": "object", "properties": {"path": {"type": "string", "maxLength": 4096}},
                      "required": ["path"], "additionalProperties": False}},
     {"name": "search_files", "description": "Search text in the selected workspace.",
-     "inputSchema": {"type": "object", "properties": {"query": {"type": "string"},
+     "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 4096},
                      "limit": {"type": "integer", "minimum": 1, "maximum": 100}},
                      "required": ["query"], "additionalProperties": False}},
 ]
 
 TOOLS.append({"name": "ranked_search", "description": "Rank workspace lines by query terms.",
-              "inputSchema": {"type": "object", "properties": {"query": {"type": "string"},
+              "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 4096},
                               "limit": {"type": "integer", "minimum": 1, "maximum": 20}},
                               "required": ["query"], "additionalProperties": False}})
 TOOLS.append({"name": "list_files", "description": "List eligible workspace files and their sizes.",
@@ -57,7 +57,8 @@ def respond(workspace, line):
                 if not isinstance(args, dict):
                     raise ValueError("Invalid arguments")
                 if name == "read_file":
-                    if set(args) != {"path"} or not isinstance(args.get("path"), str):
+                    if (set(args) != {"path"} or not isinstance(args.get("path"), str)
+                            or not 0 < len(args["path"]) <= 4096):
                         raise ValueError("Invalid path")
                     value = workspace.read(args["path"])
                 elif name == "list_files":

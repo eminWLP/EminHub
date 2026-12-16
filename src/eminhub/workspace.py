@@ -124,12 +124,16 @@ class Workspace:
         path = (self.root / rel).resolve()
         if not path.is_relative_to(self.root) or path == self.root:
             raise ValueError("Path outside workspace")
-        protected = {".git", ".ssh", ".aws", ".azure", ".gnupg", ".env", ".venv",
-                     ".npmrc", ".pypirc", ".netrc", ".git-credentials", ".kube"}
+        protected = {".git", ".ssh", ".aws", ".azure", ".gnupg", ".env", ".envrc", ".venv",
+                     ".npmrc", ".pypirc", ".netrc", ".git-credentials", ".kube", ".docker",
+                     ".terraform", "gcloud", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
+                     "id_xmss", "credentials.json", "application_default_credentials.json",
+                     "service-account.json"}
         resolved_parts = path.relative_to(self.root).parts
         for part in (*rel.parts, *resolved_parts):
             name = part.lower()
-            if name in protected or name.startswith(".env.") or name.endswith((".pem", ".key", ".p12", ".pfx")):
+            if (name in protected or name.startswith(".env.") or name.endswith((".pem", ".key", ".p12", ".pfx", ".tfstate"))
+                    or ".tfstate." in name):
                 raise ValueError("Protected path")
         return path
 

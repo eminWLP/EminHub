@@ -122,7 +122,7 @@ class Memory:
             raise ValueError("Invalid note backup")
         for note in data["notes"]:
             if (not isinstance(note, dict) or set(note) != {"id", "content", "created_at"}
-                    or type(note["id"]) is not int or note["id"] < 1
+                    or type(note["id"]) is not int or not 1 <= note["id"] <= 2**63 - 1
                     or not isinstance(note["content"], str)
                     or not note["content"].strip() or len(note["content"]) > 100000
                     or not isinstance(note["created_at"], str)):

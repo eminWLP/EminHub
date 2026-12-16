@@ -39,7 +39,7 @@ def list_files(workspace, limit=100):
 
 def ranked_search(workspace, query, limit=10):
     """Rank matching lines across eligible workspace files."""
-    if not isinstance(query, str) or not 0 < len(query.strip()) <= 4096:
+    if not isinstance(query, str) or not query.strip() or len(query) > 4096:
         raise ValueError("Query must contain 1 to 4096 characters")
     terms = set(tokens(query))
     candidates = []
@@ -82,8 +82,9 @@ def _allowed(workspace, path):
         return False
 
 def search(workspace: Workspace, query: str, limit: int = 20):
-    if not query.strip():
-        raise ValueError("Search query is empty")
+    if not isinstance(query, str) or not query.strip() or len(query) > 4096:
+        raise ValueError("Query must contain 1 to 4096 characters")
+    needle = fold_text(query)
     limit = max(1, min(int(limit), 100))
     results = []
     visited = 0
@@ -112,7 +113,7 @@ def search(workspace: Workspace, query: str, limit: int = 20):
             except (OSError, ValueError, UnicodeError):
                 continue
             for number, line in enumerate(content.splitlines(), 1):
-                if fold_text(query) in fold_text(line):
+                if needle in fold_text(line):
                     results.append({"path": str(rel), "line": number, "text": line[:500]})
                     if len(results) >= limit:
                         return results
