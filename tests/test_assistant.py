@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from eminhub.assistant import ResearchAssistant, Step, parse_plan, source_labels
+from eminhub.assistant import ResearchAssistant, Step, parse_plan, source_labels, bound_result
 from eminhub.memory import Memory
 from eminhub.workspace import Workspace
 
@@ -19,6 +19,14 @@ class FakeProvider:
 
 
 class AssistantTests(unittest.TestCase):
+    def test_truncated_evidence_retains_source_identifiers(self):
+        value = json.dumps([{"id": 4, "content": "x" * 10000}])
+        bounded, truncated = bound_result(value, 100)
+        self.assertTrue(truncated)
+        self.assertLessEqual(len(bounded), 100)
+        self.assertEqual(source_labels([{"tool": "recall_notes", "argument": "x",
+                                         "result": bounded}]), ["note: 4"])
+
     def test_reviewed_research_uses_workspace_and_notes(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

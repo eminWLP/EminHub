@@ -73,6 +73,41 @@ def source_labels(evidence):
     return list(dict.fromkeys(labels))
 
 
+def bound_result(value, remaining):
+    """Keep structured search results valid when the evidence budget is small."""
+    if len(value) <= remaining:
+        return value, False
+    try:
+        records = json.loads(value)
+    except (ValueError, TypeError):
+        return value[:remaining], True
+    if not isinstance(records, list):
+        return value[:remaining], True
+    kept = []
+    for record in records:
+        candidate = kept + [record]
+        if len(json.dumps(candidate, ensure_ascii=False)) <= remaining:
+            kept.append(record)
+            continue
+        if isinstance(record, dict):
+            field = next((key for key in ("content", "text") if isinstance(record.get(key), str)), None)
+            if field:
+                low, high = 0, len(record[field])
+                while low < high:
+                    mid = (low + high + 1) // 2
+                    candidate = kept + [dict(record, **{field: record[field][:mid]})]
+                    if len(json.dumps(candidate, ensure_ascii=False)) <= remaining:
+                        low = mid
+                    else:
+                        high = mid - 1
+                candidate = kept + [dict(record, **{field: record[field][:low]})]
+                if len(json.dumps(candidate, ensure_ascii=False)) <= remaining:
+                    kept = candidate
+        break
+    result = json.dumps(kept, ensure_ascii=False)
+    return (result if len(result) <= remaining else ""), True
+
+
 class ResearchAssistant:
     def __init__(self, provider, model, workspace=None, memory=None, semantic=None, web=None):
         self.provider = provider
@@ -168,10 +203,10 @@ class ResearchAssistant:
                 value = json.dumps(self.web.search(step.argument, 5), ensure_ascii=False)
             else:
                 raise ValueError("Unknown tool")
-            if len(value) > remaining:
-                value = value[:remaining] + "\n[truncated]"
+            value, truncated = bound_result(value, remaining)
             remaining = max(0, remaining - len(value))
-            evidence.append({"tool": step.tool, "argument": step.argument, "result": value})
+            evidence.append({"tool": step.tool, "argument": step.argument, "result": value,
+                             "truncated": truncated})
             if remaining == 0:
                 break
         instruction = (
