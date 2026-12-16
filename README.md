@@ -219,6 +219,10 @@ snippets. EminHub does not download result pages in this workflow.
 
 ## Optional semantic search
 
+After building an index, combine lexical and semantic results with
+`eminhub hybrid --root DIRECTORY --database INDEX_PATH --model EMBEDDING_MODEL "query"`.
+The output lists the sources that contributed to each result.
+
 Install an Ollama embedding model locally, such as `embeddinggemma`. Build an
 index for a selected workspace and search it with the same model.
 

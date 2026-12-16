@@ -17,6 +17,7 @@ from .context import compact_notes, with_relevant_notes, file_context
 from .searx import Searx
 from .profile import apply_profile
 from .batch import propose_batch, apply_batch
+from .hybrid import hybrid_search
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -64,6 +65,12 @@ def main():
     semantic.add_argument("--database", required=True)
     semantic.add_argument("--model", required=True, help="Installed Ollama embedding model")
     semantic.add_argument("--text", help="Question for query action")
+    hybrid = commands.add_parser("hybrid", help="Combine text and semantic search")
+    hybrid.add_argument("--root", required=True)
+    hybrid.add_argument("--database", required=True)
+    hybrid.add_argument("--model", required=True)
+    hybrid.add_argument("--limit", type=int, default=10)
+    hybrid.add_argument("query")
     mcp = commands.add_parser("mcp")
     mcp.add_argument("--root", required=True)
     find = commands.add_parser("search")
@@ -173,6 +180,12 @@ def main():
             print("Applied:", proposal.relative)
             return
         provider = Ollama(args.ollama_url)
+        if args.command == "hybrid":
+            workspace = Workspace(args.root)
+            index = SemanticIndex(workspace, args.database, provider, args.model)
+            print(json.dumps(hybrid_search(workspace, index, args.query, args.limit),
+                             ensure_ascii=False, indent=2))
+            return
         if args.command == "suggest-batch":
             workspace = Workspace(args.root)
             proposals = propose_batch(workspace, provider, args.model, args.paths, args.instruction)
