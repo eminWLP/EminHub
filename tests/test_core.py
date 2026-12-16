@@ -118,7 +118,8 @@ class CoreTests(unittest.TestCase):
     def test_paths_are_restricted(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = Workspace(directory)
-            for path in ("../outside", ".git/config", ".env", "private.key"):
+            for path in ("../outside", ".git/config", ".env", "private.key",
+                         "CON.txt", "aux", "COM1.json", "folder. /note.txt"):
                 with self.assertRaises(ValueError):
                     workspace.path(path)
 

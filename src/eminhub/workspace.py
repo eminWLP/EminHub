@@ -29,6 +29,10 @@ class Workspace:
         rel = Path(relative)
         if rel.anchor or not rel.parts or ".." in rel.parts or ":" in str(relative):
             raise ValueError("Invalid relative path")
+        devices = {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
+        for part in rel.parts:
+            if part.endswith((".", " ")) or part.split(".", 1)[0].upper() in devices:
+                raise ValueError("Invalid Windows path component")
         # Refuse links and Windows junctions even when they point inside the root.
         current = self.root
         for part in rel.parts:

@@ -35,3 +35,4 @@ with permission to modify the same directories could replace a path between
 the check and the operating system call. Avoid selecting a workspace that an
 untrusted local process can alter concurrently. This limitation is not solved
 by the content hash check alone.
+Windows device names and components ending in a dot or space are rejected.
