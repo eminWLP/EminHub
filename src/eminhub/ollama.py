@@ -46,6 +46,17 @@ class Ollama:
         result = self.request("/api/chat", {"model": model, "messages": messages, "stream": False})
         return str(result.get("message", {}).get("content", ""))
 
+    def structured_chat(self, model, messages, schema):
+        if not model or not isinstance(schema, dict):
+            raise ValueError("Select a model and provide a JSON schema")
+        result = self.request("/api/chat", {
+            "model": model, "messages": messages, "format": schema, "stream": False,
+        })
+        content = result.get("message", {}).get("content")
+        if not isinstance(content, str):
+            raise ValueError("Invalid structured response")
+        return content
+
     def embed(self, model, texts):
         if not model or not isinstance(texts, list) or not 1 <= len(texts) <= 8:
             raise ValueError("Select a model and provide 1 to 8 texts")

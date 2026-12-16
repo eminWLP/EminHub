@@ -6,6 +6,16 @@ from .knowledge import search
 
 MAX_STEPS = 4
 MAX_CONTEXT = 24000
+PLAN_SCHEMA = {
+    "type": "object",
+    "properties": {"steps": {"type": "array", "maxItems": MAX_STEPS, "items": {
+        "type": "object", "properties": {
+            "tool": {"type": "string", "enum": ["search_files", "read_file", "recall_notes",
+                                                   "search_index", "web_search"]},
+            "argument": {"type": "string", "maxLength": 512},
+        }, "required": ["tool", "argument"], "additionalProperties": False,
+    }}}, "required": ["steps"], "additionalProperties": False,
+}
 
 
 @dataclass(frozen=True)
@@ -90,10 +100,14 @@ class ResearchAssistant:
             "read_file takes a relative file path. Other tools take search terms. "
             "You may return an empty steps list. Do not execute anything."
         )
-        raw = self.provider.chat(self.model, [
+        messages = [
             {"role": "system", "content": instructions},
             {"role": "user", "content": question},
-        ])
+        ]
+        if hasattr(self.provider, "structured_chat"):
+            raw = self.provider.structured_chat(self.model, messages, PLAN_SCHEMA)
+        else:
+            raw = self.provider.chat(self.model, messages)
         steps = parse_plan(raw)
         if any((step.tool in ("search_files", "read_file") and not self.workspace)
                or (step.tool == "recall_notes" and not self.memory)

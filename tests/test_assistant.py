@@ -66,3 +66,16 @@ class AssistantTests(unittest.TestCase):
         answer, evidence = assistant.answer("question", steps, approved=True)
         self.assertEqual(answer, "Local answer")
         self.assertIn("guide.txt", evidence[0]["result"])
+
+    def test_structured_plan_is_used_when_provider_supports_it(self):
+        class StructuredProvider(FakeProvider):
+            schema = None
+
+            def structured_chat(self, model, messages, schema):
+                self.schema = schema
+                return '{"steps":[]}'
+
+        provider = StructuredProvider("unused")
+        assistant = ResearchAssistant(provider, "local")
+        self.assertEqual(assistant.plan("question"), [])
+        self.assertIn("steps", provider.schema["properties"])
