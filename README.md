@@ -57,6 +57,7 @@ The desktop Workspace window also has an Ask model button for this workflow.
 - [Security](docs/SECURITY.md)
 - [Development](docs/DEVELOPMENT.md)
 - [Roadmap](docs/ROADMAP.md)
+- [Changelog](CHANGELOG.md)
 
 ## Current limits
 

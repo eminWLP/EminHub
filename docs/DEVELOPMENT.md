@@ -27,5 +27,13 @@ For terminal chat, pass a model name from `ollama list`.
 - `workspace.py` handles reviewed text changes.
 - `knowledge.py` searches text files.
 - `mcp_server.py` serves read-only MCP tools.
+- `assistant.py` reviews read-only research plans and reports actual sources.
+- `semantic.py` stores and searches optional local embeddings.
+- `suggest.py` proposes single-file changes for diff review.
+- `memory.py` stores explicit notes and supports JSON backups.
+
+Run the standard-library test suite from the repository root with
+`python -m unittest discover -s tests -v`. The `build_zipapp.py` script in
+`scripts` creates a portable Python archive for machines with Python installed.
 
 Keep model output untrusted. Review changes before applying them. Avoid committing private workspace data.

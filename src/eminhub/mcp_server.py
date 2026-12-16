@@ -3,6 +3,7 @@ import json
 import sys
 from .workspace import Workspace
 from .knowledge import search
+from . import __version__
 
 TOOLS = [
     {"name": "read_file", "description": "Read a UTF-8 file in the selected workspace.",
@@ -35,7 +36,7 @@ def respond(workspace, line):
         if method == "initialize":
             version = params.get("protocolVersion")
             result = {"protocolVersion": version if version in ("2024-11-05", "2025-03-26", "2025-06-18") else "2024-11-05",
-                      "capabilities": {"tools": {}}, "serverInfo": {"name": "EminHub", "version": "0.1.0"}}
+                      "capabilities": {"tools": {}}, "serverInfo": {"name": "EminHub", "version": __version__}}
         elif method == "ping":
             result = {}
         elif method == "tools/list":

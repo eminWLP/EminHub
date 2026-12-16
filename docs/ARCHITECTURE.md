@@ -6,9 +6,15 @@ The CLI and Tk desktop interface call the shared chat and workspace services. Th
 
 ## Data flow
 
-A chat message stays in memory and is sent to the configured loopback Ollama endpoint. The response is displayed in the interface. Conversation history is cleared when a new chat starts or the application closes.
+A chat message is sent to the configured loopback Ollama endpoint with a bounded
+window of recent conversation. Full history remains in memory until cleared.
+Users can save sessions explicitly or enable terminal session autosave.
 
-A workspace edit starts with a selected root and a relative path. The workspace service creates a diff and captures the original content hash. The desktop interface shows the diff and requests approval. Applying the proposal checks the hash again and replaces the file.
+A workspace edit starts with a selected root and a relative path. The workspace
+service creates a diff and captures the original content hash. Terminal and
+desktop interfaces display the diff and request approval. A local model can
+propose a replacement for one selected file. Applying the proposal checks the
+hash again and replaces the file.
 
 ## Decisions
 
