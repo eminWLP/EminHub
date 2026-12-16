@@ -18,8 +18,8 @@ class ProfileTests(unittest.TestCase):
             configure_profile(path, None, ["local"], notes=True, session=True)
             settings = load_profile(path)
             self.assertEqual(settings["model"], "local")
-            self.assertEqual(Path(settings["memory_db"]), path.parent / "notes.sqlite3")
-            self.assertEqual(Path(settings["session"]), path.parent / "chat.json")
+            self.assertEqual(Path(settings["memory_db"]).resolve(), (path.parent / "notes.sqlite3").resolve())
+            self.assertEqual(Path(settings["session"]).resolve(), (path.parent / "chat.json").resolve())
             with self.assertRaises(FileExistsError):
                 configure_profile(path, "other", ["other"])
             self.assertEqual(load_profile(path)["model"], "local")
