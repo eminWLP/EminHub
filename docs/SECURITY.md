@@ -53,4 +53,3 @@ and replacement. Non-Windows directory locking is not implemented.
 Autosave detects changes to the saved session before replacing it. This is an
 optimistic check and does not provide a cross-process transaction. Keep backups
 for important conversations and workspace files.
-

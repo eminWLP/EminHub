@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added Windows installation, update and SHA-256 package integrity checks.
+- Added live Ollama smoke checks and retrieval comparison benchmarks.
+- Added reviewed batch rollback, autosave conflict detection and Windows directory locks.
+- Added startup profile setup, Turkish workflow dialogs and local endpoint validation.
+
 - Added optional response streaming and cancellation in chat.
 - Added workspace browsing, ranked and hybrid search, and retrieval evaluation.
 - Added reviewed batch suggestions and desktop note management.
