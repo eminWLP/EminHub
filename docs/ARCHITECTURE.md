@@ -16,4 +16,9 @@ Python and the standard library keep the first version easy to run on Windows. T
 
 ## Limits
 
-The initial version uses text search and in-memory chat history. It does not yet provide persistent memory, semantic retrieval, autonomous task execution or a packaged installer. The workspace service needs additional hardening against concurrent filesystem changes before use with hostile local users.
+Chat history can be saved explicitly. Optional SQLite notes support lexical
+ranking, and a local configuration selects installed models by keyword.
+The Python archive requires a Python installation. Semantic retrieval,
+autonomous tool execution and a native installer remain future work.
+The workspace service needs additional hardening against concurrent filesystem
+changes before use with hostile local users.

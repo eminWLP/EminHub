@@ -8,12 +8,16 @@
 - Workspace text search and reviewed text replacement
 - Read-only MCP server and connection guide
 - Core checks for path restrictions, approval, sessions and local endpoints
+- Explicit SQLite notes with local lexical ranking
+- Configurable local model routing in CLI and desktop chat
+- Portable Python archive builder and distribution smoke test
+- Bounded MCP input and JSON-RPC validation
 
 ## Work remaining
 
 - Compare implementation with the full project specification.
 - Harden filesystem access against concurrent path changes and Windows junctions.
-- Add persistent memory and retrieval if required by the specification.
-- Add task routing and any additional approved tool workflows defined in the specification.
+- Evaluate semantic retrieval and ranking quality against real user data.
+- Define additional approved tool workflows against the specification.
 - Validate the desktop interface and actual Ollama inference on Windows.
-- Complete installation and distribution requirements.
+- Validate Windows installation and distribution on a clean machine.
