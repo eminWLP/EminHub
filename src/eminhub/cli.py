@@ -40,6 +40,7 @@ def main():
     doctor.add_argument("--index-db")
     doctor.add_argument("--model", help="Run a local chat inference check with this model")
     doctor.add_argument("--embedding-model", help="Run a local embedding inference check")
+    doctor.add_argument("--desktop", action="store_true", help="Verify that a Tk window can be created")
     smoke = commands.add_parser("smoke", help="Run opt-in local Ollama end-to-end checks")
     smoke.add_argument("--model", required=True)
     smoke.add_argument("--embedding-model")
@@ -304,7 +305,7 @@ def main():
             return
         if args.command == "doctor":
             from .doctor import diagnose
-            report = diagnose(provider, args.root, args.index_db, args.model, args.embedding_model)
+            report = diagnose(provider, args.root, args.index_db, args.model, args.embedding_model, args.desktop)
             print(json.dumps(report, ensure_ascii=False, indent=2))
             if not report["ok"]:
                 parser.exit(1)

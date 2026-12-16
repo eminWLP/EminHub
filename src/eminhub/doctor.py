@@ -1,17 +1,32 @@
 """Non-destructive local environment diagnostics."""
-import importlib.util
 import platform
 import sys
 from pathlib import Path
 
 
-def diagnose(provider, root=None, index_database=None, chat_model=None, embedding_model=None):
+def diagnose(provider, root=None, index_database=None, chat_model=None, embedding_model=None, desktop=False):
     checks = [
         {"name": "python", "ok": sys.version_info >= (3, 11),
          "detail": platform.python_version()},
-        {"name": "tkinter", "ok": importlib.util.find_spec("tkinter") is not None,
-         "detail": "Desktop interface availability"},
     ]
+    try:
+        import tkinter as tk
+        interpreter = tk.Tcl()
+        checks.append({"name": "tkinter", "ok": True, "detail": "Tcl " + interpreter.eval("info patchlevel")})
+    except Exception as exc:
+        checks.append({"name": "tkinter", "ok": False, "detail": str(exc)})
+    if desktop:
+        try:
+            import tkinter as tk
+            window = tk.Tk()
+            try:
+                window.withdraw()
+                window.update_idletasks()
+            finally:
+                window.destroy()
+            checks.append({"name": "desktop", "ok": True, "detail": "Tk window created"})
+        except Exception as exc:
+            checks.append({"name": "desktop", "ok": False, "detail": str(exc)})
     models = []
     reachable = False
     try:
@@ -51,6 +66,7 @@ def diagnose(provider, root=None, index_database=None, chat_model=None, embeddin
     guidance = {
         "python": "Install Python 3.11 or newer.",
         "tkinter": "Install a Python distribution with Tkinter support.",
+        "desktop": "Run EminHub in a Windows desktop session with Tk support.",
         "ollama": "Start Ollama locally, then run ollama list.",
         "models": "Download a local model with ollama pull MODEL_NAME.",
         "workspace": "Select an existing directory with --root.",

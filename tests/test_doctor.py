@@ -1,10 +1,21 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from eminhub.doctor import diagnose
 
 
 class DoctorTests(unittest.TestCase):
+    def test_desktop_failure_is_reported(self):
+        class Provider:
+            def models(self):
+                return ["local"]
+
+        with patch("tkinter.Tk", side_effect=RuntimeError("no display")):
+            report = diagnose(Provider(), desktop=True)
+        self.assertFalse(report["ok"])
+        self.assertEqual(next(c for c in report["checks"] if c["name"] == "desktop")["detail"], "no display")
+
     def test_optional_inference_checks(self):
         class Provider:
             def models(self):
