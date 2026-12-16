@@ -17,6 +17,15 @@ def propose_batch(workspace, provider, model, paths, instruction):
     return [suggest(workspace, provider, model, path, instruction) for path in paths]
 
 
+def select_changes(proposals, selection):
+    """Parse one-based review numbers, preserving the displayed application order."""
+    fields = [field.strip() for field in selection.split(",")]
+    allowed = {str(i) for i, proposal in enumerate(proposals, 1) if proposal.diff}
+    if not set(fields) <= allowed or len(fields) != len(set(fields)):
+        raise ValueError("Select distinct numbers of changed files from the preview")
+    return [proposal for i, proposal in enumerate(proposals, 1) if str(i) in fields]
+
+
 def apply_batch(workspace, proposals, *, approved=False):
     if not approved:
         raise PermissionError("Approve the displayed changes first")

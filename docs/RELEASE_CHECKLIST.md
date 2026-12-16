@@ -57,5 +57,13 @@ for missing samples or system suspension. One worker skips
 contention checks. Memory figures are sampled working-set bytes, so peaks
 between samples may be missed. A positive delta alone does not prove a leak.
 
+### Selected edit and recovery exercise
+
+Run `python scripts/soak_recovery.py --seconds 600 --report "$env:TEMP/eminhub-recovery.jsonl"`
+with the same environment and a fresh report path. The exercise rotates two
+selected files out of five in temporary directories. Each cycle checks either
+an external edit before approval or a byte-exact restore across mixed UTF-8
+BOM and newline formats. The last record must have `completed` set to true.
+
 Compare the implementation with the original specification when its contents
 are available. Record unresolved requirements before declaring a release ready.

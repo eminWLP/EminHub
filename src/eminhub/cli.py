@@ -16,7 +16,7 @@ from .suggest import suggest
 from .context import compact_notes, with_relevant_notes, file_context
 from .searx import Searx
 from .profile import apply_profile, configure_profile, default_profile
-from .batch import propose_batch, apply_batch
+from .batch import propose_batch, apply_batch, select_changes
 from .hybrid import hybrid_search
 from .evaluate import evaluate
 from .checkpoint import create_checkpoint, restore_proposals, review_journal, pending_journals
@@ -154,6 +154,7 @@ def main():
     batch.add_argument("--model", required=True)
     batch.add_argument("--paths", nargs="+", required=True)
     batch.add_argument("--dry-run", action="store_true")
+    batch.add_argument("--select", action="store_true", help="Choose file numbers after reviewing the diffs")
     batch.add_argument("instruction")
     checkpoint = commands.add_parser("checkpoint", help="Create or review a local workspace backup")
     checkpoint_actions = checkpoint.add_subparsers(dest="action", required=True)
@@ -383,11 +384,19 @@ def main():
         if args.command == "suggest-batch":
             workspace = Workspace(args.root)
             proposals = propose_batch(workspace, provider, args.model, args.paths, args.instruction)
-            for proposal in proposals:
+            for number, proposal in enumerate(proposals, 1):
+                print(f"[{number}] {json.dumps(proposal.relative)}")
                 print(display_diff(proposal.diff or ("No changes: " + proposal.relative)))
             if args.dry_run or not any(p.diff for p in proposals):
                 return
-            if input("Apply all displayed changes? Type APPLY: ").strip() != "APPLY":
+            if args.select:
+                selection = input("File numbers (e.g. 1,3) or Enter to cancel: ").strip()
+                if not selection:
+                    print("Cancelled")
+                    return
+                proposals = select_changes(proposals, selection)
+            print("Selected:", json.dumps([p.relative for p in proposals if p.diff]))
+            if input("Apply selected changes? Type APPLY: ").strip() != "APPLY":
                 print("Cancelled")
                 return
             print("Applied:", json.dumps(apply_batch(workspace, proposals, approved=True)))

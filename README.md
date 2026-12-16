@@ -127,11 +127,17 @@ The replacement is limited to 64,000 characters. The existing file must fit
 within 16,000 characters for the model request. Review the displayed diff before
 typing `APPLY`. A changed file requires a new proposal.
 The desktop Workspace window also has an Ask model button for this workflow.
-For up to five files, use `eminhub suggest-batch --root DIRECTORY --model MODEL_NAME
---paths a.txt b.txt --dry-run "Improve clarity"`. Remove `--dry-run` to review
-and approve the displayed changes. Files are checked before applying. A failure
-during writing can leave earlier files changed, and the command reports which
-files were applied.
+For up to five files, put the instruction before the variable-length path list.
+
+```powershell
+eminhub suggest-batch "Improve clarity" --root DIRECTORY --model MODEL_NAME --paths a.txt b.txt c.txt --dry-run
+```
+
+Replace `--dry-run` with `--select` to choose numbered changes after reading
+the diffs. Enter `1,3` to select the first and third files. Review the filenames
+and type `APPLY` to approve. An empty selection cancels. Omit both flags to
+review all files together. Selected files are checked before writing. On a
+partial failure, review the rollback result and any recovery directory.
 The Workspace window also offers Batch suggestion. Enter relative paths as a
 JSON array and review the combined diff before applying.
 
