@@ -21,6 +21,23 @@ class Provider:
 
 
 class CliSessionTests(unittest.TestCase):
+    def test_loading_another_chat_requires_autosave_confirmation(self):
+        from eminhub.chat import Chat
+        from eminhub.session import save_session, load_session
+        with tempfile.TemporaryDirectory() as folder:
+            current, other = Path(folder) / "current.json", Path(folder) / "other.json"
+            chat = Chat("two", Provider())
+            chat.messages = [{"role": "user", "content": "original"}]
+            save_session(current, chat)
+            chat.messages = [{"role": "user", "content": "other"}]
+            save_session(other, chat)
+            with (patch("eminhub.cli.Ollama", Provider),
+                  patch("sys.argv", ["eminhub", "chat", "--session", str(current)]),
+                  patch("builtins.input", side_effect=["/load " + str(other), "no", "next", "/quit"]),
+                  redirect_stdout(StringIO())):
+                main()
+            self.assertEqual(load_session(current, None).messages[0]["content"], "original")
+
     def test_interrupt_returns_to_prompt_without_saving_partial_answer(self):
         class Interrupted(Provider):
             calls = 0

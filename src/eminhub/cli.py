@@ -457,7 +457,14 @@ def main():
                         print("Saved")
                     elif message.startswith("/load "):
                         from .session import load_session
-                        chat = load_session(message[6:].strip(), provider)
+                        source = message[6:].strip()
+                        restored = load_session(source, provider)
+                        if (session_guard and session_guard.fingerprint is not None
+                                and Path(source).expanduser().resolve() != session_guard.path):
+                            if input("Replace the autosaved chat on the next response? Type yes: ").strip().lower() != "yes":
+                                print("Cancelled")
+                                continue
+                        chat = restored
                         print("Loaded")
                     elif message.startswith("/attach "):
                         if workspace is None:
