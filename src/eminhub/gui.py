@@ -628,8 +628,16 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
         def restore_notes():
             filename = filedialog.askopenfilename(parent=win, filetypes=[("JSON", "*.json")])
-            if filename and messagebox.askyesno(tr("Approve"), tr("Import notes from this backup?"), parent=win):
+            if filename:
                 try:
+                    preview = notes.preview_import(filename)
+                    if preview["conflicts"]:
+                        messagebox.showerror(tr("Import failed"), "Note ID conflicts: " +
+                                            str(preview["conflicts"][:20]), parent=win)
+                        return
+                    if not messagebox.askyesno(tr("Approve"), tr("Import notes from this backup?") +
+                                               "\n" + json.dumps(preview), parent=win):
+                        return
                     count = notes.import_file(filename)
                     matches[:] = notes.retrieve(query) if query.strip() else notes.search()
                     populate()

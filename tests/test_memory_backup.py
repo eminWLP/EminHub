@@ -9,6 +9,22 @@ from eminhub.memory import Memory
 
 
 class MemoryBackupTests(unittest.TestCase):
+    def test_preview_reports_conflicts_without_writing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = Memory(root / "source.sqlite3")
+            source.add("original")
+            source.add("new")
+            backup = root / "notes.json"
+            source.export(backup)
+            target = Memory(root / "target.sqlite3")
+            target.add("different")
+            preview = target.preview_import(backup)
+            self.assertEqual(preview, {"new": 1, "unchanged": 0, "conflicts": [1]})
+            self.assertEqual(len(target.search()), 1)
+            with self.assertRaisesRegex(ValueError, "conflict"):
+                target.import_file(backup)
+            self.assertEqual(len(target.search()), 1)
     def test_unrelated_database_is_unchanged(self):
         with tempfile.TemporaryDirectory() as folder:
             database = Path(folder) / "other.sqlite3"

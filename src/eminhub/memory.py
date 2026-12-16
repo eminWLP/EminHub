@@ -109,7 +109,8 @@ class Memory:
                 os.unlink(temporary)
         return len(rows)
 
-    def import_file(self, path):
+    @staticmethod
+    def read_import(path):
         with Path(path).open("rb") as stream:
             raw = stream.read(4 * 1024 * 1024 + 1)
         if len(raw) > 4 * 1024 * 1024:
@@ -127,9 +128,31 @@ class Memory:
                     or not note["content"].strip() or len(note["content"]) > 100000
                     or not isinstance(note["created_at"], str)):
                 raise ValueError("Invalid note backup entry")
+        if len({note["id"] for note in data["notes"]}) != len(data["notes"]):
+            raise ValueError("Duplicate note IDs in backup")
+        return data["notes"]
+
+    def preview_import(self, path):
+        notes = self.read_import(path)
+        result = {"new": 0, "unchanged": 0, "conflicts": []}
+        with self._connect() as connection:
+            for note in notes:
+                existing = connection.execute(
+                    "SELECT content, created_at FROM notes WHERE id = ?", (note["id"],)
+                ).fetchone()
+                if existing is None:
+                    result["new"] += 1
+                elif existing == (note["content"], note["created_at"]):
+                    result["unchanged"] += 1
+                else:
+                    result["conflicts"].append(note["id"])
+        return result
+
+    def import_file(self, path):
+        notes = self.read_import(path)
         imported = 0
         with self._connect() as connection:
-            for note in data["notes"]:
+            for note in notes:
                 existing = connection.execute(
                     "SELECT content, created_at FROM notes WHERE id = ?", (note["id"],)
                 ).fetchone()
