@@ -1,5 +1,6 @@
 """Review and apply text replacements within a selected workspace."""
 from dataclasses import dataclass
+from contextlib import contextmanager
 from pathlib import Path
 import difflib
 import hashlib
@@ -17,13 +18,16 @@ def opened_path(fd):
     """Resolve the actual Windows file handle before reading its contents."""
     if os.name != "nt":
         return None
-    import ctypes
     import msvcrt
+    return final_handle_path(msvcrt.get_osfhandle(fd))
+
+
+def final_handle_path(handle):
+    import ctypes
     from ctypes import wintypes
     function = ctypes.WinDLL("kernel32", use_last_error=True).GetFinalPathNameByHandleW
     function.argtypes = (wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD)
     function.restype = wintypes.DWORD
-    handle = msvcrt.get_osfhandle(fd)
     buffer = ctypes.create_unicode_buffer(32768)
     size = function(handle, buffer, len(buffer), 0)
     if not size or size >= len(buffer):
@@ -34,6 +38,42 @@ def opened_path(fd):
     elif value.startswith("\\\\?\\"):
         value = value[4:]
     return Path(value)
+
+
+@contextmanager
+def lock_windows_parents(root, parent):
+    """Keep reviewed Windows directories from being renamed during a write."""
+    if os.name != "nt":
+        yield
+        return
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    create = kernel.CreateFileW
+    create.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+    create.restype = wintypes.HANDLE
+    close = kernel.CloseHandle
+    close.argtypes = (wintypes.HANDLE,)
+    close.restype = wintypes.BOOL
+    handles = []
+    current = root
+    try:
+        for part in (None, *parent.relative_to(root).parts):
+            if part is not None:
+                current = current / part
+            # FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES, SHARE_READ | SHARE_WRITE, OPEN_EXISTING,
+            # BACKUP_SEMANTICS | OPEN_REPARSE_POINT.
+            handle = create(str(current), 0x81, 0x3, None, 3, 0x02200000, None)
+            if handle == wintypes.HANDLE(-1).value:
+                raise OSError(ctypes.get_last_error(), "Cannot lock workspace directory")
+            handles.append(handle)
+            if final_handle_path(handle) != current:
+                raise ValueError("Workspace directory changed")
+        yield
+    finally:
+        for handle in reversed(handles):
+            close(handle)
 
 @dataclass(frozen=True)
 class Proposal:
@@ -132,6 +172,12 @@ class Workspace:
         path = self.path(proposal.relative)
         if not path.parent.is_dir():
             raise ValueError("Parent directory must already exist")
+        with lock_windows_parents(self.root, path.parent):
+            if self.path(proposal.relative) != path or digest(self.read_bytes(proposal.relative)) != proposal.before_hash:
+                raise ValueError("File changed since review; create a new proposal")
+            self._write_locked(proposal, path)
+
+    def _write_locked(self, proposal, path):
         prior_mode = None
         if path.exists():
             prior_mode = stat.S_IMODE(path.stat().st_mode)

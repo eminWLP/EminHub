@@ -417,7 +417,11 @@ def main():
                             print("Matching notes attached to next message")
                     elif message.startswith("/save "):
                         from .session import save_session
-                        save_session(message[6:].strip(), chat)
+                        destination = message[6:].strip()
+                        if session_guard and Path(destination).expanduser().resolve() == session_guard.path:
+                            session_guard.save(chat)
+                        else:
+                            save_session(destination, chat)
                         print("Saved")
                     elif message.startswith("/load "):
                         from .session import load_session

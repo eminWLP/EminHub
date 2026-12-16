@@ -4,10 +4,21 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from eminhub.workspace import Workspace
+from eminhub.workspace import Workspace, lock_windows_parents
 
 
 class WorkspaceIdentityTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows directory handles required")
+    def test_windows_parent_cannot_be_renamed_while_locked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            child = root / "child"
+            child.mkdir()
+            with lock_windows_parents(root, child):
+                with self.assertRaises(OSError):
+                    child.rename(root / "moved")
+            child.rename(root / "moved")
+
     def test_opened_handle_must_match_reviewed_path(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()

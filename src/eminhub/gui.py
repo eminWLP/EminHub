@@ -562,7 +562,10 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         filename = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON", "*.json")])
         if filename:
             try:
-                save_session(filename, state["chat"])
+                if session_guard and Path(filename).resolve() == session_guard.path:
+                    session_guard.save(state["chat"])
+                else:
+                    save_session(filename, state["chat"])
             except (OSError, ValueError) as exc:
                 messagebox.showerror("Save failed", str(exc))
 
