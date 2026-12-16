@@ -31,8 +31,12 @@ class Workspace:
         path = (self.root / rel).resolve()
         if not path.is_relative_to(self.root) or path == self.root:
             raise ValueError("Path outside workspace")
-        if ".git" in (p.lower() for p in rel.parts):
-            raise ValueError("Git metadata is protected")
+        protected = {".git", ".ssh", ".aws", ".azure", ".gnupg", ".env", ".venv"}
+        resolved_parts = path.relative_to(self.root).parts
+        for part in (*rel.parts, *resolved_parts):
+            name = part.lower()
+            if name in protected or name.startswith(".env.") or name.endswith((".pem", ".key", ".p12", ".pfx")):
+                raise ValueError("Protected path")
         return path
 
     def read_bytes(self, relative):
