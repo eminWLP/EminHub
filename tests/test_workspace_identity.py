@@ -8,6 +8,13 @@ from eminhub.workspace import Workspace, lock_windows_parents, display_diff
 
 
 class WorkspaceIdentityTests(unittest.TestCase):
+    def test_rejects_windows_device_aliases_and_control_characters(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Workspace(folder)
+            for name in ("COM¹.txt", "LPT²", "CONIN$", "CON .txt", "bad\x00name", "bad?.txt"):
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    workspace.path(name)
+
     def test_review_escapes_terminal_and_bidi_controls(self):
         shown = display_diff("+abc\x1b[2J\rhidden\u202edef\r\n")
         self.assertNotIn("\x1b", shown)
