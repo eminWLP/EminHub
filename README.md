@@ -192,6 +192,22 @@ artifact for seven days. Extract the artifact and its included Windows ZIP,
 then run `start.cmd`. Python and Ollama are still required for chat.
 
 Build the same bundle locally with `python scripts/build_bundle.py`.
+Extract the ZIP and run `install.ps1` from PowerShell to install locally.
+The installer verifies the bundled checksums and uses the selected Python
+executable. Use `-Force` to update an existing installation. The checksums are
+unsigned. See [Security](docs/SECURITY.md) before running a package.
+
+Use `eminhub status --details` to inspect local model capabilities. Use
+`eminhub smoke --model MODEL_NAME` for live inference checks. These require
+Ollama to be running. Search saved conversations with
+`eminhub session find DIRECTORY "query"`.
+
+```powershell
+eminhub backup create --output backup.zip --session chat.json --notes notes.sqlite3
+eminhub backup restore backup.zip --directory NEW_DIRECTORY
+```
+
+Backups contain private plaintext. Restoration requires a new directory.
 
 ```powershell
 python scripts/build_zipapp.py --output dist/eminhub.pyz

@@ -33,10 +33,10 @@ ranking, and a local configuration selects installed models by keyword.
 The Python archive requires a Python installation. Optional semantic retrieval
 uses a local Ollama embedding model and an incremental SQLite index. The index
 is bound to one workspace and embedding model, and search checks file hashes
-before returning excerpts. Autonomous tool execution and a native installer
-remain future work.
-The workspace service needs additional hardening against concurrent filesystem
-changes before use with hostile local users.
+before returning excerpts. The Windows ZIP includes a PowerShell installer.
+The application does not execute model-generated commands. Windows directory
+handles and file identity checks reduce filesystem races, but hostile local
+processes can still cause conflicts. See [Security](SECURITY.md).
 
 ## Research boundaries
 
