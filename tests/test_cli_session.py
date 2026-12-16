@@ -21,6 +21,28 @@ class Provider:
 
 
 class CliSessionTests(unittest.TestCase):
+    def test_interrupt_returns_to_prompt_without_saving_partial_answer(self):
+        class Interrupted(Provider):
+            calls = 0
+
+            def chat_stream(self, model, messages, on_chunk):
+                self.calls += 1
+                if self.calls == 1:
+                    on_chunk("partial")
+                    raise KeyboardInterrupt
+                on_chunk("complete")
+                return "complete"
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "session.json"
+            output = StringIO()
+            with (patch("eminhub.cli.Ollama", Interrupted),
+                  patch("sys.argv", ["eminhub", "chat", "--model", "two", "--stream", "--session", str(path)]),
+                  patch("builtins.input", side_effect=["first", "second", "/quit"]),
+                  redirect_stdout(output)):
+                main()
+            self.assertIn("Response cancelled", output.getvalue())
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["messages"][0]["content"], "second")
     def test_oversized_attachment_fails_when_selected(self):
         class RecordingProvider(Provider):
             requests = []

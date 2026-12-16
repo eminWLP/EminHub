@@ -366,10 +366,18 @@ def main():
                         context = (with_relevant_notes(notes, message, attachment)
                                    if args.auto_memory else attachment)
                         if args.stream:
-                            answer = chat.send(message, context, on_chunk=lambda part: print(part, end="", flush=True))
+                            try:
+                                answer = chat.send(message, context, on_chunk=lambda part: print(part, end="", flush=True))
+                            except KeyboardInterrupt:
+                                print("\nResponse cancelled")
+                                continue
                             print()
                         else:
-                            answer = chat.send(message, context)
+                            try:
+                                answer = chat.send(message, context)
+                            except KeyboardInterrupt:
+                                print("\nResponse cancelled")
+                                continue
                         attachment = None
                         if not args.stream:
                             print(answer)
