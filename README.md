@@ -120,3 +120,21 @@ eminhub ask --model MODEL_NAME --root C:\Projects\Notes --memory-db C:\Private\e
 The selected root limits file access. Model generated plans are checked for
 allowed steps and paths. Responses may still be inaccurate, so check cited files.
 The desktop interface has a Local research button with the same review step.
+
+## Optional semantic search
+
+Install an Ollama embedding model locally, such as `embeddinggemma`. Build an
+index for a selected workspace and search it with the same model.
+
+```powershell
+ollama pull embeddinggemma
+eminhub index build --root C:\Projects\Notes --database C:\Private\notes-index.sqlite3 --model embeddinggemma
+eminhub index query --root C:\Projects\Notes --database C:\Private\notes-index.sqlite3 --model embeddinggemma --text "project setup"
+eminhub ask --root C:\Projects\Notes --model YOUR_CHAT_MODEL --index-db C:\Private\notes-index.sqlite3 --embedding-model embeddinggemma "How do I set up this project?"
+```
+
+Indexing is incremental. Run `index build` again after files change. Each run
+updates up to 50 changed files. The index stores text excerpts and vectors as
+plain text in SQLite, so keep its database in a private directory outside the
+workspace. Search verifies a file has not changed before showing a match. The
+index is limited to 1,000 excerpts and reads text files up to 1 MiB each.

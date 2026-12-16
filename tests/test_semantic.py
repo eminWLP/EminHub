@@ -1,0 +1,43 @@
+from pathlib import Path
+import tempfile
+import unittest
+
+from eminhub.semantic import SemanticIndex
+from eminhub.workspace import Workspace
+
+
+class FakeEmbedder:
+    def __init__(self):
+        self.calls = 0
+
+    def embed(self, model, texts):
+        self.calls += 1
+        return [[float("python" in item.lower()), float("garden" in item.lower()), 0.1]
+                for item in texts]
+
+
+class SemanticTests(unittest.TestCase):
+    def test_build_incremental_query_and_stale_results(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            first = root / "guide.txt"
+            first.write_text("Python setup and installation", encoding="utf-8")
+            (root / "plants.txt").write_text("Garden watering", encoding="utf-8")
+            provider = FakeEmbedder()
+            index = SemanticIndex(Workspace(root), Path(folder) / "index.sqlite3", provider, "embedding")
+            self.assertEqual(index.build()["updated_files"], 2)
+            count = provider.calls
+            self.assertEqual(index.build()["updated_files"], 0)
+            self.assertEqual(provider.calls, count)
+            self.assertEqual(index.query("Python", 1)[0]["path"], "guide.txt")
+            first.write_text("Changed content", encoding="utf-8")
+            self.assertNotIn("guide.txt", [item["path"] for item in index.query("Python")])
+            self.assertEqual(index.build()["updated_files"], 1)
+            with self.assertRaises(ValueError):
+                SemanticIndex(Workspace(root), Path(folder) / "index.sqlite3", provider, "other-model")
+
+    def test_database_inside_workspace_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(ValueError):
+                SemanticIndex(Workspace(folder), Path(folder) / "index.sqlite3", FakeEmbedder(), "embedding")

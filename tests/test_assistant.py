@@ -53,3 +53,15 @@ class AssistantTests(unittest.TestCase):
                 assistant.plan("read secret")
             with self.assertRaises(ValueError):
                 assistant.answer("question", [Step("execute", "oops")], approved=True)
+
+    def test_semantic_source_requires_approval(self):
+        class Index:
+            def query(self, text, limit):
+                return [{"path": "guide.txt", "text": "answer"}]
+
+        provider = FakeProvider('{"steps":[{"tool":"search_index","argument":"question"}]}')
+        assistant = ResearchAssistant(provider, "local", semantic=Index())
+        steps = assistant.plan("question")
+        answer, evidence = assistant.answer("question", steps, approved=True)
+        self.assertEqual(answer, "Local answer")
+        self.assertIn("guide.txt", evidence[0]["result"])

@@ -1,0 +1,163 @@
+"""Optional local semantic index backed by SQLite and Ollama embeddings."""
+from contextlib import closing
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import sqlite3
+
+from .knowledge import EXTENSIONS, EXCLUDED
+
+MAX_FILES = 50
+MAX_CHUNKS = 1000
+
+
+def chunks(content):
+    for start in range(0, len(content), 1100):
+        part = content[start:start + 1200]
+        if part.strip():
+            yield content.count("\n", 0, start) + 1, part
+
+
+def cosine(left, right):
+    if len(left) != len(right):
+        return 0.0
+    numerator = sum(a * b for a, b in zip(left, right))
+    left_norm = math.sqrt(sum(a * a for a in left))
+    right_norm = math.sqrt(sum(b * b for b in right))
+    return numerator / (left_norm * right_norm) if left_norm and right_norm else 0.0
+
+
+class SemanticIndex:
+    def __init__(self, workspace, database, provider, model):
+        self.workspace = workspace
+        self.database = Path(database).expanduser().resolve()
+        if self.database.is_relative_to(workspace.root):
+            raise ValueError("Store the index outside the selected workspace")
+        if not model:
+            raise ValueError("Select an embedding model")
+        self.provider = provider
+        self.model = model
+        self.database.parent.mkdir(parents=True, exist_ok=True)
+        with closing(self._connect()) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS chunks (path TEXT NOT NULL, ordinal INTEGER NOT NULL, "
+                       "line INTEGER NOT NULL, digest TEXT NOT NULL, content TEXT NOT NULL, "
+                       "vector TEXT NOT NULL, PRIMARY KEY(path, ordinal))")
+            binding = {"root": str(workspace.root), "model": model}
+            for key, value in binding.items():
+                previous = db.execute("SELECT value FROM metadata WHERE key = ?", (key,)).fetchone()
+                if previous and previous[0] != value:
+                    raise ValueError("Index belongs to a different workspace or model")
+                db.execute("INSERT OR IGNORE INTO metadata(key,value) VALUES (?,?)", (key, value))
+
+    def _connect(self):
+        return sqlite3.connect(self.database, timeout=10)
+
+    def _paths(self):
+        visited = 0
+        self._scan_complete = True
+        for base, dirs, names in os.walk(self.workspace.root, followlinks=False):
+            relative_base = Path(base).relative_to(self.workspace.root)
+            allowed = []
+            for name in dirs:
+                if name.startswith(".") or name.lower() in EXCLUDED:
+                    continue
+                try:
+                    self.workspace.path(str(relative_base / name))
+                    allowed.append(name)
+                except (ValueError, OSError):
+                    continue
+            dirs[:] = allowed
+            for name in names:
+                visited += 1
+                if visited > 10000:
+                    self._scan_complete = False
+                    return
+                if name.startswith(".") or Path(name).suffix.lower() not in EXTENSIONS:
+                    continue
+                relative = str(relative_base / name)
+                try:
+                    self.workspace.path(relative)
+                except (ValueError, OSError):
+                    continue
+                yield relative
+
+    def build(self):
+        updated = 0
+        seen = set()
+        complete = True
+        with closing(self._connect()) as db:
+            for path in self._paths():
+                seen.add(path)
+                try:
+                    content = self.workspace.read(path)
+                except (OSError, ValueError, UnicodeError):
+                    continue
+                digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+                previous = db.execute("SELECT digest FROM chunks WHERE path = ? LIMIT 1", (path,)).fetchone()
+                if previous and previous[0] == digest:
+                    continue
+                if updated >= MAX_FILES:
+                    complete = False
+                    break
+                pieces = list(chunks(content))[:100]
+                if not pieces:
+                    with db:
+                        db.execute("DELETE FROM chunks WHERE path = ?", (path,))
+                    continue
+                vectors = []
+                for start in range(0, len(pieces), 8):
+                    vectors.extend(self.provider.embed(self.model, [piece for _, piece in pieces[start:start + 8]]))
+                if len(vectors) != len(pieces):
+                    raise ValueError("Embedding count changed")
+                if hashlib.sha256(self.workspace.read(path).encode("utf-8")).hexdigest() != digest:
+                    continue
+                existing_count = db.execute("SELECT COUNT(*) FROM chunks WHERE path = ?", (path,)).fetchone()[0]
+                total = db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+                if total - existing_count + len(pieces) > MAX_CHUNKS:
+                    raise ValueError("Index exceeds 1000 chunks; use a smaller workspace")
+                with db:
+                    db.execute("DELETE FROM chunks WHERE path = ?", (path,))
+                    db.executemany("INSERT INTO chunks VALUES (?,?,?,?,?,?)", [
+                        (path, ordinal, line, digest, piece, json.dumps(vector))
+                        for ordinal, ((line, piece), vector) in enumerate(zip(pieces, vectors))
+                    ])
+                updated += 1
+            complete = complete and self._scan_complete
+            if complete:
+                stored = {row[0] for row in db.execute("SELECT DISTINCT path FROM chunks")}
+                with db:
+                    for path in stored - seen:
+                        db.execute("DELETE FROM chunks WHERE path = ?", (path,))
+            count = db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+        if count > MAX_CHUNKS:
+            raise ValueError("Index exceeds 1000 chunks; use a smaller workspace")
+        return {"updated_files": updated, "chunks": count, "complete": complete}
+
+    def query(self, text, limit=5):
+        if not isinstance(text, str) or not text.strip() or len(text) > 4000:
+            raise ValueError("Query must contain 1 to 4000 characters")
+        limit = max(1, min(int(limit), 20))
+        vector = self.provider.embed(self.model, [text])[0]
+        with closing(self._connect()) as db:
+            rows = db.execute("SELECT path, line, digest, content, vector FROM chunks LIMIT ?",
+                              (MAX_CHUNKS + 1,)).fetchall()
+        if len(rows) > MAX_CHUNKS:
+            raise ValueError("Index exceeds search limit")
+        scored = sorted(((cosine(vector, json.loads(row[4])), row) for row in rows), reverse=True)
+        results = []
+        checked = {}
+        for score, (path, line, digest, content, _) in scored:
+            if path not in checked:
+                try:
+                    current = self.workspace.read(path)
+                    checked[path] = hashlib.sha256(current.encode("utf-8")).hexdigest()
+                except (OSError, ValueError, UnicodeError):
+                    checked[path] = None
+            if checked[path] == digest:
+                results.append({"path": path, "line": line, "score": round(score, 4), "text": content})
+                if len(results) >= limit:
+                    break
+        return results

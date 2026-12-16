@@ -1,5 +1,6 @@
 """Local Ollama HTTP client."""
 import json
+import math
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.error import URLError
 
@@ -44,3 +45,23 @@ class Ollama:
             raise ValueError("Select a model first")
         result = self.request("/api/chat", {"model": model, "messages": messages, "stream": False})
         return str(result.get("message", {}).get("content", ""))
+
+    def embed(self, model, texts):
+        if not model or not isinstance(texts, list) or not 1 <= len(texts) <= 8:
+            raise ValueError("Select a model and provide 1 to 8 texts")
+        if any(not isinstance(item, str) or len(item) > 4000 for item in texts):
+            raise ValueError("Embedding input exceeds size limit")
+        vectors = self.request("/api/embed", {"model": model, "input": texts}).get("embeddings")
+        if not isinstance(vectors, list) or len(vectors) != len(texts):
+            raise ValueError("Invalid embedding response")
+        width = None
+        for vector in vectors:
+            if not isinstance(vector, list) or not 1 <= len(vector) <= 4096:
+                raise ValueError("Invalid embedding vector")
+            if width is not None and len(vector) != width:
+                raise ValueError("Embedding dimensions differ")
+            width = len(vector)
+            if any(isinstance(value, bool) or not isinstance(value, (int, float))
+                   or not math.isfinite(value) for value in vector):
+                raise ValueError("Invalid embedding value")
+        return vectors

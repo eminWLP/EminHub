@@ -9,6 +9,7 @@ from .knowledge import search
 from .memory import Memory
 from .routing import Router
 from .assistant import ResearchAssistant
+from .semantic import SemanticIndex
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -30,6 +31,14 @@ def main():
     ask.add_argument("--root", help="Workspace to search")
     ask.add_argument("--memory-db", help="Local notes to search")
     ask.add_argument("--model", required=True)
+    ask.add_argument("--index-db", help="Optional local semantic index")
+    ask.add_argument("--embedding-model", help="Model used when building the semantic index")
+    semantic = commands.add_parser("index", help="Build or search a local embedding index")
+    semantic.add_argument("action", choices=("build", "query"))
+    semantic.add_argument("--root", required=True)
+    semantic.add_argument("--database", required=True)
+    semantic.add_argument("--model", required=True, help="Installed Ollama embedding model")
+    semantic.add_argument("--text", help="Question for query action")
     mcp = commands.add_parser("mcp")
     mcp.add_argument("--root", required=True)
     find = commands.add_parser("search")
@@ -68,6 +77,15 @@ def main():
             print(json.dumps(search(Workspace(args.root), args.query, args.limit), ensure_ascii=False, indent=2))
             return
         provider = Ollama(args.ollama_url)
+        if args.command == "index":
+            semantic_index = SemanticIndex(Workspace(args.root), args.database, provider, args.model)
+            if args.action == "build":
+                print(json.dumps(semantic_index.build(), ensure_ascii=False))
+            else:
+                if not args.text:
+                    raise ValueError("Query requires --text")
+                print(json.dumps(semantic_index.query(args.text), ensure_ascii=False, indent=2))
+            return
         if args.command == "route":
             from dataclasses import asdict
             print(json.dumps(asdict(Router.load(args.config).select(args.message, provider.models())), ensure_ascii=False))
@@ -77,10 +95,16 @@ def main():
         elif args.command == "ask":
             if not args.root and not args.memory_db:
                 raise ValueError("Select --root or --memory-db")
+            if args.index_db and (not args.root or not args.embedding_model):
+                raise ValueError("--index-db requires --root and --embedding-model")
+            workspace = Workspace(args.root) if args.root else None
+            semantic_index = (SemanticIndex(workspace, args.index_db, provider, args.embedding_model)
+                              if args.index_db else None)
             assistant = ResearchAssistant(
                 provider, args.model,
-                Workspace(args.root) if args.root else None,
+                workspace,
                 Memory(args.memory_db) if args.memory_db else None,
+                semantic_index,
             )
             steps = assistant.plan(args.question)
             print("Proposed local reads:")

@@ -18,7 +18,10 @@ Python and the standard library keep the first version easy to run on Windows. T
 
 Chat history can be saved explicitly. Optional SQLite notes support lexical
 ranking, and a local configuration selects installed models by keyword.
-The Python archive requires a Python installation. Semantic retrieval,
-autonomous tool execution and a native installer remain future work.
+The Python archive requires a Python installation. Optional semantic retrieval
+uses a local Ollama embedding model and an incremental SQLite index. The index
+is bound to one workspace and embedding model, and search checks file hashes
+before returning excerpts. Autonomous tool execution and a native installer
+remain future work.
 The workspace service needs additional hardening against concurrent filesystem
 changes before use with hostile local users.

@@ -13,12 +13,13 @@
 - Portable Python archive builder and distribution smoke test
 - Bounded MCP input and JSON-RPC validation
 - Reviewed local research across workspace files and explicit notes
+- Optional local semantic index with incremental updates
 
 ## Work remaining
 
 - Compare implementation with the full project specification.
 - Harden filesystem access against concurrent path changes and Windows junctions.
-- Evaluate semantic retrieval and ranking quality against real user data.
+- Evaluate semantic ranking quality against real user data.
 - Define additional approved tool workflows against the specification.
 - Validate the desktop interface and actual Ollama inference on Windows.
 - Validate Windows installation and distribution on a clean machine.

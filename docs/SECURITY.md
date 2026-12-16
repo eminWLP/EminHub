@@ -18,3 +18,9 @@ Any future workspace access must resolve requested paths against an explicitly s
 ## Threat model to refine
 
 Threats include prompt injection in files, malicious or malformed model output, accidental data disclosure, unsafe path handling, and local network exposure. The architecture document should refine mitigations before enabling file-writing tools.
+
+The optional semantic index contains file excerpts and embedding vectors in a
+plain SQLite database. Place it outside the selected workspace and protect its
+directory as you would the source files. Search checks that a source file has
+not changed before returning an indexed excerpt. Review each proposed local
+research read before allowing the assistant to access selected files or notes.
