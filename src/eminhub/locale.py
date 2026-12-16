@@ -1,6 +1,21 @@
 """Desktop interface labels."""
 
 TR = {
+    "python": "Python", "tkinter": "Tkinter", "desktop": "Masaüstü", "ollama": "Ollama",
+    "models": "Modeller", "workspace": "Çalışma alanı", "index": "Dizin",
+    "Local server is reachable": "Yerel sunucuya erişilebiliyor", "Inference completed": "Çıkarım tamamlandı",
+    "Model is not available": "Model kullanılamıyor", "Empty response": "Boş yanıt",
+    "Tk window created": "Tk penceresi açıldı",
+    "chat_inference": "Sohbet testi", "embedding_inference": "Gömme testi", "Next steps": "Sonraki adımlar",
+    "Install Python 3.11 or newer.": "Python 3.11 veya üstünü kur.",
+    "Install a Python distribution with Tkinter support.": "Tkinter destekli Python kur.",
+    "Run EminHub in a Windows desktop session with Tk support.": "EminHub'ı Tk destekli Windows masaüstünde çalıştır.",
+    "Start Ollama locally, then run ollama list.": "Ollama'yı başlat ve ollama list komutunu çalıştır.",
+    "Download a local model with ollama pull MODEL_NAME.": "ollama pull MODEL_NAME ile yerel model indir.",
+    "Select an existing directory with --root.": "--root ile var olan bir klasör seç.",
+    "Build the index with eminhub index build before querying it.": "Sorgulamadan önce eminhub index build ile dizin oluştur.",
+    "Check the chat model name and Ollama logs, then retry.": "Sohbet modeli adını ve Ollama günlüklerini kontrol et.",
+    "Check the embedding model name and Ollama logs, then retry.": "Gömme modeli adını ve Ollama günlüklerini kontrol et.",
     "Discard this unsaved chat?": "Kaydedilmemiş sohbet silinsin mi?",
     "Close while a request is running?": "İstek sürerken pencere kapatılsın mı?",
     "Model details": "Model ayrıntıları",

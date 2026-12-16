@@ -74,7 +74,7 @@ from .locale import translator
 from .batch import propose_batch, apply_batch
 from .knowledge import list_files, ranked_search
 from .profile import save_profile, default_profile
-from .doctor import diagnose
+from .doctor import diagnose, format_report
 from .checkpoint import create_checkpoint, restore_proposals
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
@@ -417,7 +417,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             if error:
                 messagebox.showerror(tr("Environment check"), error, parent=root)
             else:
-                messagebox.showinfo(tr("Environment check"), json.dumps(report, ensure_ascii=False, indent=2), parent=root)
+                messagebox.showinfo(tr("Environment check"), format_report(report, tr), parent=root)
 
         background(lambda: diagnose(provider, index_database=index_db), finished)
 

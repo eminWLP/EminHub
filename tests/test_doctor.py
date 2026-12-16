@@ -2,10 +2,24 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from eminhub.doctor import diagnose
+from eminhub.doctor import diagnose, format_report
+from eminhub.locale import translator
 
 
 class DoctorTests(unittest.TestCase):
+    def test_report_formats_model_lists_and_next_steps(self):
+        report = {"checks": [{"name": "models", "ok": True, "detail": ["one", "two"]},
+                             {"name": "ollama", "ok": False, "detail": "offline"}],
+                  "next_steps": ["Start Ollama locally, then run ollama list."]}
+        rendered = format_report(report)
+        self.assertIn("[OK] models · one, two", rendered)
+        self.assertIn("[!] ollama · offline", rendered)
+        self.assertIn("Next steps", rendered)
+        localized = format_report(report, translator("tr"))
+        self.assertIn("Modeller", localized)
+        self.assertIn("Sonraki adımlar", localized)
+        self.assertIn("Ollama'yı başlat", localized)
+
     def test_desktop_failure_is_reported(self):
         class Provider:
             def models(self):

@@ -4,6 +4,18 @@ import sys
 from pathlib import Path
 
 
+def format_report(report, translate=lambda text: text):
+    lines = []
+    for item in report["checks"]:
+        detail = item["detail"]
+        if isinstance(detail, list):
+            detail = ", ".join(detail) or "—"
+        lines.append(("[OK] " if item["ok"] else "[!] ") + translate(item["name"]) + " · " + translate(str(detail)))
+    if report["next_steps"]:
+        lines.extend(["", translate("Next steps"), *(translate(step) for step in report["next_steps"])])
+    return "\n".join(lines)
+
+
 def diagnose(provider, root=None, index_database=None, chat_model=None, embedding_model=None, desktop=False):
     checks = [
         {"name": "python", "ok": sys.version_info >= (3, 11),
