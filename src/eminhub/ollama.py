@@ -3,6 +3,7 @@ import json
 import math
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.error import URLError
+from .local_url import local_http_base
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -10,13 +11,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 class Ollama:
     def __init__(self, base="http://127.0.0.1:11434"):
-        from urllib.parse import urlsplit
-        parsed = urlsplit(base)
-        if (parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1")
-                or parsed.username or parsed.password or parsed.query or parsed.fragment
-                or parsed.path not in ("", "/")):
-            raise ValueError("Ollama must use a loopback HTTP address")
-        self.base = base.rstrip("/")
+        self.base = local_http_base(base)
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
 
     def request(self, path, data=None):

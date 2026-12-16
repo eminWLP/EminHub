@@ -4,16 +4,12 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener, ProxyHandler
 
 from .ollama import NoRedirect
+from .local_url import local_http_base
 
 
 class Searx:
     def __init__(self, base="http://127.0.0.1:8080"):
-        parsed = urlsplit(base)
-        if (parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1")
-                or parsed.username or parsed.password or parsed.query or parsed.fragment
-                or parsed.path not in ("", "/")):
-            raise ValueError("SearxNG must use a loopback HTTP address")
-        self.base = base.rstrip("/")
+        self.base = local_http_base(base)
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
 
     def search(self, query, limit=5):
