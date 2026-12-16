@@ -1,5 +1,17 @@
 # Release verification
 
+For 1.0.0, build and verify the bundle with
+`python scripts/build_bundle.py` and
+`python scripts/verify_bundle.py dist/eminhub-windows.zip --version 1.0.0`.
+Record the printed SHA-256 alongside the source commit. Checksums detect
+changes but do not authenticate the publisher.
+
+Before updating, export notes and sessions to a separate folder and retain
+the previous bundle. If an update fails, the installer attempts to restore
+application files. If restoration fails, keep the reported staging folder
+and restore from its previous files. Profiles and user data remain separate
+from the application installation.
+
 ## Automated checks
 
 1. Run `python -m unittest discover -s tests -v` with Python 3.11 or newer.

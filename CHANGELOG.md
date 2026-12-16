@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 - 2026-12-16
+
+- Made portable builds reproducible and added offline bundle verification.
+- Added rollback for failed Windows application updates.
+- Actual Ollama inference and clean-machine validation remain environment-dependent.
+
 ## 0.5.0 - 2026-12-16
 
 - Added source locations, truncation warnings, removable attachments and desktop shortcuts.

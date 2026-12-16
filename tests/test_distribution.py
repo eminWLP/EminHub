@@ -11,6 +11,25 @@ import json
 
 
 class DistributionTests(unittest.TestCase):
+    def test_bundle_verifier_rejects_wrong_version_and_tampering(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory) / "bundle.zip"
+            subprocess.run([sys.executable, str(root / "scripts/build_bundle.py"),
+                            "--output", str(bundle)], check=True, capture_output=True)
+            command = [sys.executable, str(root / "scripts/verify_bundle.py"), str(bundle)]
+            result = subprocess.run(command, check=True, capture_output=True, text=True)
+            self.assertEqual(len(json.loads(result.stdout)["sha256"]), 64)
+            self.assertNotEqual(subprocess.run(command + ["--version", "wrong"],
+                                               capture_output=True).returncode, 0)
+            with zipfile.ZipFile(bundle) as archive:
+                files = {name: archive.read(name) for name in archive.namelist()}
+            files["start.cmd"] = b"tampered"
+            with zipfile.ZipFile(bundle, "w") as archive:
+                for name, content in files.items():
+                    archive.writestr(name, content)
+            self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+
     def test_repeated_builds_are_identical(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as directory:
