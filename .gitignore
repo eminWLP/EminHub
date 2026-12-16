@@ -3,6 +3,7 @@ __pycache__/
 *.sqlite3-*
 *.py[cod]
 .venv/
+.venv-release-check/
 .uv-cache/
 venv/
 .env

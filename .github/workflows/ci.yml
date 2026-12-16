@@ -26,6 +26,16 @@ jobs:
         run: python scripts/build_zipapp.py --output dist/eminhub.pyz
       - name: Check portable archive
         run: python -I dist/eminhub.pyz --help
+      - name: Verify clean package installation
+        if: matrix.python == '3.12'
+        shell: pwsh
+        run: |
+          python -m venv .venv-release-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\.venv-release-check\Scripts\python.exe -m pip install .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\.venv-release-check\Scripts\eminhub.exe --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build Windows bundle
         if: matrix.python == '3.12'
         run: python scripts/build_bundle.py --output dist/eminhub-windows.zip
