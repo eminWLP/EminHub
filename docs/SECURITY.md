@@ -27,3 +27,11 @@ research read before allowing the assistant to access selected files or notes.
 When optional SearxNG search is configured, the local server can forward an
 approved query to external search engines. The research plan displays each
 web query before execution. The SearxNG address itself is restricted to loopback.
+
+## Remaining filesystem risk
+
+Workspace paths are checked before reads and writes. Another local process
+with permission to modify the same directories could replace a path between
+the check and the operating system call. Avoid selecting a workspace that an
+untrusted local process can alter concurrently. This limitation is not solved
+by the content hash check alone.

@@ -2,7 +2,13 @@
 
 ## Components
 
-The CLI and Tk desktop interface call the shared chat and workspace services. The Ollama client handles local HTTP requests. The workspace service resolves paths and reviews text changes. Knowledge search reads selected text files. The MCP server exposes read-only workspace operations over standard input and output.
+The CLI and Tk desktop interface call shared chat, memory, research and
+workspace services. Ollama handles local chat and embedding requests. The
+workspace service resolves paths and reviews text changes. Knowledge search
+reads selected text files. The optional semantic index stores embeddings in
+SQLite outside the workspace. An optional SearxNG client reaches only a local
+server. The MCP server exposes read-only workspace operations over standard
+input and output.
 
 ## Data flow
 
@@ -31,3 +37,13 @@ before returning excerpts. Autonomous tool execution and a native installer
 remain future work.
 The workspace service needs additional hardening against concurrent filesystem
 changes before use with hostile local users.
+
+## Research boundaries
+
+A model returns a JSON list of up to four read operations. The application
+validates tool names and arguments, displays the plan, and waits for approval.
+Available sources include workspace text, saved notes, an optional semantic
+index and an optional local SearxNG server. Results are capped before they
+reach the answer model. The app lists actual source identifiers separately
+from any model written citations. SearxNG can send approved queries to its
+configured external engines.
