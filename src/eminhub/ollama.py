@@ -1,6 +1,9 @@
 """Local Ollama HTTP client."""
 import json
 import math
+import http.client
+import socket
+import threading
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.error import URLError
 from .local_url import local_http_base
@@ -8,6 +11,36 @@ from .local_url import local_http_base
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         raise ValueError("Redirects are disabled")
+
+
+def read_chat_stream(response, on_chunk, cancel_event=None):
+    parts, size, received = [], 0, 0
+    while True:
+        if cancel_event and cancel_event.is_set():
+            raise RuntimeError("Response stopped")
+        line = response.readline(1024 * 1024 + 1)
+        if not line or len(line) > 1024 * 1024:
+            raise ValueError("Invalid or incomplete chat stream")
+        received += len(line)
+        if received > 8 * 1024 * 1024:
+            raise ValueError("Chat stream exceeds response limit")
+        item = json.loads(line)
+        if not isinstance(item, dict) or item.get("error"):
+            raise ValueError("Invalid chat stream response")
+        message = item.get("message", {})
+        content = message.get("content", "") if isinstance(message, dict) else None
+        if not isinstance(content, str):
+            raise ValueError("Invalid chat stream content")
+        size += len(content)
+        if size > 65536:
+            raise ValueError("Chat stream exceeds size limit")
+        parts.append(content)
+        if content:
+            on_chunk(content)
+        if item.get("done") is True:
+            if cancel_event and cancel_event.is_set():
+                raise RuntimeError("Response stopped")
+            return "".join(parts)
 
 class Ollama:
     def __init__(self, base="http://127.0.0.1:11434"):
@@ -67,37 +100,56 @@ class Ollama:
             raise ValueError("Select a model first")
         body = json.dumps({"model": model, "messages": messages, "stream": True}).encode("utf-8")
         request = Request(self.base + "/api/chat", data=body, headers={"Content-Type": "application/json"})
-        parts = []
-        size = 0
-        received = 0
         try:
             with self.opener.open(request, timeout=120) as response:
-                while True:
-                    line = response.readline(1024 * 1024 + 1)
-                    if not line:
-                        raise ValueError("Chat stream ended before completion")
-                    if len(line) > 1024 * 1024:
-                        raise ValueError("Chat stream line exceeds size limit")
-                    received += len(line)
-                    if received > 8 * 1024 * 1024:
-                        raise ValueError("Chat stream exceeds response limit")
-                    item = json.loads(line)
-                    if not isinstance(item, dict) or item.get("error"):
-                        raise ValueError("Invalid chat stream response")
-                    message = item.get("message", {})
-                    content = message.get("content", "") if isinstance(message, dict) else None
-                    if not isinstance(content, str):
-                        raise ValueError("Invalid chat stream content")
-                    size += len(content)
-                    if size > 65536:
-                        raise ValueError("Chat stream exceeds size limit")
-                    parts.append(content)
-                    if content:
-                        on_chunk(content)
-                    if item.get("done") is True:
-                        return "".join(parts)
+                return read_chat_stream(response, on_chunk)
         except (OSError, URLError, ValueError) as exc:
             raise RuntimeError("Ollama stream failed: " + str(exc)) from exc
+
+    def chat_stream_cancellable(self, model, messages, on_chunk, cancel_event):
+        """Allow cancellation even while Ollama is preparing its first token."""
+        from urllib.parse import urlsplit
+        if not model:
+            raise ValueError("Select a model first")
+        if cancel_event.is_set():
+            raise RuntimeError("Response stopped")
+        address = urlsplit(self.base)
+        connection = http.client.HTTPConnection(address.hostname, address.port or 80, timeout=120)
+        finished = threading.Event()
+        watcher = None
+        watch_socket = None
+        try:
+            body = json.dumps({"model": model, "messages": messages, "stream": True}).encode("utf-8")
+            connection.request("POST", "/api/chat", body, {"Content-Type": "application/json"})
+            # HTTPConnection may close its socket after receiving response headers.
+            watch_socket = connection.sock.dup()
+
+            def watch():
+                while not finished.wait(0.1):
+                    if cancel_event.is_set():
+                        try:
+                            watch_socket.shutdown(socket.SHUT_RDWR)
+                        except OSError:
+                            pass
+                        return
+
+            watcher = threading.Thread(target=watch, daemon=True)
+            watcher.start()
+            with connection.getresponse() as response:
+                if response.status != 200:
+                    raise ValueError("HTTP " + str(response.status))
+                return read_chat_stream(response, on_chunk, cancel_event)
+        except (OSError, http.client.HTTPException, ValueError) as exc:
+            if cancel_event.is_set():
+                raise RuntimeError("Response stopped") from exc
+            raise RuntimeError("Ollama stream failed: " + str(exc)) from exc
+        finally:
+            finished.set()
+            connection.close()
+            if watcher:
+                watcher.join(timeout=0.2)
+            if watch_socket:
+                watch_socket.close()
 
     def structured_chat(self, model, messages, schema):
         if not model or not isinstance(schema, dict):

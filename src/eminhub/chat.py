@@ -40,7 +40,7 @@ class Chat:
         self.provider = provider or Ollama()
         self.messages = []
 
-    def send(self, message, context=None, on_chunk=None):
+    def send(self, message, context=None, on_chunk=None, cancel_event=None):
         if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE:
             raise ValueError("Message must contain 1 to 8192 characters")
         if context:
@@ -49,8 +49,12 @@ class Chat:
         current = {"role": "user", "content": message}
         pending = self.messages + [current]
         prompt = prompt_window(self.messages, current)
-        answer = (self.provider.chat_stream(self.model, prompt, on_chunk) if on_chunk
-                  else self.provider.chat(self.model, prompt))
+        if on_chunk and cancel_event is not None and hasattr(self.provider, "chat_stream_cancellable"):
+            answer = self.provider.chat_stream_cancellable(self.model, prompt, on_chunk, cancel_event)
+        elif on_chunk:
+            answer = self.provider.chat_stream(self.model, prompt, on_chunk)
+        else:
+            answer = self.provider.chat(self.model, prompt)
         self.messages = pending + [{"role": "assistant", "content": answer}]
         return answer
 

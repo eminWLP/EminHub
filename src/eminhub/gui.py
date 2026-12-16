@@ -272,7 +272,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                     raise RuntimeError("Response stopped")
                 emit(part)
 
-            answer = chat.send(msg, attachment, on_chunk=receive) if emit else chat.send(msg, attachment)
+            answer = (chat.send(msg, attachment, on_chunk=receive, cancel_event=stop_stream)
+                      if emit else chat.send(msg, attachment))
             save_error = None
             if session:
                 try:

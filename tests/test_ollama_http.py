@@ -1,6 +1,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import unittest
 from unittest.mock import patch
 
@@ -59,6 +60,50 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class OllamaHttpTests(unittest.TestCase):
+    def test_cancel_before_first_token(self):
+        started, release, cancel = threading.Event(), threading.Event(), threading.Event()
+        class SlowHandler(Handler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.flush()
+                started.set()
+                release.wait(5)
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), SlowHandler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            from eminhub.chat import Chat
+            chat = Chat("local", Ollama("http://127.0.0.1:" + str(server.server_port)))
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(chat.send, "hello", on_chunk=lambda part: None, cancel_event=cancel)
+                self.assertTrue(started.wait(3))
+                cancel.set()
+                with self.assertRaisesRegex(RuntimeError, "Response stopped"):
+                    future.result(timeout=3)
+            self.assertEqual(chat.messages, [])
+        finally:
+            release.set()
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
+    def test_cancellable_stream_completes(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            provider = Ollama("http://127.0.0.1:" + str(server.server_port))
+            parts = []
+            self.assertEqual(provider.chat_stream_cancellable("local", [], parts.append, threading.Event()), "hello")
+            self.assertEqual(parts, ["hel", "lo"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
     def test_release_smoke_over_http(self):
         from eminhub.smoke import live_smoke
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
