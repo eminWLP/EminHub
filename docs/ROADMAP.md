@@ -4,7 +4,7 @@
 
 - Python package, Windows launch script and command line
 - Local Ollama model listing and chat
-- Tk desktop chat, file attachment and explicit session save and load
+- Tk desktop chat, bounded file attachments, explicit sessions and optional autosave
 - Workspace text search and reviewed text replacement
 - Terminal diff review for workspace text changes
 - Model generated single-file proposals with explicit diff approval
@@ -19,8 +19,8 @@
 - Bounded MCP input and JSON-RPC validation
 - Reviewed local research across workspace files and explicit notes
 - Optional reviewed web search through a local SearxNG instance
-- Optional local semantic index with incremental updates
-- Local environment diagnostics for Python, Tkinter and Ollama
+- Optional local semantic index with incremental updates and freshness status
+- Local environment diagnostics for Python, Tkinter and Ollama with next steps
 
 ## Work remaining
 
@@ -28,5 +28,5 @@
 - Harden filesystem access against concurrent path changes and Windows junctions.
 - Evaluate semantic ranking quality against real user data.
 - Define additional approved tool workflows against the specification.
-- Validate interactive desktop flows and actual Ollama inference on Windows.
+- Validate actual Ollama inference on Windows; desktop smoke flows use a fake provider.
 - Validate Windows installation and distribution on a clean machine.

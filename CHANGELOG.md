@@ -9,6 +9,8 @@
 - Added multiple local Python launch paths to the Windows script.
 - Added optional desktop session resume and autosave, index freshness status,
   and limits for individual model responses.
+- Bounded manual note and file attachments before sending; clarified session
+  save failures and environment diagnostics.
 
 ## 0.2.0 — 2026-12-16
 
