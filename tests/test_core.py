@@ -16,6 +16,14 @@ class FakeProvider:
         return "reply to " + messages[-1]["content"]
 
 class CoreTests(unittest.TestCase):
+    def test_diff_marks_missing_final_newline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / "note.txt"
+            file.write_text("before", encoding="utf-8")
+            proposal = Workspace(directory).propose("note.txt", "after")
+            self.assertIn("-before\n\\ No newline at end of file\n", proposal.diff)
+            self.assertIn("+after\n\\ No newline at end of file\n", proposal.diff)
+
     def test_replacement_preserves_file_mode(self):
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / "note.txt"

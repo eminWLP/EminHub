@@ -77,9 +77,11 @@ class Workspace:
             raise ValueError("Replacement exceeds size limit")
         data = self.read_bytes(relative)
         before = data.decode("utf-8") if data is not None else ""
-        diff = "".join(difflib.unified_diff(before.splitlines(keepends=True),
-                       replacement.splitlines(keepends=True), fromfile="before/" + relative,
-                       tofile="after/" + relative))
+        lines = difflib.unified_diff(before.splitlines(keepends=True),
+                                     replacement.splitlines(keepends=True), fromfile="before/" + relative,
+                                     tofile="after/" + relative)
+        diff = "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"
+                       for line in lines)
         return Proposal(str(relative), digest(data), replacement, diff)
 
     def apply(self, proposal, *, approved=False):
