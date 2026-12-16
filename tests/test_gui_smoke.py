@@ -1,5 +1,6 @@
 import tkinter as tk
 import gc
+import time
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from pathlib import Path
 import tempfile
@@ -44,7 +45,15 @@ class GuiSmokeTests(unittest.TestCase):
 
             def short_mainloop(root):
                 root.after(100, lambda: find(root).invoke())
-                root.after(600, root.quit)
+                deadline = time.monotonic() + 10
+
+                def wait_for_report():
+                    if report.called or time.monotonic() >= deadline:
+                        root.quit()
+                    else:
+                        root.after(30, wait_for_report)
+
+                root.after(30, wait_for_report)
                 original(root)
                 for callback in root.tk.call("after", "info"):
                     root.after_cancel(callback)
