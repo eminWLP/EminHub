@@ -5,6 +5,7 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 import tempfile
+import stat
 
 MAX_BYTES = 4 * 1024 * 1024
 
@@ -94,9 +95,13 @@ def save_session(path, chat):
             os.unlink(temporary)
 
 def load_session(path, provider):
-    from .chat import Chat
     with Path(path).open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
+    return decode_session(data, provider)
+
+
+def decode_session(data, provider):
+    from .chat import Chat
     if len(data) > MAX_BYTES:
         raise ValueError("Session exceeds size limit")
     payload = json.loads(data)
@@ -109,6 +114,75 @@ def load_session(path, provider):
     chat = Chat(model, provider)
     chat.messages = [{"role": m["role"], "content": m["content"]} for m in messages]
     return chat
+
+
+def find_sessions(directory, query, limit=20):
+    """Search explicitly selected, non-recursive session files."""
+    from .retrieval import fold_text
+    from .workspace import opened_path
+    if not isinstance(query, str) or not 0 < len(query.strip()) <= 512:
+        raise ValueError("Query must contain 1 to 512 characters")
+    root = Path(directory).expanduser().resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("Select a session directory")
+    candidates = []
+    scanned = 0
+    truncated = False
+    for visited, path in enumerate(root.iterdir(), 1):
+        if visited > 1000:
+            truncated = True
+            break
+        if path.suffix.lower() != ".json":
+            continue
+        scanned += 1
+        if scanned > 200:
+            truncated = True
+            break
+        try:
+            info = path.lstat()
+            if (not stat.S_ISREG(info.st_mode) or getattr(info, "st_nlink", 1) > 1
+                    or getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+                    or info.st_size > MAX_BYTES):
+                continue
+            candidates.append((info.st_mtime_ns, path, info.st_size))
+        except OSError:
+            continue
+    results = []
+    budget = 32 * 1024 * 1024
+    needle = fold_text(query.strip())
+    for _, path, size in sorted(candidates, key=lambda row: (-row[0], str(row[1]))):
+        if size > budget:
+            truncated = True
+            continue
+        try:
+            flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+            with os.fdopen(os.open(path, flags), "rb") as stream:
+                opened = os.fstat(stream.fileno())
+                actual = opened_path(stream.fileno())
+                current = path.lstat()
+                if (not stat.S_ISREG(opened.st_mode) or getattr(opened, "st_nlink", 1) > 1
+                        or not os.path.samestat(opened, current)
+                        or (actual is not None and actual != path)):
+                    continue
+                raw = stream.read(min(MAX_BYTES + 1, budget + 1))
+                if len(raw) > budget:
+                    truncated = True
+                    continue
+                budget -= len(raw)
+                chat = decode_session(raw, None)
+        except (OSError, ValueError, UnicodeError):
+            continue
+        for message in chat.messages:
+            position = fold_text(message["content"]).find(needle)
+            if position >= 0:
+                start = max(0, position - 100)
+                results.append({"path": str(path), "model": chat.model, "role": message["role"],
+                                "excerpt": message["content"][start:start + 300]})
+                break
+        if len(results) >= max(1, min(int(limit), 50)):
+            truncated = True
+            break
+    return {"results": results, "truncated": truncated}
 
 
 def export_markdown(source, destination):

@@ -617,10 +617,10 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             except (OSError, ValueError) as exc:
                 messagebox.showerror("Save failed", str(exc))
 
-    def load_chat():
+    def load_chat(filename=None):
         if state["busy"]:
             return
-        filename = filedialog.askopenfilename(filetypes=[("JSON", "*.json")])
+        filename = filename or filedialog.askopenfilename(filetypes=[("JSON", "*.json")])
         if not filename:
             return
         try:
@@ -639,6 +639,44 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         log.configure(state="disabled")
         for item in restored.messages:
             append(item["role"] + ": " + item["content"])
+
+    def find_chats():
+        if state["busy"]:
+            return
+        folder = filedialog.askdirectory(title=tr("Select session directory"), parent=root)
+        if not folder:
+            return
+        query = simpledialog.askstring(tr("Find sessions"), tr("Search text"), parent=root)
+        if not query:
+            return
+        from .session import find_sessions
+        state["busy"] = True
+
+        def finished(report, error):
+            state["busy"] = False
+            if error:
+                messagebox.showerror(tr("Search failed"), error, parent=root)
+                return
+            win = tk.Toplevel(root)
+            win.title(tr("Find sessions"))
+            listing = tk.Listbox(win, width=90, height=12)
+            listing.pack(fill="both", expand=True)
+            for row in report["results"]:
+                listing.insert("end", Path(row["path"]).name + "  ·  " + row["excerpt"].replace("\n", " "))
+            if report["truncated"]:
+                ttk.Label(win, text=tr("Search results are limited")).pack()
+
+            def open_selected():
+                selection = listing.curselection()
+                if selection:
+                    filename = report["results"][selection[0]]["path"]
+                    win.destroy()
+                    load_chat(filename)
+            ttk.Button(win, text=tr("Open selected"), command=open_selected).pack()
+
+        background(lambda: find_sessions(folder, query), finished)
+
+    menu.add_command(label=tr("Find sessions"), command=find_chats)
 
     def export_chat():
         if state["busy"] or state["chat"] is None:

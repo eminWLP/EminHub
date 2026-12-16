@@ -3,10 +3,23 @@ import tempfile
 import unittest
 
 from eminhub.chat import Chat
-from eminhub.session import SessionGuard, save_session, load_session, session_lock
+from eminhub.session import SessionGuard, save_session, load_session, session_lock, find_sessions
 
 
 class SessionGuardTests(unittest.TestCase):
+    def test_find_sessions_skips_unrelated_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            chat = Chat("local")
+            chat.messages = [{"role": "user", "content": "İstanbul notları"}]
+            save_session(root / "chat.json", chat)
+            (root / "other.json").write_text('{"other":true}', encoding="utf-8")
+            report = find_sessions(root, "istanbul")
+            self.assertEqual(len(report["results"]), 1)
+            self.assertEqual(Path(report["results"][0]["path"]).name, "chat.json")
+            with self.assertRaises(ValueError):
+                find_sessions(root, " ")
+
     def test_concurrent_save_is_rejected_while_locked(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "chat.json"

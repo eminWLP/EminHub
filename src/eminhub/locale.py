@@ -1,6 +1,8 @@
 """Desktop interface labels."""
 
 TR = {
+    "Find sessions": "Sohbetleri ara", "Select session directory": "Sohbet klasörünü seç",
+    "Search results are limited": "Arama sonuçları sınırlandırıldı",
     "Backup": "Yedek", "Create backup": "Yedek oluştur", "Restore backup": "Yedeği geri yükle",
     "Select backup destination parent": "Yeni yedek klasörünün konumunu seç",
     "New folder name": "Yeni klasör adı", "Backup restored": "Yedek geri yüklendi",

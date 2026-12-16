@@ -110,6 +110,10 @@ def main():
     session_command = commands.add_parser("session", help="Inspect or export saved conversations")
     session_actions = session_command.add_subparsers(dest="action", required=True)
     session_actions.add_parser("inspect").add_argument("path")
+    session_find = session_actions.add_parser("find", help="Search saved sessions in one directory")
+    session_find.add_argument("directory")
+    session_find.add_argument("query")
+    session_find.add_argument("--limit", type=int, default=20)
     export = session_actions.add_parser("export")
     export.add_argument("path")
     export.add_argument("--output", required=True)
@@ -202,8 +206,10 @@ def main():
             print(json.dumps(files, ensure_ascii=False))
             return
         if args.command == "session":
-            from .session import load_session, export_markdown
-            if args.action == "inspect":
+            from .session import load_session, export_markdown, find_sessions
+            if args.action == "find":
+                print(json.dumps(find_sessions(args.directory, args.query, args.limit), ensure_ascii=False, indent=2))
+            elif args.action == "inspect":
                 chat = load_session(args.path, None)
                 print(json.dumps({"model": chat.model, "messages": len(chat.messages)}, indent=2))
             else:
