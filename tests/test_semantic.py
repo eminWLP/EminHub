@@ -41,3 +41,14 @@ class SemanticTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ValueError):
                 SemanticIndex(Workspace(folder), Path(folder) / "index.sqlite3", FakeEmbedder(), "embedding")
+
+    def test_build_reports_truncated_documents(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            (root / "long.txt").write_text("x" * 110101, encoding="utf-8")
+            index = SemanticIndex(Workspace(root), Path(folder) / "index.sqlite3",
+                                  FakeEmbedder(), "embedding")
+            report = index.build()
+            self.assertEqual(report["truncated_files"], 1)
+            self.assertEqual(report["chunks"], 100)

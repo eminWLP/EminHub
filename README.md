@@ -154,3 +154,6 @@ updates up to 50 changed files. The index stores text excerpts and vectors as
 plain text in SQLite, so keep its database in a private directory outside the
 workspace. Search verifies a file has not changed before showing a match. The
 index is limited to 1,000 excerpts and reads text files up to 1 MiB each.
+At most the first 110,100 characters of each file are indexed. The build report
+counts skipped and truncated files, and `complete: false` means another build
+run is needed.
