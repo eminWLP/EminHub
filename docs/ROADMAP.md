@@ -6,6 +6,7 @@
 - Local Ollama model listing and chat
 - Tk desktop chat, file attachment and explicit session save and load
 - Workspace text search and reviewed text replacement
+- Terminal diff review for workspace text changes
 - Read-only MCP server and connection guide
 - Core checks for path restrictions, approval, sessions and local endpoints
 - Explicit SQLite notes with local lexical ranking

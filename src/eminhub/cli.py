@@ -52,6 +52,11 @@ def main():
     find.add_argument("--root", required=True)
     find.add_argument("query")
     find.add_argument("--limit", type=int, default=20)
+    edit = commands.add_parser("edit", help="Review and apply a workspace text change")
+    edit.add_argument("--root", required=True)
+    edit.add_argument("--path", required=True, help="Relative destination within the workspace")
+    edit.add_argument("--from-file", required=True, help="UTF-8 replacement text file")
+    edit.add_argument("--dry-run", action="store_true")
     memory = commands.add_parser("memory")
     memory.add_argument("--database", required=True, help="Local SQLite file")
     actions = memory.add_subparsers(dest="action", required=True)
@@ -82,6 +87,26 @@ def main():
             return
         if args.command == "search":
             print(json.dumps(search(Workspace(args.root), args.query, args.limit), ensure_ascii=False, indent=2))
+            return
+        if args.command == "edit":
+            source = Path(args.from_file)
+            with source.open("rb") as stream:
+                replacement = stream.read(1024 * 1024 + 1)
+            if len(replacement) > 1024 * 1024:
+                raise ValueError("Replacement exceeds size limit")
+            workspace = Workspace(args.root)
+            proposal = workspace.propose(args.path, replacement.decode("utf-8"))
+            if not proposal.diff:
+                print("No changes")
+                return
+            print(proposal.diff)
+            if args.dry_run:
+                return
+            if input("Apply the displayed change? Type APPLY: ").strip() != "APPLY":
+                print("Cancelled")
+                return
+            workspace.apply(proposal, approved=True)
+            print("Applied:", proposal.relative)
             return
         provider = Ollama(args.ollama_url)
         if args.command == "doctor":

@@ -39,6 +39,11 @@ The MCP command communicates over standard input and output. Configure an MCP cl
 
 Open Workspace in the desktop interface and select a directory. Enter a relative file path, load the file or enter replacement text, then review the diff. Approval applies the displayed replacement. A changed source file requires a new review.
 
+For terminal review, prepare a UTF-8 replacement file and run
+`eminhub edit --root C:\Projects\Notes --path note.txt --from-file C:\Private\replacement.txt`.
+The command displays a diff and applies it only after you type `APPLY`.
+Use `--dry-run` to see the diff without a confirmation prompt.
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
