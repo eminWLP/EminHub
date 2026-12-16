@@ -67,6 +67,9 @@ class Memory:
             return results
 
     def export(self, path):
+        destination = Path(path).expanduser().resolve()
+        if destination == self.database:
+            raise ValueError("Backup path must differ from the notes database")
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
@@ -78,7 +81,6 @@ class Memory:
                          ensure_ascii=False, indent=2).encode("utf-8")
         if len(raw) > 4 * 1024 * 1024:
             raise ValueError("Export exceeds 4 MiB")
-        destination = Path(path)
         fd, temporary = tempfile.mkstemp(dir=destination.parent, prefix=".eminhub-notes-")
         try:
             with os.fdopen(fd, "wb") as stream:

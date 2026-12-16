@@ -36,3 +36,12 @@ class MemoryBackupTests(unittest.TestCase):
             backup.write_text('{"version":1,"notes":[{"id":true,"content":"x","created_at":"now"}]}', encoding="utf-8")
             with self.assertRaises(ValueError):
                 Memory(root / "notes.sqlite3").import_file(backup)
+
+    def test_export_cannot_overwrite_database(self):
+        with tempfile.TemporaryDirectory() as folder:
+            database = Path(folder) / "notes.sqlite3"
+            store = Memory(database)
+            store.add("Keep this")
+            with self.assertRaises(ValueError):
+                store.export(database)
+            self.assertEqual(store.search()[0]["content"], "Keep this")
