@@ -1,24 +1,48 @@
 # EminHub
 
-Local-first personal AI workspace for Windows, designed to run on the user's own computer with Ollama and free open-source components.
+EminHub is a local AI workspace for Windows. It provides a desktop chat interface, a command line, local Ollama integration, text search and a read-only MCP server. The workspace editor shows changes before applying them with your approval.
 
-## Principles
+## Requirements
 
-- Local execution by default; no paid hosting or GPU rental required.
-- Human approval before proposed file changes are applied.
-- Read-only access to connected knowledge sources unless explicitly approved.
-- Clear boundaries between domain, application, infrastructure, and presentation.
-- Start with a small, useful milestone and expand from validated requirements.
+- Python 3.11 or newer with Tkinter
+- Ollama running on your computer
+- A model installed in Ollama
 
-## Status
+## Start on Windows
 
-Initial repository setup. Scope and architecture documents are being established before implementation expands.
+From the repository directory in PowerShell
 
-## First milestone
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+ollama list
+.\.venv\Scripts\eminhub.exe status
+.\.venv\Scripts\eminhub.exe gui
+```
 
-1. Confirm product scope and supported Windows environment.
-2. Document architecture, trust boundaries, and approval flows.
-3. Establish a minimal runnable application skeleton.
-4. Add focused verification for security-sensitive behavior.
+Use `ollama pull MODEL_NAME` if you need to download a model. Model downloads require an internet connection. Local inference uses your computer's resources.
 
-Never commit credentials, personal data, model weights, or generated secrets.
+## Commands
+
+```powershell
+.\.venv\Scripts\eminhub.exe chat --model MODEL_NAME
+.\.venv\Scripts\eminhub.exe search --root C:\Projects\Notes "search term"
+.\.venv\Scripts\eminhub.exe mcp --root C:\Projects\Notes
+```
+
+The MCP command communicates over standard input and output. Configure an MCP client to launch the executable with `mcp --root` and the selected directory. The server exposes read and search tools.
+
+## Workspace changes
+
+Open Workspace in the desktop interface and select a directory. Enter a relative file path, load the file or enter replacement text, then review the diff. Approval applies the displayed replacement. A changed source file requires a new review.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Security](docs/SECURITY.md)
+- [Development](docs/DEVELOPMENT.md)
+- [Roadmap](docs/ROADMAP.md)
+
+## Current limits
+
+Chat history is kept in memory. Search uses text matching. Persistent memory, automatic tool execution and an installer remain future work. Review the security document before exposing a workspace containing private files.
