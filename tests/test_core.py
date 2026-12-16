@@ -1,5 +1,6 @@
 """Core behavior checks using only the standard library."""
 import tempfile
+import stat
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -15,6 +16,29 @@ class FakeProvider:
         return "reply to " + messages[-1]["content"]
 
 class CoreTests(unittest.TestCase):
+    def test_replacement_preserves_file_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / "note.txt"
+            file.write_text("old", encoding="utf-8")
+            file.chmod(stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP)
+            before = stat.S_IMODE(file.stat().st_mode)
+            workspace = Workspace(directory)
+            workspace.apply(workspace.propose("note.txt", "new"), approved=True)
+            self.assertEqual(stat.S_IMODE(file.stat().st_mode), before)
+
+    def test_read_only_file_is_not_replaced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / "note.txt"
+            file.write_text("old", encoding="utf-8")
+            file.chmod(stat.S_IRUSR)
+            try:
+                workspace = Workspace(directory)
+                with self.assertRaises(PermissionError):
+                    workspace.apply(workspace.propose("note.txt", "new"), approved=True)
+                self.assertEqual(file.read_text(encoding="utf-8"), "old")
+            finally:
+                file.chmod(stat.S_IRUSR | stat.S_IWUSR)
+
     def test_chat_keeps_history_but_bounds_provider_request(self):
         class RecordingProvider:
             def __init__(self):

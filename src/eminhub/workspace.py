@@ -90,12 +90,19 @@ class Workspace:
         path = self.path(proposal.relative)
         if not path.parent.is_dir():
             raise ValueError("Parent directory must already exist")
+        prior_mode = None
+        if path.exists():
+            prior_mode = stat.S_IMODE(path.stat().st_mode)
+            if not prior_mode & stat.S_IWUSR:
+                raise PermissionError("Source file is read-only")
         fd, temp = tempfile.mkstemp(dir=path.parent)
         try:
             with os.fdopen(fd, "wb") as stream:
                 stream.write(proposal.replacement.encode("utf-8"))
                 stream.flush()
                 os.fsync(stream.fileno())
+            if prior_mode is not None:
+                os.chmod(temp, prior_mode)
             if self.path(proposal.relative) != path or digest(self.read_bytes(proposal.relative)) != proposal.before_hash:
                 raise ValueError("File changed since review; create a new proposal")
             os.replace(temp, path)
