@@ -1,5 +1,9 @@
 # EminHub çalışma kaydı
 
+## 16 Aralık 2026 · Sıradaki oturum
+
+[120 dakikalık uygulama planını](LUNA_120.md) izle. Masaüstü oturum yüklemesi ve not çakışma önizlemesi eklendi. [Son kodun Windows testleri](https://github.com/eminWLP/EminHub/actions/runs/49804237022) geçti. Önce CLI oturum geçişi ve bekleyen ekleri test et. Aşağıdaki eski kayıtlar tarihsel bağlamdır.
+
 ## GPT-6 Luna başlangıç komutu
 
 EminHub deposunda teknik sorumlu olarak çalış. Önce AGENTS.md varsa oku. Ardından docs/LUNA_PLAN.md ve docs/LUNA_STATUS.md dosyalarını oku. Uzak main ile yerel durumu karşılaştır. İlk açık ve uygulanabilir adımdan başla. Planı tekrar yazmakla yetinme. Kodu, testleri ve belgeleri birlikte geliştir. Her tamamlanan adımı ayrı olarak GitHub'a aktar, aynı commit için Windows sonuçlarını doğrula. Normal uygulama kararlarında tekrar onay bekleme. Dosya değişikliği, araştırma ve gizlilik için uygulamanın kullanıcı onaylarını koru. Engelli işleri gerekçesiyle kaydet ve bağımsız işlere devam et. Oturum sonunda doğrulanmış sonuçları, değişen dosyaları, açık riskleri ve bir sonraki somut işi bu kayda işle. Sürüm numarasını kabul ölçütleri karşılanınca değiştir.
