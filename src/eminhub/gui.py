@@ -629,6 +629,15 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
     baseline = {"content": ""}
     controls = ttk.Frame(win)
     controls.pack(fill="x")
+
+    def close_workspace():
+        if (editor.get("1.0", "end-1c") != baseline["content"] and
+                not messagebox.askyesno(tr("Approve"), tr("Discard unsaved editor changes?"), parent=win)):
+            return
+        win.destroy()
+
+    win.protocol("WM_DELETE_WINDOW", close_workspace)
+
     def load(relative=None, line=None):
         if (editor.get("1.0", "end-1c") != baseline["content"] and
                 not messagebox.askyesno(tr("Approve"), tr("Discard unsaved editor changes?"), parent=win)):
