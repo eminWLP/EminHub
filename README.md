@@ -46,3 +46,17 @@ Open Workspace in the desktop interface and select a directory. Enter a relative
 ## Current limits
 
 Chat history is kept in memory. Search uses text matching. Persistent memory, automatic tool execution and an installer remain future work. Review the security document before exposing a workspace containing private files.
+
+## Sessions and file context
+
+The desktop interface can save and load conversations and attach a selected UTF-8 file to the next message. Attachments become part of the conversation and are included in saved sessions.
+
+Terminal chat supports `/save PATH`, `/load PATH`, `/attach PATH`, `/find QUERY` and `/quit`. Start chat with `--root DIRECTORY` to enable workspace attachment and search.
+
+## Run core checks
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m unittest discover -s tests -v
+```
+
+See [MCP connection](docs/MCP.md) for client configuration.
