@@ -119,3 +119,4 @@ eminhub ask --model MODEL_NAME --root C:\Projects\Notes --memory-db C:\Private\e
 
 The selected root limits file access. Model generated plans are checked for
 allowed steps and paths. Responses may still be inaccurate, so check cited files.
+The desktop interface has a Local research button with the same review step.

@@ -6,6 +6,8 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 from .chat import Chat
 from .memory import Memory
 from .routing import Router
+from .assistant import ResearchAssistant
+import json
 from .session import save_session, load_session
 from .workspace import Workspace
 
@@ -96,6 +98,65 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None):
 
     ttk.Button(controls, text="Send", command=send).pack(side="left")
     ttk.Button(controls, text="New chat", command=clear).pack(side="left", padx=8)
+
+    def research():
+        if state["busy"] or not model.get():
+            return
+        question = simpledialog.askstring("Local research", "Question", parent=root)
+        if not question:
+            return
+        folder = filedialog.askdirectory(title="Select workspace for local research")
+        if not folder:
+            return
+        try:
+            workspace = Workspace(folder)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Workspace failed", str(exc), parent=root)
+            return
+        assistant = ResearchAssistant(provider, model.get(), workspace, notes)
+        state["busy"] = True
+        status.set("Preparing research plan")
+
+        def planned(steps, error):
+            state["busy"] = False
+            if error:
+                status.set("Research plan failed")
+                messagebox.showerror("Research failed", error, parent=root)
+                return
+            preview = tk.Toplevel(root)
+            preview.title("Review local reads")
+            display = tk.Text(preview, width=80, height=14, wrap="word")
+            display.pack(fill="both", expand=True)
+            display.insert("1.0", json.dumps(
+                [{"tool": step.tool, "argument": step.argument} for step in steps],
+                ensure_ascii=False, indent=2))
+            display.configure(state="disabled")
+
+            def approve():
+                if state["busy"]:
+                    return
+                preview.destroy()
+                state["busy"] = True
+                status.set("Reading approved sources")
+
+                def finished(result, failure):
+                    state["busy"] = False
+                    status.set("Ready" if not failure else "Research failed")
+                    if failure:
+                        messagebox.showerror("Research failed", failure, parent=root)
+                    else:
+                        answer, evidence = result
+                        append("Research question: " + question)
+                        append("Sources: " + ", ".join(
+                            step["tool"] + " " + step["argument"] for step in evidence))
+                        append("EminHub: " + answer)
+
+                background(lambda: assistant.answer(question, steps, approved=True), finished)
+
+            ttk.Button(preview, text="Approve and answer", command=approve).pack()
+        background(lambda: assistant.plan(question), planned)
+
+    ttk.Button(bar, text="Local research", command=research).pack(side="left", padx=8)
 
     def save_note():
         content = simpledialog.askstring("Save note", "Note text", parent=root)
