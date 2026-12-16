@@ -3,6 +3,7 @@ import json
 import math
 import http.client
 import queue
+import re
 import socket
 import threading
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
@@ -104,6 +105,15 @@ class Ollama:
         if name is None:
             raise ValueError("Model is unavailable or is not a local model")
         return name, models[name]
+
+    def model_digest(self, model):
+        _, entry = self.require_local_model(model)
+        value = entry.get("digest")
+        if isinstance(value, str) and value.startswith("sha256:"):
+            value = value[7:]
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", value):
+            raise ValueError("Ollama did not provide a valid model digest")
+        return value.lower()
 
     def model_info(self, model):
         model, _ = self.require_local_model(model)

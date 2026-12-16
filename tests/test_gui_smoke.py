@@ -290,6 +290,9 @@ class GuiSmokeTests(unittest.TestCase):
             def embed(self, model, texts):
                 return [[0.1, 0.2] for _ in texts]
 
+            def model_digest(self, model):
+                return "a" * 64
+
         original = tk.Tk.mainloop
         with tempfile.TemporaryDirectory() as folder:
             root_path = Path(folder) / "workspace"

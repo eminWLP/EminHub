@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import sqlite3
 
 from .knowledge import EXTENSIONS, EXCLUDED
@@ -47,6 +48,21 @@ def cosine(left, right):
     left_norm = math.sqrt(sum(a * a for a in left))
     right_norm = math.sqrt(sum(b * b for b in right))
     return numerator / (left_norm * right_norm) if left_norm and right_norm else 0.0
+
+
+def vector_width(vectors):
+    width = None
+    if not vectors:
+        raise ValueError("Empty embedding response")
+    for vector in vectors:
+        if not isinstance(vector, list) or not 1 <= len(vector) <= 4096:
+            raise ValueError("Invalid embedding vector")
+        if width is not None and len(vector) != width:
+            raise ValueError("Embedding dimensions differ")
+        width = len(vector)
+        if any(type(value) not in (int, float) or not -1e6 <= value <= 1e6 for value in vector):
+            raise ValueError("Invalid embedding value")
+    return width
 
 
 class SemanticIndex:
@@ -95,6 +111,29 @@ class SemanticIndex:
         if not self.create:
             return sqlite3.connect(self.database.as_uri() + "?mode=ro", uri=True, timeout=10)
         return sqlite3.connect(self.database, timeout=10)
+
+    def _model_digest(self):
+        value = self.provider.model_digest(self.model)
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise ValueError("Invalid embedding model digest")
+        return value
+
+    @staticmethod
+    def _check_digest(db, expected):
+        row = db.execute("SELECT value FROM metadata WHERE key = 'model_digest'").fetchone()
+        if row is None or row[0] != expected:
+            raise ValueError("Embedding model changed or is unverified; build a new index at a different path")
+
+    def _bind_digest(self, expected):
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT value FROM metadata WHERE key = 'model_digest'").fetchone()
+            if row is not None and row[0] == expected:
+                return
+            if db.execute("SELECT 1 FROM chunks LIMIT 1").fetchone():
+                self._check_digest(db, expected)
+            db.execute("DELETE FROM metadata WHERE key = 'dimensions'")
+            db.execute("INSERT OR REPLACE INTO metadata(key, value) VALUES ('model_digest', ?)", (expected,))
 
     def status(self):
         """Report indexed files and stale entries without an embedding request."""
@@ -146,6 +185,12 @@ class SemanticIndex:
     def build(self, progress=None, cancelled=None):
         if not self.create:
             raise PermissionError("Open the index for building first")
+        if cancelled and cancelled():
+            return {"updated_files": 0, "scanned_files": 0, "skipped_files": 0,
+                    "truncated_files": 0, "removed_files": 0, "chunks": self.status()["chunks"],
+                    "complete": False, "cancelled": True}
+        model_digest = self._model_digest()
+        self._bind_digest(model_digest)
         updated = 0
         scanned = 0
         skipped = 0
@@ -212,6 +257,9 @@ class SemanticIndex:
                     break
                 if len(vectors) != len(pieces):
                     raise ValueError("Embedding count changed")
+                dimensions = vector_width(vectors)
+                if self._model_digest() != model_digest:
+                    raise ValueError("Embedding model changed during indexing")
                 if hashlib.sha256(self.workspace.read(path).encode("utf-8")).hexdigest() != digest:
                     skipped += 1
                     continue
@@ -220,6 +268,13 @@ class SemanticIndex:
                 if total - existing_count + len(pieces) > MAX_CHUNKS:
                     raise ValueError("Index exceeds 1000 chunks; use a smaller workspace")
                 with db:
+                    db.execute("BEGIN IMMEDIATE")
+                    self._check_digest(db, model_digest)
+                    width = db.execute("SELECT value FROM metadata WHERE key = 'dimensions'").fetchone()
+                    if width and width[0] != str(dimensions):
+                        raise ValueError("Embedding dimensions differ from the index")
+                    db.execute("INSERT OR IGNORE INTO metadata(key, value) VALUES ('dimensions', ?)",
+                               (str(dimensions),))
                     db.execute("DELETE FROM chunks WHERE path = ?", (path,))
                     db.executemany("INSERT INTO chunks VALUES (?,?,?,?,?,?)", [
                         (path, ordinal, line, digest, piece, json.dumps(vector))
@@ -246,13 +301,30 @@ class SemanticIndex:
         if not isinstance(text, str) or not text.strip() or len(text) > 4000:
             raise ValueError("Query must contain 1 to 4000 characters")
         limit = max(1, min(int(limit), 20))
-        vector = self.provider.embed(self.model, [text])[0]
+        model_digest = self._model_digest()
         with closing(self._connect()) as db:
+            self._check_digest(db, model_digest)
+        vectors = self.provider.embed(self.model, [text])
+        if len(vectors) != 1:
+            raise ValueError("Invalid embedding response")
+        dimensions = vector_width(vectors)
+        vector = vectors[0]
+        if self._model_digest() != model_digest:
+            raise ValueError("Embedding model changed during search")
+        with closing(self._connect()) as db:
+            db.execute("BEGIN")
+            self._check_digest(db, model_digest)
+            width = db.execute("SELECT value FROM metadata WHERE key = 'dimensions'").fetchone()
             rows = db.execute("SELECT path, line, digest, content, vector FROM chunks LIMIT ?",
                               (MAX_CHUNKS + 1,)).fetchall()
         if len(rows) > MAX_CHUNKS:
             raise ValueError("Index exceeds search limit")
-        scored = sorted(((cosine(vector, json.loads(row[4])), row) for row in rows), reverse=True)
+        if rows and (width is None or width[0] != str(dimensions)):
+            raise ValueError("Embedding dimensions differ from the index")
+        stored_vectors = [json.loads(row[4]) for row in rows]
+        if stored_vectors and vector_width(stored_vectors) != dimensions:
+            raise ValueError("Embedding dimensions differ from the index")
+        scored = sorted(((cosine(vector, stored), row) for row, stored in zip(rows, stored_vectors)), reverse=True)
         results = []
         checked = {}
         for score, (path, line, digest, content, _) in scored:

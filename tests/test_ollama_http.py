@@ -12,7 +12,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/tags":
             self.respond({"models": [
-                {"name": name} for name in ("local", "embed", "embedding", "partial", "redirect")
+                {"name": name, "digest": "a" * 64}
+                for name in ("local", "embed", "embedding", "partial", "redirect")
             ] + [{"name": "gpt:120b-cloud"}, {"name": "alias", "remote_host": "https://example.org"},
                  {"name": "other-alias", "remote_model": "remote"}]})
         else:
@@ -186,6 +187,7 @@ class OllamaHttpTests(unittest.TestCase):
         try:
             provider = Ollama("http://127.0.0.1:" + str(server.server_port))
             self.assertEqual(provider.models(), ["local", "embed", "embedding", "partial", "redirect"])
+            self.assertEqual(provider.model_digest("local"), "a" * 64)
             self.assertEqual(provider.model_info("local")["capabilities"], ["completion", "tools"])
             self.assertEqual(provider.chat("local", [{"role": "user", "content": "hello"}]), "hello")
             self.assertEqual(provider.embed("embedding", ["one", "two"]), [[0.1, 0.2], [0.1, 0.2]])
@@ -214,3 +216,12 @@ class OllamaHttpTests(unittest.TestCase):
                 self.assertTrue(all(call.args == ("/api/tags",) for call in request.call_args_list))
         with patch.object(provider, "request", return_value=tags):
             self.assertEqual(provider.require_local_model("local")[0], "local:latest")
+
+    def test_model_digest_rejects_missing_or_invalid_values(self):
+        provider = Ollama()
+        for value in (None, "short", "g" * 64):
+            with patch.object(provider, "request", return_value={"models": [{"name": "local", "digest": value}]}):
+                with self.assertRaisesRegex(ValueError, "valid model digest"):
+                    provider.model_digest("local")
+        with patch.object(provider, "request", return_value={"models": [{"name": "local", "digest": "sha256:" + "A" * 64}]}):
+            self.assertEqual(provider.model_digest("local"), "a" * 64)

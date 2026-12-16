@@ -18,8 +18,57 @@ class FakeEmbedder:
         return [[float("python" in item.lower()), float("garden" in item.lower()), 0.1]
                 for item in texts]
 
+    def model_digest(self, model):
+        return "a" * 64
+
 
 class SemanticTests(unittest.TestCase):
+    def test_changed_model_or_dimensions_never_mix_vectors(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            (root / "guide.txt").write_text("Python guide", encoding="utf-8")
+            provider = FakeEmbedder()
+            index = SemanticIndex(Workspace(root), Path(folder) / "index.sqlite3", provider, "embed")
+            index.build()
+            with patch.object(provider, "model_digest", return_value="b" * 64):
+                with self.assertRaisesRegex(ValueError, "model changed"):
+                    index.query("Python")
+                with self.assertRaisesRegex(ValueError, "model changed"):
+                    index.build()
+            with patch.object(provider, "embed", return_value=[[1.0, 2.0]]):
+                with self.assertRaisesRegex(ValueError, "dimensions differ"):
+                    index.query("Python")
+            self.assertEqual(index.status()["chunks"], 1)
+
+    def test_rejects_legacy_index_without_guessing_model_identity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            (root / "guide.txt").write_text("Python guide", encoding="utf-8")
+            database = Path(folder) / "index.sqlite3"
+            index = SemanticIndex(Workspace(root), database, FakeEmbedder(), "embed")
+            index.build()
+            with closing(sqlite3.connect(database)) as db, db:
+                db.execute("DELETE FROM metadata WHERE key = 'model_digest'")
+            with self.assertRaisesRegex(ValueError, "unverified"):
+                index.query("Python")
+            with self.assertRaisesRegex(ValueError, "unverified"):
+                index.build()
+            self.assertEqual(index.status()["chunks"], 1)
+
+    def test_model_change_during_embedding_does_not_commit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            (root / "guide.txt").write_text("Python guide", encoding="utf-8")
+            provider = FakeEmbedder()
+            index = SemanticIndex(Workspace(root), Path(folder) / "index.sqlite3", provider, "embed")
+            with patch.object(provider, "model_digest", side_effect=["a" * 64, "b" * 64]):
+                with self.assertRaisesRegex(ValueError, "changed during indexing"):
+                    index.build()
+            self.assertEqual(index.status()["chunks"], 0)
+
     def test_rejects_index_with_unexpected_trigger(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "workspace"

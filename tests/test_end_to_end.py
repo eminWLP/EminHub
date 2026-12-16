@@ -14,7 +14,8 @@ class LocalModelHandler(BaseHTTPRequestHandler):
         if self.path != "/api/tags":
             self.send_error(404)
             return
-        raw = json.dumps({"models": [{"name": "chat"}, {"name": "embed"}]}).encode("utf-8")
+        raw = json.dumps({"models": [{"name": "chat", "digest": "a" * 64},
+                                     {"name": "embed", "digest": "b" * 64}]}).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()

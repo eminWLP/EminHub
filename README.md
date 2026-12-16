@@ -316,3 +316,9 @@ excerpts and reads text files up to 1 MiB each.
 At most the first 110,100 characters of each file are indexed. The build report
 counts skipped and truncated files, and `complete: false` means another build
 run is needed.
+
+The index records the Ollama model's SHA-256 digest and vector dimensions.
+Search and updates reject a changed model tag or an older populated index
+without a recorded digest. Build a new index at a different database path
+after changing the embedding model. Keep the old database until the new
+index has been verified. Status checks remain available without Ollama.
