@@ -1,5 +1,7 @@
 # Roadmap
 
+See the [Turkish delivery plan](PLAN.md) for priorities, dependencies, estimates and release criteria.
+
 ## Implemented foundation
 
 - Python package, Windows launch script and command line
