@@ -184,6 +184,8 @@ set your installed model. Profiles may contain model, memory_db, route_config,
 index_db, embedding_model, auto_memory, searx_url, session, root and stream settings.
 Only options supported by the selected command are used. Explicit command
 line values take precedence. Keep private paths and settings out of Git.
+The desktop Save profile button writes the current startup settings to a
+selected JSON file. Start it again with `eminhub gui --profile PROFILE_PATH`.
 
 Create a JSON file containing installed Ollama model names, for example
 `{"general":"llama3.2","code":"qwen2.5-coder","research":"llama3.2"}`.

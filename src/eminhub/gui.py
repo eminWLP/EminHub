@@ -19,6 +19,7 @@ from .workspace import Workspace
 from .locale import translator
 from .batch import propose_batch, apply_batch
 from .knowledge import list_files, ranked_search
+from .profile import save_profile
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
            index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
@@ -519,6 +520,28 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     ttk.Button(file_controls, text=tr("Attach files"), command=attach_files).pack(side="left")
     ttk.Button(file_controls, text=tr("Save chat"), command=save_chat).pack(side="left", padx=8)
     ttk.Button(file_controls, text=tr("Load chat"), command=load_chat).pack(side="left")
+
+    def save_settings():
+        if state["busy"]:
+            return
+        filename = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON", "*.json")], parent=root)
+        if not filename:
+            return
+        settings = {"language": language, "stream": stream, "auto_memory": auto_memory}
+        for key, value in (("model", model.get()), ("memory_db", memory_db), ("route_config", route_config),
+                           ("index_db", index_db), ("embedding_model", embedding_model),
+                           ("searx_url", searx_url), ("session", session)):
+            if value:
+                settings[key] = (str(Path(value).expanduser().resolve())
+                                 if key in ("memory_db", "route_config", "index_db", "session") else str(value))
+        try:
+            save_profile(filename, settings)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror(tr("Save failed"), str(exc), parent=root)
+        else:
+            status.set("Profile saved: " + filename)
+
+    ttk.Button(file_controls, text=tr("Save profile"), command=save_settings).pack(side="left", padx=8)
     ttk.Label(frame, textvariable=status).pack(anchor="w")
     entry.bind("<Return>", lambda event: send())
     refresh_models()

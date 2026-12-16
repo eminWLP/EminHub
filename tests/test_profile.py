@@ -4,10 +4,19 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from eminhub.profile import apply_profile, load_profile
+from eminhub.profile import apply_profile, load_profile, save_profile
 
 
 class ProfileTests(unittest.TestCase):
+    def test_save_profile_validates_before_replacing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "profile.json"
+            save_profile(path, {"model": "local", "language": "tr", "stream": True})
+            self.assertEqual(load_profile(path)["language"], "tr")
+            with self.assertRaises(ValueError):
+                save_profile(path, {"language": "invalid"})
+            self.assertEqual(load_profile(path)["model"], "local")
+
     def test_explicit_options_win_and_unknown_settings_fail(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "profile.json"

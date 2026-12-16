@@ -1,6 +1,8 @@
 """Explicit local startup profiles for chat and desktop sessions."""
 import json
+import os
 from pathlib import Path
+import tempfile
 
 FIELDS = {"model", "memory_db", "route_config", "index_db", "embedding_model",
           "auto_memory", "searx_url", "session", "root", "stream", "language"}
@@ -32,3 +34,31 @@ def apply_profile(args):
     for key, value in load_profile(path).items():
         if hasattr(args, key) and getattr(args, key) in (None, False):
             setattr(args, key, value)
+
+
+def save_profile(path, settings):
+    """Write a validated profile atomically to the selected destination."""
+    if not isinstance(settings, dict) or set(settings) - FIELDS:
+        raise ValueError("Unknown profile settings")
+    for key, value in settings.items():
+        if key in ("auto_memory", "stream"):
+            if type(value) is not bool:
+                raise ValueError(key + " must be a boolean")
+        elif not isinstance(value, str) or not value.strip() or len(value) > 4096:
+            raise ValueError("Invalid profile setting: " + key)
+    if "language" in settings and settings["language"] not in ("en", "tr"):
+        raise ValueError("Unsupported language")
+    raw = json.dumps(settings, ensure_ascii=False, indent=2).encode("utf-8")
+    if len(raw) > 65536:
+        raise ValueError("Profile exceeds 64 KiB")
+    destination = Path(path)
+    fd, temporary = tempfile.mkstemp(dir=destination.parent, prefix=".eminhub-profile-")
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
