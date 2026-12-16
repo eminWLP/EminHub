@@ -15,6 +15,7 @@ from .semantic import SemanticIndex
 from .suggest import suggest
 from .context import compact_notes, with_relevant_notes
 from .searx import Searx
+from .profile import apply_profile
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -26,6 +27,7 @@ def main():
     doctor.add_argument("--index-db")
     for name in ("chat", "gui"):
         commands.add_parser(name).add_argument("--model")
+        commands.choices[name].add_argument("--profile", help="Load local startup settings from JSON")
     commands.choices["chat"].add_argument("--root", help="Workspace for /attach and /find")
     commands.choices["chat"].add_argument("--memory-db", help="Enable local note commands")
     commands.choices["chat"].add_argument("--auto-memory", action="store_true", help="Attach relevant notes to each message")
@@ -91,6 +93,8 @@ def main():
     actions.add_parser("import").add_argument("path")
     args = parser.parse_args()
     try:
+        if args.command in ("chat", "gui"):
+            apply_profile(args)
         if args.command == "memory":
             store = Memory(args.database)
             if args.action == "add":
