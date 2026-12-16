@@ -37,7 +37,7 @@ def list_files(workspace, limit=100):
                 return results
     return results
 
-def ranked_search(workspace, query, limit=10):
+def ranked_search(workspace, query, limit=10, *, distinct_paths=False):
     """Rank matching lines across eligible workspace files."""
     if not isinstance(query, str) or not query.strip() or len(query) > 4096:
         raise ValueError("Query must contain 1 to 4096 characters")
@@ -71,7 +71,7 @@ def ranked_search(workspace, query, limit=10):
         if len(candidates) >= 10000 or visited > 10000:
             break
     return [{"path": row["path"], "line": row["line"], "text": row["content"][:500]}
-            for row in rank_notes(query, candidates, min(limit, 20))]
+            for row in rank_notes(query, candidates, min(limit, 20), distinct_paths=distinct_paths)]
 
 
 def _allowed(workspace, path):

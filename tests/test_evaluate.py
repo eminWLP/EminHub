@@ -8,6 +8,16 @@ from eminhub.workspace import Workspace
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_many_lines_in_one_file_do_not_hide_other_documents(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "docs"
+            root.mkdir()
+            (root / "a.txt").write_text("python\n" * 40, encoding="utf-8")
+            (root / "b.txt").write_text("python", encoding="utf-8")
+            cases = Path(folder) / "cases.json"
+            cases.write_text('[{"query":"python","expected":["a.txt","b.txt"]}]', encoding="utf-8")
+            self.assertEqual(evaluate(Workspace(root), cases, 2)["mean_recall"], 1)
+
     def test_unanswerable_queries_are_counted_separately(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "docs"
@@ -33,7 +43,7 @@ class EvaluationTests(unittest.TestCase):
 
     def test_compare_reports_both_modes_and_delta(self):
         class Index:
-            def query(self, query, limit):
+            def query(self, query, limit, *, distinct_paths=False):
                 return [{"path": "guide.txt", "line": 1, "text": "python install"}]
 
         with tempfile.TemporaryDirectory() as folder:

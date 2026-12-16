@@ -297,7 +297,7 @@ class SemanticIndex:
                 "skipped_files": skipped, "truncated_files": truncated,
                 "removed_files": removed, "chunks": count, "complete": complete, "cancelled": stopped}
 
-    def query(self, text, limit=5):
+    def query(self, text, limit=5, *, distinct_paths=False):
         if not isinstance(text, str) or not text.strip() or len(text) > 4000:
             raise ValueError("Query must contain 1 to 4000 characters")
         limit = max(1, min(int(limit), 20))
@@ -327,7 +327,10 @@ class SemanticIndex:
         scored = sorted(((cosine(vector, stored), row) for row, stored in zip(rows, stored_vectors)), reverse=True)
         results = []
         checked = {}
+        seen = set()
         for score, (path, line, digest, content, _) in scored:
+            if distinct_paths and path in seen:
+                continue
             if path not in checked:
                 try:
                     current = self.workspace.read(path)
@@ -336,6 +339,7 @@ class SemanticIndex:
                     checked[path] = None
             if checked[path] == digest:
                 results.append({"path": path, "line": line, "score": round(score, 4), "text": content})
+                seen.add(path)
                 if len(results) >= limit:
                     break
         return results

@@ -14,7 +14,7 @@ def tokens(text):
     return re.findall(r"[^\W_]+", fold_text(text), flags=re.UNICODE)
 
 
-def rank_notes(query, notes, limit=5):
+def rank_notes(query, notes, limit=5, *, distinct_paths=False):
     """Rank candidate notes with BM25; ties favor newer note IDs."""
     if not isinstance(query, str) or len(query) > 4096:
         raise ValueError("Query must be text up to 4096 characters")
@@ -38,4 +38,14 @@ def rank_notes(query, notes, limit=5):
         if score > 0:
             scored.append((score, note["id"], note))
     scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    return [note for _, _, note in scored[:max(1, min(int(limit), 20))]]
+    limit = max(1, min(int(limit), 20))
+    results, seen = [], set()
+    for _, _, note in scored:
+        if distinct_paths:
+            if note["path"] in seen:
+                continue
+            seen.add(note["path"])
+        results.append(note)
+        if len(results) == limit:
+            break
+    return results

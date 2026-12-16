@@ -30,8 +30,8 @@ def evaluate(workspace, cases_file, limit=5, index=None):
     results = []
     for query, expected in prepared:
         start = perf_counter()
-        rows = (hybrid_search(workspace, index, query, 20) if index
-                else ranked_search(workspace, query, 20))
+        rows = (hybrid_search(workspace, index, query, 20, distinct_paths=True) if index
+                else ranked_search(workspace, query, 20, distinct_paths=True))
         paths = list(dict.fromkeys(row["path"] for row in rows))[:limit]
         elapsed = (perf_counter() - start) * 1000
         hits = expected.intersection(paths)
