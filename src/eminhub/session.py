@@ -13,8 +13,16 @@ MAX_BYTES = 4 * 1024 * 1024
 @contextmanager
 def session_lock(path):
     """Coordinate autosaves from cooperating EminHub processes."""
-    lock_path = Path(str(path) + ".lock")
-    with lock_path.open("a+b") as stream:
+    from .workspace import opened_path
+    lock_path = Path(str(Path(path).resolve()) + ".lock")
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    with os.fdopen(os.open(lock_path, flags, 0o600), "r+b") as stream:
+        info = os.fstat(stream.fileno())
+        actual = opened_path(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or getattr(info, "st_nlink", 1) > 1
+                or (actual is not None and actual != lock_path)
+                or not os.path.samestat(info, lock_path.lstat())):
+            raise ValueError("Invalid session lock file")
         if os.name == "nt":
             import msvcrt
             if stream.seek(0, os.SEEK_END) == 0:

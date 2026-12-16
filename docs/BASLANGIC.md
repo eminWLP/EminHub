@@ -43,6 +43,10 @@ ve üzeri, masaüstü için Tkinter ve sohbet için Ollama gerekir.
 
 ## Taşınabilir yedek
 
+Kaydedilmiş sohbetleri `eminhub session find KLASOR "aranan metin"`
+ile arayabilirsin. Masaüstündeki Sohbetleri ara menüsü aynı işlemi yapar.
+Arama seçilen klasördeki JSON dosyalarıyla sınırlıdır.
+
 Sohbet ve notları yeni bir ZIP dosyasına kaydetmek için
 `eminhub backup create --output yedek.zip --session chat.json --notes notes.sqlite3`
 komutunu kullan. Kaynaklardan biri isteğe bağlıdır. Geri yüklemek için

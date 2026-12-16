@@ -1,12 +1,21 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from eminhub.chat import Chat
 from eminhub.session import SessionGuard, save_session, load_session, session_lock, find_sessions
 
 
 class SessionGuardTests(unittest.TestCase):
+    def test_lock_handle_path_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "chat.json"
+            with patch("eminhub.workspace.opened_path", return_value=Path(folder) / "other"):
+                with self.assertRaisesRegex(ValueError, "Invalid session lock"):
+                    with session_lock(path):
+                        self.fail("Unexpected lock")
+
     def test_find_sessions_skips_unrelated_files(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
