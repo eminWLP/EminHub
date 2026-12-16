@@ -32,8 +32,11 @@ class Ollama:
             raise RuntimeError("Ollama request failed: " + str(exc)) from exc
 
     def models(self):
-        return [m["name"] for m in self.request("/api/tags").get("models", [])
-                if isinstance(m, dict) and isinstance(m.get("name"), str)]
+        models = self.request("/api/tags").get("models")
+        if not isinstance(models, list) or len(models) > 10000:
+            raise ValueError("Invalid model list")
+        return [m["name"] for m in models if isinstance(m, dict)
+                and isinstance(m.get("name"), str) and 0 < len(m["name"]) <= 256]
 
     def chat(self, model, messages):
         if not model:
@@ -88,8 +91,9 @@ class Ollama:
         result = self.request("/api/chat", {
             "model": model, "messages": messages, "format": schema, "stream": False,
         })
-        content = result.get("message", {}).get("content")
-        if not isinstance(content, str):
+        message = result.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, str) or len(content) > 65536:
             raise ValueError("Invalid structured response")
         return content
 
