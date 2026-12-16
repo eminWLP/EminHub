@@ -1,5 +1,6 @@
 """Optional local semantic index backed by SQLite and Ollama embeddings."""
 from contextlib import closing
+from itertools import islice
 import hashlib
 import json
 import math
@@ -96,7 +97,10 @@ class SemanticIndex:
     def _paths(self):
         visited = 0
         self._scan_complete = True
-        for base, dirs, names in os.walk(self.workspace.root, followlinks=False):
+        def scan_error(error):
+            self._scan_complete = False
+
+        for base, dirs, names in os.walk(self.workspace.root, followlinks=False, onerror=scan_error):
             relative_base = Path(base).relative_to(self.workspace.root)
             allowed = []
             for name in dirs:
@@ -166,7 +170,7 @@ class SemanticIndex:
                 if updated >= MAX_FILES:
                     complete = False
                     break
-                pieces = list(chunks(content))[:100]
+                pieces = list(islice(chunks(content), 100))
                 if len(content) > 110100:
                     truncated += 1
                 if not pieces:

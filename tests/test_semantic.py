@@ -3,6 +3,7 @@ import tempfile
 import unittest
 import sqlite3
 from contextlib import closing
+from unittest.mock import patch
 
 from eminhub.semantic import SemanticIndex
 from eminhub.workspace import Workspace
@@ -19,6 +20,20 @@ class FakeEmbedder:
 
 
 class SemanticTests(unittest.TestCase):
+    def test_build_does_not_generate_chunks_past_document_limit(self):
+        def bounded_chunks(content):
+            for i in range(100):
+                yield i + 1, "text"
+            raise AssertionError("Generated beyond the chunk limit")
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            (root / "doc.txt").write_text("text", encoding="utf-8")
+            index = SemanticIndex(Workspace(root), Path(folder) / "index.sqlite3", FakeEmbedder(), "embed")
+            with patch("eminhub.semantic.chunks", bounded_chunks):
+                self.assertEqual(index.build()["chunks"], 100)
+
     def test_cancel_during_last_embedding_does_not_commit_file(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "workspace"
