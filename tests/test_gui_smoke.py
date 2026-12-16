@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from eminhub.gui import launch
+from eminhub.gui import launch, workspace_dialog
 from eminhub.chat import Chat
 from eminhub.session import load_session, save_session
 
@@ -21,6 +21,34 @@ class GuiSmokeTests(unittest.TestCase):
     def tearDown(self):
         # Release Tk objects on the thread that created the interpreter.
         gc.collect()
+
+    def test_workspace_browser_opens_selected_file(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("No desktop display available")
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "guide.txt").write_text("guide content", encoding="utf-8")
+
+            def find(widget, cls, label=None):
+                for child in widget.winfo_children():
+                    if isinstance(child, cls) and (label is None or child.cget("text") == label):
+                        return child
+                    result = find(child, cls, label)
+                    if result:
+                        return result
+
+            try:
+                with patch.object(filedialog, "askdirectory", return_value=folder):
+                    workspace_dialog(background=lambda work, done: done(work(), None))
+                find(root, ttk.Button, "Browse files").invoke()
+                choices = find(root, tk.Listbox)
+                self.assertEqual(choices.get(0), "guide.txt")
+                choices.selection_set(0)
+                find(root, ttk.Button, "Open selected").invoke()
+                self.assertEqual(find(root, tk.Text).get("1.0", "end-1c"), "guide content")
+            finally:
+                root.destroy()
 
     def test_streamed_desktop_response(self):
         class StreamProvider(Provider):
