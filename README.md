@@ -49,6 +49,7 @@ For a model generated change to one file, run
 The replacement is limited to 64,000 characters. The existing file must fit
 within 16,000 characters for the model request. Review the displayed diff before
 typing `APPLY`. A changed file requires a new proposal.
+The desktop Workspace window also has an Ask model button for this workflow.
 
 ## Documentation
 

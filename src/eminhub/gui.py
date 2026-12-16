@@ -8,6 +8,7 @@ from .memory import Memory
 from .routing import Router
 from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
+from .suggest import suggest
 import json
 from .session import save_session, load_session
 from .workspace import Workspace
@@ -252,7 +253,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         for item in restored.messages:
             append(item["role"] + ": " + item["content"])
 
-    ttk.Button(controls, text="Workspace", command=workspace_dialog).pack(side="left")
+    ttk.Button(controls, text="Workspace", command=lambda: workspace_dialog(
+        provider, model.get(), background)).pack(side="left")
     ttk.Button(controls, text="Attach file", command=attach_file).pack(side="left", padx=8)
     ttk.Button(controls, text="Save chat", command=save_chat).pack(side="left", padx=8)
     ttk.Button(controls, text="Load chat", command=load_chat).pack(side="left")
@@ -261,11 +263,15 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     background(provider.models, loaded)
     root.mainloop()
 
-def workspace_dialog():
+def workspace_dialog(provider=None, model=None, background=None):
     folder = filedialog.askdirectory(title="Select workspace")
     if not folder:
         return
-    workspace = Workspace(folder)
+    try:
+        workspace = Workspace(folder)
+    except (OSError, ValueError) as exc:
+        messagebox.showerror("Workspace failed", str(exc))
+        return
     win = tk.Toplevel()
     win.title("Review workspace change")
     win.geometry("760x540")
@@ -283,12 +289,7 @@ def workspace_dialog():
             editor.insert("1.0", data)
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror("Read failed", str(exc), parent=win)
-    def review():
-        try:
-            proposal = workspace.propose(path.get(), editor.get("1.0", "end-1c"))
-        except (OSError, ValueError, UnicodeError) as exc:
-            messagebox.showerror("Proposal failed", str(exc), parent=win)
-            return
+    def show_preview(proposal):
         if not proposal.diff:
             messagebox.showinfo("Review", "No text changes", parent=win)
             return
@@ -309,5 +310,43 @@ def workspace_dialog():
             except (OSError, ValueError) as exc:
                 messagebox.showerror("Apply failed", str(exc), parent=preview)
         ttk.Button(preview, text="Approve and apply", command=apply).pack()
+    def review():
+        try:
+            proposal = workspace.propose(path.get(), editor.get("1.0", "end-1c"))
+        except (OSError, ValueError, UnicodeError) as exc:
+            messagebox.showerror("Proposal failed", str(exc), parent=win)
+            return
+        show_preview(proposal)
+
+    def model_suggestion():
+        if not provider or not model or not background:
+            messagebox.showerror("Model unavailable", "Select a local model first", parent=win)
+            return
+        relative = path.get().strip()
+        instruction = simpledialog.askstring("Suggest change", "Describe the change", parent=win)
+        if not instruction:
+            return
+        try:
+            workspace.path(relative)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Invalid path", str(exc), parent=win)
+            return
+        pending = tk.Toplevel(win)
+        pending.title("Generating suggestion")
+        ttk.Label(pending, text="Waiting for local model...").pack(padx=24, pady=20)
+
+        def finished(proposal, error):
+            if pending.winfo_exists():
+                pending.destroy()
+            if not win.winfo_exists():
+                return
+            if error:
+                messagebox.showerror("Suggestion failed", error, parent=win)
+            else:
+                show_preview(proposal)
+
+        background(lambda: suggest(workspace, provider, model, relative, instruction), finished)
+
     ttk.Button(controls, text="Load existing", command=load).pack(side="left")
     ttk.Button(controls, text="Review change", command=review).pack(side="left", padx=8)
+    ttk.Button(controls, text="Ask model", command=model_suggestion).pack(side="left")
