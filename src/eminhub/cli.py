@@ -1,6 +1,7 @@
 """EminHub command line."""
 import argparse
 import json
+from pathlib import Path
 import sqlite3
 from .ollama import Ollama
 from .chat import Chat
@@ -23,6 +24,7 @@ def main():
         commands.add_parser(name).add_argument("--model")
     commands.choices["chat"].add_argument("--root", help="Workspace for /attach and /find")
     commands.choices["chat"].add_argument("--memory-db", help="Enable local note commands")
+    commands.choices["chat"].add_argument("--session", help="Resume and save a chat at this JSON path")
     commands.choices["gui"].add_argument("--memory-db", help="Enable local notes")
     commands.choices["gui"].add_argument("--route-config", help="Route messages using a local JSON model map")
     commands.choices["gui"].add_argument("--index-db", help="Optional local semantic index for research")
@@ -136,10 +138,15 @@ def main():
         else:
             models = provider.models()
             router = Router.load(args.route_config) if args.route_config else None
-            model = args.model or (router.models["general"] if router else None) or (models[0] if len(models) == 1 else None)
-            if not model:
-                parser.exit(1, "Select a model using --model. Available: " + ", ".join(models) + "\n")
-            chat = Chat(model, provider)
+            if args.session and Path(args.session).exists():
+                from .session import load_session
+                chat = load_session(args.session, provider)
+                print("Resumed session with model:", chat.model)
+            else:
+                model = args.model or (router.models["general"] if router else None) or (models[0] if len(models) == 1 else None)
+                if not model:
+                    parser.exit(1, "Select a model using --model. Available: " + ", ".join(models) + "\n")
+                chat = Chat(model, provider)
             print("Commands: /quit, /save PATH, /load PATH, /attach PATH, /find QUERY. Attach and find require --root.")
             attachment = None
             workspace = Workspace(args.root) if args.root else None
@@ -194,6 +201,9 @@ def main():
                             chat.model = selection.model
                             print("Model:", selection.model, "Category:", selection.category)
                         print(chat.send(message, attachment))
+                        if args.session:
+                            from .session import save_session
+                            save_session(args.session, chat)
                         attachment = None
                 except (OSError, ValueError, RuntimeError) as exc:
                     print("Error:", exc)
