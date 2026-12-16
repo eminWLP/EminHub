@@ -1,0 +1,51 @@
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import threading
+import unittest
+
+from eminhub.ollama import Ollama
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/api/tags":
+            self.respond({"models": [{"name": "local"}]})
+        else:
+            self.send_error(404)
+
+    def do_POST(self):
+        length = int(self.headers["Content-Length"])
+        payload = json.loads(self.rfile.read(length))
+        if self.path == "/api/chat":
+            self.respond({"message": {"content": payload["messages"][-1]["content"]}})
+        elif self.path == "/api/embed":
+            self.respond({"embeddings": [[0.1, 0.2] for _ in payload["input"]]})
+        else:
+            self.send_error(404)
+
+    def respond(self, payload):
+        data = json.dumps(payload).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+class OllamaHttpTests(unittest.TestCase):
+    def test_local_http_contract(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            provider = Ollama("http://127.0.0.1:" + str(server.server_port))
+            self.assertEqual(provider.models(), ["local"])
+            self.assertEqual(provider.chat("local", [{"role": "user", "content": "hello"}]), "hello")
+            self.assertEqual(provider.embed("embedding", ["one", "two"]), [[0.1, 0.2], [0.1, 0.2]])
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
