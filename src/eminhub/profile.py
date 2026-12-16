@@ -19,10 +19,12 @@ def configure_profile(path, model, models, *, language="tr", notes=False, sessio
         if len(models) != 1:
             raise ValueError("Select an installed model with --model")
         model = models[0]
-    if model not in models:
+    from .ollama import installed_model_name
+    selected = installed_model_name(model, models)
+    if selected is None:
         raise ValueError("Model is not installed in Ollama: " + model)
     path = Path(path).expanduser().resolve()
-    settings = {"model": model, "language": language, "stream": True}
+    settings = {"model": selected, "language": language, "stream": True}
     if notes:
         settings["memory_db"] = str(path.parent / "notes.sqlite3")
     if session:

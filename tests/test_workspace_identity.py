@@ -8,6 +8,31 @@ from eminhub.workspace import Workspace, lock_windows_parents, display_diff
 
 
 class WorkspaceIdentityTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows junctions required")
+    def test_junction_substitution_after_review(self):
+        import _winapi
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            child = root / "child"
+            child.mkdir(parents=True)
+            other = Path(folder) / "outside"
+            other.mkdir()
+            for target in (child, other):
+                (target / "a.txt").write_text("old")
+            ws = Workspace(root)
+            proposal = ws.propose("child/a.txt", "new")
+            child.rename(root / "original")
+            try:
+                _winapi.CreateJunction(str(other), str(child))
+            except OSError as exc:
+                self.skipTest(str(exc))
+            try:
+                with self.assertRaises(ValueError):
+                    ws.apply(proposal, approved=True)
+                self.assertEqual((other / "a.txt").read_text(), "old")
+            finally:
+                child.rmdir()
+
     def test_rejects_windows_device_aliases_and_control_characters(self):
         with tempfile.TemporaryDirectory() as folder:
             workspace = Workspace(folder)

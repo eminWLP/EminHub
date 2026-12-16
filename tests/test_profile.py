@@ -9,6 +9,12 @@ from unittest.mock import patch
 
 
 class ProfileTests(unittest.TestCase):
+    def test_profile_resolves_latest_without_selecting_first_model(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "profile.json"
+            configure_profile(path, "chat", ["other", "chat:latest"])
+            self.assertEqual(load_profile(path)["model"], "chat:latest")
+
     def test_configure_validates_model_and_preserves_existing_profile(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "settings" / "profile.json"

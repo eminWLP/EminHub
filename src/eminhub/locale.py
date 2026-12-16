@@ -1,6 +1,11 @@
 """Desktop interface labels."""
 
 TR = {
+    "Profile": "Profil", "Response stopped": "Yanıt durduruldu",
+    "Index stopped": "Dizin oluşturma durduruldu", "Index incomplete": "Dizin henüz tamamlanmadı",
+    "Preparing research plan": "Araştırma planı hazırlanıyor",
+    "Research plan failed": "Araştırma planı oluşturulamadı",
+    "Reading approved sources": "Onaylanan kaynaklar okunuyor",
     "Pending attachment": "Bekleyen ek", "Remove attachment": "Eki kaldır",
     "Sources": "Kaynaklar",
     "No matching sources. Answer is unverified.": "Eşleşen kaynak yok. Yanıt doğrulanamadı.",

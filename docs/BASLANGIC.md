@@ -2,6 +2,12 @@
 
 EminHub, Windows üzerinde kendi bilgisayarında çalışan yerel bir yapay zekâ çalışma alanıdır. Sohbet için Ollama ve indirilmiş bir model gerekir.
 
+## 0.5.0 kullanımı
+
+Ctrl+L ileti alanına döner. Ctrl+S sohbeti kaydeder, Ctrl+O açar, Ctrl+N yeni sohbet başlatır. Akış açıkken Esc yanıtı durdurur. Göndermeden önce bekleyen eki kontrol et. Eki kaldır düğmesi yalnızca bekleyen eki temizler.
+
+Kaynaklarda dosya adından sonraki sayı başlangıç satırıdır. Kaynak yoksa veya metin kesildiyse yanıtı belgeden doğrula. Eski dizini koru ve yeni dizin için farklı bir veritabanı yolu seç. Yeni dizinin durumunu ve örnek bir sorguyu doğruladıktan sonra profilini güncelle.
+
 ## İlk çalıştırma
 
 Python 3.11 veya üstünü ve Ollama'yı kur. Masaüstü arayüzü için Tkinter gerekir. PowerShell'de proje klasöründe çalıştır:

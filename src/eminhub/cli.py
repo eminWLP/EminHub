@@ -402,7 +402,7 @@ def main():
                 raise ValueError("--index-db and --embedding-model must be set together")
             launch(provider, args.model, args.memory_db, args.route_config,
                    args.index_db, args.embedding_model, args.auto_memory, args.searx_url,
-                   args.session, args.stream, args.language or "en")
+                 args.session, args.stream, args.language or "en", profile_path=args.profile)
         else:
             if args.auto_memory and not args.memory_db:
                 raise ValueError("--auto-memory requires --memory-db")

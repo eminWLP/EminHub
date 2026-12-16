@@ -18,6 +18,31 @@ class Provider:
 
 
 class GuiSmokeTests(unittest.TestCase):
+    def test_profile_and_shortcuts_at_windows_scaling_levels(self):
+        observations = []
+
+        def inspect(root):
+            try:
+                for factor in (1.25, 1.5):
+                    root.tk.call("tk", "scaling", factor * 96 / 72)
+                    root.geometry("960x720")
+                    root.update_idletasks()
+                    observations.append((root.title(), all(root.bind(key) for key in
+                        ("<Control-s>", "<Control-o>", "<Control-n>", "<Control-l>", "<Escape>"))))
+            finally:
+                for callback in root.tk.call("after", "info"):
+                    root.after_cancel(callback)
+                root.destroy()
+
+        with patch.object(tk.Tk, "mainloop", inspect):
+            try:
+                launch(Provider(), language="tr", stream=True, profile_path="demo.json")
+            except tk.TclError as exc:
+                if "display" in str(exc):
+                    self.skipTest(str(exc))
+                raise
+        self.assertEqual(observations, [("EminHub · Profil · demo.json", True)] * 2)
+
     def tearDown(self):
         # Release Tk objects on the thread that created the interpreter.
         gc.collect()

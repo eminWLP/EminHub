@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 - 2026-12-16
+
+- Added source locations, truncation warnings, removable attachments and desktop shortcuts.
+- Added bilingual retrieval cases, latency percentiles and false-hit counts.
+- Protected rollback against concurrent edits and limited MCP search inputs.
+- Filtered remote Ollama models and bound semantic indexes to model digests.
+- Rebuild legacy indexes at a new location. Keep the original until verified.
 
 - Added Windows installation, update and SHA-256 package integrity checks.
 - Added live Ollama smoke checks and retrieval comparison benchmarks.

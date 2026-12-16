@@ -79,14 +79,14 @@ from .checkpoint import create_checkpoint, restore_proposals
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
            index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
-           session=None, stream=False, language="en"):
+           session=None, stream=False, language="en", profile_path=None):
     tr = translator(language)
     router = Router.load(route_config) if route_config else None
     session_guard = SessionGuard(session) if session else None
     restored = load_session(session, provider) if session and Path(session).exists() else None
     notes = Memory(memory_db) if memory_db else None
     root = tk.Tk()
-    root.title("EminHub")
+    root.title("EminHub" + (" · " + tr("Profile") + " · " + Path(profile_path).name if profile_path else ""))
     root.geometry("850x620")
     root.minsize(480, 360)
     menu = tk.Menu(root)
@@ -220,8 +220,15 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         state["models"] = models or []
         status.set(error or tr("Ready" if models else "No local models found"))
         selector["values"] = models or []
-        if model.get() not in (models or []):
-            model.set(models[0] if models else "")
+        from .ollama import installed_model_name
+        preferred = model.get() or initial_model
+        selected = installed_model_name(preferred, models or [])
+        if preferred and not selected:
+            model.set("")
+            if models:
+                status.set(tr("Model unavailable") + " · " + preferred)
+        else:
+            model.set(selected or (models[0] if models else ""))
 
     def refresh_models():
         if state["busy"]:
@@ -303,16 +310,18 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                 stop_button.configure(state="disabled")
             status.set(tr("Ready" if not error and not result[1] else
                        "Session save failed" if not error else "Request failed"))
+            if error == "Response stopped":
+                status.set(tr("Response stopped"))
             if error and state["attachment"] is None:
                 set_attachment(original_attachment)
                 if not entry.get():
                     entry.insert(0, msg)
             if stream:
-                append("Error: " + error if error else "")
+                append(tr(error) if error == "Response stopped" else ("Error: " + error if error else ""))
             else:
                 append("Error: " + error if error else "EminHub: " + result[0])
             if not error and result[1]:
-                messagebox.showerror("Session save failed", result[1], parent=root)
+                messagebox.showerror(tr("Session save failed"), result[1], parent=root)
         def show_chunk(part):
             log.configure(state="normal")
             log.insert("end", part)
@@ -337,7 +346,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             try:
                 session_guard.save(empty)
             except (OSError, ValueError) as exc:
-                messagebox.showerror("Session save failed", str(exc), parent=root)
+                messagebox.showerror(tr("Session save failed"), str(exc), parent=root)
                 return
         state["chat"] = empty
         state["dirty"] = False
@@ -377,12 +386,12 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         assistant = ResearchAssistant(provider, model.get(), workspace, notes, semantic,
                                       Searx(searx_url) if searx_url else None)
         state["busy"] = True
-        status.set("Preparing research plan")
+        status.set(tr("Preparing research plan"))
 
         def planned(steps, error):
             state["busy"] = False
             if error:
-                status.set("Research plan failed")
+                status.set(tr("Research plan failed"))
                 messagebox.showerror(tr("Research failed"), error, parent=root)
                 return
             preview = tk.Toplevel(root)
@@ -399,11 +408,11 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                     return
                 preview.destroy()
                 state["busy"] = True
-                status.set("Reading approved sources")
+                status.set(tr("Reading approved sources"))
 
                 def finished(result, failure):
                     state["busy"] = False
-                    status.set("Ready" if not failure else "Research failed")
+                    status.set(tr("Ready" if not failure else "Research failed"))
                     if failure:
                         messagebox.showerror(tr("Research failed"), failure, parent=root)
                     else:
@@ -493,7 +502,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         def finished(report, error):
             state["busy"] = False
             progress_window.destroy()
-            status.set(tr("Index failed") if error else tr("Index updated"))
+            status.set(tr("Index failed" if error else "Index stopped" if report.get("cancelled")
+                          else "Index incomplete" if not report.get("complete") else "Index updated"))
             if error:
                 messagebox.showerror(tr("Index failed"), error, parent=root)
             else:
