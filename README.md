@@ -82,6 +82,17 @@ In chat, use `/remember TEXT` to save a note, `/recall QUERY` to search,
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
+## Portable Python archive
+
+Build and run the archive with Python 3.11 or newer. Tkinter is required for
+the desktop interface and Ollama is required for inference.
+
+```powershell
+python scripts/build_zipapp.py --output dist/eminhub.pyz
+python dist/eminhub.pyz --help
+python dist/eminhub.pyz gui
+```
+
 See [MCP connection](docs/MCP.md) for client configuration.
 
 ## Local model routing
