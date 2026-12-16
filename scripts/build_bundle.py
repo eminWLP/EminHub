@@ -1,5 +1,7 @@
 """Build a Windows portable bundle requiring an installed Python runtime."""
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import tempfile
 import zipfile
@@ -56,10 +58,14 @@ def bundle(destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         archive = build(Path(folder) / "eminhub.pyz")
+        files = {"eminhub.pyz": archive.read_bytes(),
+                 "start.cmd": LAUNCHER.replace("\n", "\r\n").encode("utf-8"),
+                 "install.ps1": Path(__file__).with_name("install.ps1").read_bytes()}
+        manifest = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
         with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as package:
-            package.write(archive, "eminhub.pyz")
-            package.writestr("start.cmd", LAUNCHER.replace("\n", "\r\n"))
-            package.write(Path(__file__).with_name("install.ps1"), "install.ps1")
+            for name, data in files.items():
+                package.writestr(name, data)
+            package.writestr("checksums.json", json.dumps(manifest, indent=2))
             package.writestr("README.txt", GUIDE)
     return destination
 

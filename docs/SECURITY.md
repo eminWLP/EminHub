@@ -36,3 +36,9 @@ the check and the operating system call. Avoid selecting a workspace that an
 untrusted local process can alter concurrently. This limitation is not solved
 by the content hash check alone.
 Windows device names and components ending in a dot or space are rejected.
+# Distribution integrity
+
+The Windows ZIP includes SHA-256 checksums for the application archive, launcher
+and installer. The installer checks these before copying files. The manifest
+is unsigned and cannot establish publisher authenticity. Obtain packages from
+the trusted GitHub Actions run and verify the source before executing scripts.

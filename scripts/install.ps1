@@ -12,6 +12,25 @@ if (!(Test-Path -LiteralPath $Archive -PathType Leaf) -or
     !(Test-Path -LiteralPath $Launcher -PathType Leaf)) {
     throw 'Extract the complete EminHub ZIP before installing.'
 }
+$ManifestPath = Join-Path $PSScriptRoot 'checksums.json'
+if (!(Test-Path -LiteralPath $ManifestPath -PathType Leaf)) { throw 'Missing checksum manifest.' }
+$Manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
+foreach ($Name in @('eminhub.pyz', 'start.cmd', 'install.ps1')) {
+    $Expected = $Manifest.$Name
+    $File = Join-Path $PSScriptRoot $Name
+    if ($Expected -notmatch '^[0-9a-fA-F]{64}$' -or !(Test-Path -LiteralPath $File -PathType Leaf)) {
+        throw "Invalid checksum entry: $Name"
+    }
+    $Hasher = [Security.Cryptography.SHA256]::Create()
+    $Stream = [IO.File]::OpenRead($File)
+    try {
+        $Actual = [BitConverter]::ToString($Hasher.ComputeHash($Stream)).Replace('-', '')
+    } finally {
+        $Stream.Dispose()
+        $Hasher.Dispose()
+    }
+    if ($Actual -ne $Expected) { throw "Checksum mismatch: $Name" }
+}
 $Python = Get-Command py -ErrorAction SilentlyContinue
 $PythonArgs = @('-3')
 if ($PythonPath) {
