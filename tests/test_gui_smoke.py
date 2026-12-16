@@ -22,6 +22,52 @@ class GuiSmokeTests(unittest.TestCase):
         # Release Tk objects on the thread that created the interpreter.
         gc.collect()
 
+    def test_unsaved_chat_is_preserved_when_new_chat_declined(self):
+        class ChatProvider(Provider):
+            def chat(self, model, messages):
+                return "answer"
+
+        original = tk.Tk.mainloop
+        errors = []
+        def widgets(root, cls):
+            found = []
+            for child in root.winfo_children():
+                if isinstance(child, cls):
+                    found.append(child)
+                found.extend(widgets(child, cls))
+            return found
+
+        def short_mainloop(root):
+            def send():
+                try:
+                    next(w for w in widgets(root, ttk.Entry) if type(w) is ttk.Entry).insert(0, "hello")
+                    next(b for b in widgets(root, ttk.Button) if b.cget("text") == "Send").invoke()
+                except Exception as exc:
+                    errors.append(exc)
+                    root.quit()
+            def discard():
+                try:
+                    next(b for b in widgets(root, ttk.Button) if b.cget("text") == "New chat").invoke()
+                except Exception as exc:
+                    errors.append(exc)
+                finally:
+                    root.quit()
+            root.after(100, send)
+            root.after(500, discard)
+            original(root)
+            for callback in root.tk.call("after", "info"):
+                root.after_cancel(callback)
+            root.destroy()
+
+        try:
+            with (patch.object(tk.Tk, "mainloop", short_mainloop),
+                  patch.object(messagebox, "askyesno", return_value=False) as confirm):
+                launch(ChatProvider())
+        except tk.TclError:
+            self.skipTest("No desktop display available")
+        self.assertEqual(errors, [])
+        self.assertTrue(confirm.called)
+
     def test_toolbar_wraps_when_window_shrinks(self):
         from eminhub.gui import flow_button
         try:

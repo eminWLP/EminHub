@@ -1,6 +1,8 @@
 """Desktop interface labels."""
 
 TR = {
+    "Discard this unsaved chat?": "Kaydedilmemiş sohbet silinsin mi?",
+    "Close while a request is running?": "İstek sürerken pencere kapatılsın mı?",
     "Model details": "Model ayrıntıları",
     "Find sessions": "Sohbetleri ara", "Select session directory": "Sohbet klasörünü seç",
     "Search results are limited": "Arama sonuçları sınırlandırıldı",

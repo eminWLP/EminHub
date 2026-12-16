@@ -117,7 +117,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     controls.pack(fill="x", pady=8)
     file_controls = ttk.Frame(frame)
     file_controls.pack(fill="x")
-    state = {"chat": None, "busy": False, "attachment": None, "models": []}
+    state = {"chat": None, "busy": False, "attachment": None, "models": [], "dirty": False}
 
     def export_backup():
         if state["busy"] or not (state["chat"] or notes):
@@ -283,6 +283,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
         def done(result, error):
             state["busy"] = False
+            if not error:
+                state["dirty"] = not session or bool(result[1])
             if stream:
                 stop_button.configure(state="disabled")
             status.set(tr("Ready" if not error and not result[1] else
@@ -309,6 +311,9 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     def clear():
         if state["busy"]:
             return
+        if not session and state["dirty"] and not messagebox.askyesno(
+                tr("Approve"), tr("Discard this unsaved chat?"), parent=root):
+            return
         if session and state["chat"] and state["chat"].messages:
             if not messagebox.askyesno(tr("Approve"), tr("Replace the saved session with an empty chat?"), parent=root):
                 return
@@ -320,6 +325,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                 messagebox.showerror("Session save failed", str(exc), parent=root)
                 return
         state["chat"] = empty
+        state["dirty"] = False
         state["attachment"] = None
         status.set(tr("Ready"))
         log.configure(state="normal")
@@ -660,6 +666,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                     session_guard.save(state["chat"])
                 else:
                     save_session(filename, state["chat"])
+                state["dirty"] = False
             except (OSError, ValueError) as exc:
                 messagebox.showerror("Save failed", str(exc))
 
@@ -671,6 +678,9 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             return
         try:
             restored = load_session(filename, provider)
+            if state["dirty"] and not messagebox.askyesno(
+                    tr("Approve"), tr("Discard this unsaved chat?"), parent=root):
+                return
             if session:
                 if not messagebox.askyesno(tr("Approve"), tr("Replace the autosaved session with this chat?"), parent=root):
                     return
@@ -679,6 +689,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             messagebox.showerror("Load failed", str(exc))
             return
         state["chat"] = restored
+        state["dirty"] = False
         model.set(restored.model)
         log.configure(state="normal")
         log.delete("1.0", "end")
@@ -778,6 +789,17 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     flow_button(file_controls, text=tr("Set startup profile"), command=lambda: save_settings(True))
     ttk.Label(frame, textvariable=status).pack(anchor="w")
     entry.bind("<Return>", lambda event: send())
+
+    def close():
+        if state["busy"]:
+            if not messagebox.askyesno(tr("Approve"), tr("Close while a request is running?"), parent=root):
+                return
+            stop_stream.set()
+        if state["dirty"] and not messagebox.askyesno(tr("Approve"), tr("Discard this unsaved chat?"), parent=root):
+            return
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close)
     refresh_models()
     root.mainloop()
 
