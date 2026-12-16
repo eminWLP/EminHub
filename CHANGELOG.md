@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-12-16
 
 - Added reviewed local SearxNG search and optional automatic note context.
 - Added structured research plans, index coverage reporting and source labels.
@@ -13,6 +13,10 @@
   save failures and environment diagnostics.
 - Rejected Windows device names and ambiguous trailing dots or spaces in
   workspace paths.
+- Added ranked workspace search, file listing and reviewed research integration.
+- Added startup profiles, multiple file attachments and source file support.
+- Added optional streaming responses in the terminal and desktop.
+- Added Windows test automation for Python 3.11, 3.12 and 3.13.
 
 ## 0.2.0 — 2026-12-16
 

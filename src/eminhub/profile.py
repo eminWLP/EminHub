@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 FIELDS = {"model", "memory_db", "route_config", "index_db", "embedding_model",
-          "auto_memory", "searx_url", "session", "root"}
+          "auto_memory", "searx_url", "session", "root", "stream"}
 
 
 def load_profile(path):
@@ -15,9 +15,9 @@ def load_profile(path):
     if not isinstance(data, dict) or set(data) - FIELDS:
         raise ValueError("Unknown profile settings")
     for key, value in data.items():
-        if key == "auto_memory":
+        if key in ("auto_memory", "stream"):
             if type(value) is not bool:
-                raise ValueError("auto_memory must be a boolean")
+                raise ValueError(key + " must be a boolean")
         elif not isinstance(value, str) or not value.strip() or len(value) > 4096:
             raise ValueError("Invalid profile setting: " + key)
     return data

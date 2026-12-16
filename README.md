@@ -162,7 +162,7 @@ See [MCP connection](docs/MCP.md) for client configuration.
 For repeatable startup, pass `--profile docs/profile.example.json` to
 `eminhub chat` or `eminhub gui`. Copy the example to a private location and
 set your installed model. Profiles may contain model, memory_db, route_config,
-index_db, embedding_model, auto_memory, searx_url, session and root settings.
+index_db, embedding_model, auto_memory, searx_url, session, root and stream settings.
 Only options supported by the selected command are used. Explicit command
 line values take precedence. Keep private paths and settings out of Git.
 
