@@ -184,6 +184,9 @@ class SemanticIndex:
                         stopped = True
                         break
                     vectors.extend(self.provider.embed(self.model, [piece for _, piece in pieces[start:start + 8]]))
+                if cancelled and cancelled():
+                    complete = False
+                    stopped = True
                 if stopped:
                     break
                 if len(vectors) != len(pieces):
