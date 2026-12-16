@@ -42,3 +42,15 @@ The Windows ZIP includes SHA-256 checksums for the application archive, launcher
 and installer. The installer checks these before copying files. The manifest
 is unsigned and cannot establish publisher authenticity. Obtain packages from
 the trusted GitHub Actions run and verify the source before executing scripts.
+# Workspace and session concurrency
+
+On Windows, reviewed writes hold directory handles without delete sharing and
+verify their final paths. Reads verify the opened file handle path. The app
+also checks source hashes before writing. These checks reduce path substitution
+risks. Other processes can still modify a file between the final hash check
+and replacement. Non-Windows directory locking is not implemented.
+
+Autosave detects changes to the saved session before replacing it. This is an
+optimistic check and does not provide a cross-process transaction. Keep backups
+for important conversations and workspace files.
+

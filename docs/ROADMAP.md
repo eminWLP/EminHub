@@ -26,11 +26,16 @@
 - Reviewed batch suggestions and desktop note backup management
 - Local startup profiles and Turkish main window labels
 - Windows ZIP bundle and automated Windows Python test matrix
+- Windows installer with checksum verification and installation/update tests
+- Live Ollama verification command and desktop action
+- Reviewed batch rollback for unchanged existing files
+- Windows handle path checks and directory locks during reviewed writes
+- Autosave conflict detection and synthetic Turkish retrieval benchmarks
 
 ## Work remaining
 
 - Compare implementation with the full project specification.
-- Harden filesystem access against concurrent path changes and Windows junctions.
+- Continue testing filesystem access against concurrent path changes and junctions.
 - Evaluate semantic ranking quality against real user data.
 - Define additional approved tool workflows against the specification.
 - Validate actual Ollama inference on Windows; desktop smoke flows use a fake provider.
