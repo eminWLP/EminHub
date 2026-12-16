@@ -73,6 +73,12 @@ def main():
     files = commands.add_parser("files", help="List eligible workspace files")
     files.add_argument("--root", required=True)
     files.add_argument("--limit", type=int, default=100)
+    session_command = commands.add_parser("session", help="Inspect or export saved conversations")
+    session_actions = session_command.add_subparsers(dest="action", required=True)
+    session_actions.add_parser("inspect").add_argument("path")
+    export = session_actions.add_parser("export")
+    export.add_argument("path")
+    export.add_argument("--output", required=True)
     edit = commands.add_parser("edit", help="Review and apply a workspace text change")
     edit.add_argument("--root", required=True)
     edit.add_argument("--path", required=True, help="Relative destination within the workspace")
@@ -99,6 +105,15 @@ def main():
     actions.add_parser("import").add_argument("path")
     args = parser.parse_args()
     try:
+        if args.command == "session":
+            from .session import load_session, export_markdown
+            if args.action == "inspect":
+                chat = load_session(args.path, None)
+                print(json.dumps({"model": chat.model, "messages": len(chat.messages)}, indent=2))
+            else:
+                export_markdown(args.path, args.output)
+                print("Exported:", args.output)
+            return
         if args.command in ("chat", "gui"):
             apply_profile(args)
         if args.command == "memory":

@@ -51,3 +51,14 @@ def load_session(path, provider):
     chat = Chat(model, provider)
     chat.messages = [{"role": m["role"], "content": m["content"]} for m in messages]
     return chat
+
+
+def export_markdown(source, destination):
+    """Export a validated session to a new Markdown file."""
+    chat = load_session(source, None)
+    content = ["# EminHub conversation", "", "Model: " + chat.model, ""]
+    for message in chat.messages:
+        content.extend(["## " + message["role"].title(), "", message["content"], ""])
+    # Exclusive creation avoids overwriting an existing document or the session.
+    with Path(destination).open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write("\n".join(content))

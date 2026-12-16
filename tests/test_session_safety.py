@@ -4,10 +4,23 @@ import unittest
 from unittest.mock import patch
 
 from eminhub.chat import Chat
-from eminhub.session import save_session, load_session
+from eminhub.session import save_session, load_session, export_markdown
 
 
 class SessionSafetyTests(unittest.TestCase):
+    def test_markdown_export_preserves_existing_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "chat.json"
+            output = Path(folder) / "chat.md"
+            chat = Chat("local", object())
+            chat.messages = [{"role": "user", "content": "Hello"},
+                             {"role": "assistant", "content": "Answer"}]
+            save_session(source, chat)
+            export_markdown(source, output)
+            self.assertIn("## Assistant\n\nAnswer", output.read_text(encoding="utf-8"))
+            with self.assertRaises(FileExistsError):
+                export_markdown(source, output)
+
     def test_save_rejects_sessions_that_cannot_be_loaded(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "session.json"

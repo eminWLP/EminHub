@@ -93,6 +93,9 @@ Use `eminhub gui --session C:\Private\eminhub-desktop.json` to restore a
 conversation on launch and save after each successful answer. New chat clears
 that session file. Loading another chat also updates the configured autosave
 file. It contains the full conversation as plain text.
+Use `eminhub session inspect chat.json` to view session metadata or
+`eminhub session export chat.json --output chat.md` to create a Markdown copy.
+Export requires a new output filename.
 Changing the selected model in the desktop interface keeps the current
 conversation. Use New chat to clear its history.
 
