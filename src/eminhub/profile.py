@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 FIELDS = {"model", "memory_db", "route_config", "index_db", "embedding_model",
-          "auto_memory", "searx_url", "session", "root", "stream"}
+          "auto_memory", "searx_url", "session", "root", "stream", "language"}
 
 
 def load_profile(path):
@@ -20,6 +20,8 @@ def load_profile(path):
                 raise ValueError(key + " must be a boolean")
         elif not isinstance(value, str) or not value.strip() or len(value) > 4096:
             raise ValueError("Invalid profile setting: " + key)
+    if "language" in data and data["language"] not in ("en", "tr"):
+        raise ValueError("Unsupported language")
     return data
 
 

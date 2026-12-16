@@ -36,6 +36,7 @@ def main():
     commands.choices["gui"].add_argument("--memory-db", help="Enable local notes")
     commands.choices["gui"].add_argument("--session", help="Resume and autosave desktop chat at this JSON path")
     commands.choices["gui"].add_argument("--stream", action="store_true", help="Display replies as they arrive")
+    commands.choices["gui"].add_argument("--language", choices=("en", "tr"), help="Desktop interface language")
     commands.choices["gui"].add_argument("--auto-memory", action="store_true", help="Attach relevant notes to each message")
     commands.choices["gui"].add_argument("--route-config", help="Route messages using a local JSON model map")
     commands.choices["gui"].add_argument("--index-db", help="Optional local semantic index for research")
@@ -223,7 +224,7 @@ def main():
                 raise ValueError("--index-db and --embedding-model must be set together")
             launch(provider, args.model, args.memory_db, args.route_config,
                    args.index_db, args.embedding_model, args.auto_memory, args.searx_url,
-                   args.session, args.stream)
+                   args.session, args.stream, args.language or "en")
         else:
             if args.auto_memory and not args.memory_db:
                 raise ValueError("--auto-memory requires --memory-db")

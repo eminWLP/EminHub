@@ -16,10 +16,12 @@ from .searx import Searx
 import json
 from .session import save_session, load_session
 from .workspace import Workspace
+from .locale import translator
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
            index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
-           session=None, stream=False):
+           session=None, stream=False, language="en"):
+    tr = translator(language)
     router = Router.load(route_config) if route_config else None
     restored = load_session(session, provider) if session and Path(session).exists() else None
     notes = Memory(memory_db) if memory_db else None
@@ -30,11 +32,11 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     frame.pack(fill="both", expand=True)
     bar = ttk.Frame(frame)
     bar.pack(fill="x")
-    ttk.Label(bar, text="Model").pack(side="left")
+    ttk.Label(bar, text=tr("Model")).pack(side="left")
     model = tk.StringVar(value=initial_model or "")
     selector = ttk.Combobox(bar, textvariable=model, state="readonly", width=32)
     selector.pack(side="left", padx=8)
-    status = tk.StringVar(value="Loading models")
+    status = tk.StringVar(value=tr("Loading models"))
     transcript = ttk.Frame(frame)
     transcript.pack(fill="both", expand=True, pady=10)
     log = tk.Text(transcript, state="disabled", wrap="word")
@@ -94,7 +96,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
     def loaded(models, error):
         state["models"] = models or []
-        status.set(error or ("Ready" if models else "No local models found"))
+        status.set(error or tr("Ready" if models else "No local models found"))
         selector["values"] = models or []
         if model.get() not in (models or []):
             model.set(models[0] if models else "")
@@ -102,10 +104,10 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     def refresh_models():
         if state["busy"]:
             return
-        status.set("Loading models")
+        status.set(tr("Loading models"))
         background(provider.models, loaded)
 
-    ttk.Button(bar, text="Refresh models", command=refresh_models).pack(side="left")
+    ttk.Button(bar, text=tr("Refresh models"), command=refresh_models).pack(side="left")
 
     def send():
         msg = entry.get().strip()
@@ -138,7 +140,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             stop_button.configure(state="normal")
         entry.delete(0, "end")
         append("You: " + msg)
-        status.set("Generating")
+        status.set(tr("Generating"))
         def work(emit=None):
             def receive(part):
                 if stop_stream.is_set():
@@ -158,8 +160,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             state["busy"] = False
             if stream:
                 stop_button.configure(state="disabled")
-            status.set("Ready" if not error and not result[1] else
-                       "Session save failed" if not error else "Request failed")
+            status.set(tr("Ready" if not error and not result[1] else
+                       "Session save failed" if not error else "Request failed"))
             if error and state["attachment"] is None:
                 state["attachment"] = original_attachment
                 entry.insert(0, msg)
@@ -191,16 +193,16 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                 return
         state["chat"] = empty
         state["attachment"] = None
-        status.set("Ready")
+        status.set(tr("Ready"))
         log.configure(state="normal")
         log.delete("1.0", "end")
         log.configure(state="disabled")
 
-    ttk.Button(controls, text="Send", command=send).pack(side="left")
+    ttk.Button(controls, text=tr("Send"), command=send).pack(side="left")
     if stream:
-        stop_button = ttk.Button(controls, text="Stop", state="disabled", command=stop_stream.set)
+        stop_button = ttk.Button(controls, text=tr("Stop"), state="disabled", command=stop_stream.set)
         stop_button.pack(side="left", padx=8)
-    ttk.Button(controls, text="New chat", command=clear).pack(side="left", padx=8)
+    ttk.Button(controls, text=tr("New chat"), command=clear).pack(side="left", padx=8)
 
     def research():
         if state["busy"] or not model.get():
@@ -266,7 +268,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             ttk.Button(preview, text="Approve and answer", command=approve).pack()
         background(lambda: assistant.plan(question), planned)
 
-    ttk.Button(bar, text="Local research", command=research).pack(side="left", padx=8)
+    ttk.Button(bar, text=tr("Local research"), command=research).pack(side="left", padx=8)
 
     def build_index():
         if state["busy"] or not index_db or not embedding_model:
@@ -298,7 +300,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         background(index.build, finished)
 
     if index_db and embedding_model:
-        ttk.Button(bar, text="Build index", command=build_index).pack(side="left")
+        ttk.Button(bar, text=tr("Build index"), command=build_index).pack(side="left")
 
         def index_status():
             if state["busy"]:
@@ -324,7 +326,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
             background(index.status, finished)
 
-        ttk.Button(bar, text="Index status", command=index_status).pack(side="left")
+        ttk.Button(bar, text=tr("Index status"), command=index_status).pack(side="left")
 
     def save_note():
         content = simpledialog.askstring("Save note", "Note text", parent=root)
@@ -367,8 +369,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         ttk.Button(win, text="Attach shown notes", command=attach_notes).pack()
 
     if notes:
-        ttk.Button(controls, text="Save note", command=save_note).pack(side="left")
-        ttk.Button(controls, text="Find notes", command=find_notes).pack(side="left", padx=8)
+        ttk.Button(controls, text=tr("Save note"), command=save_note).pack(side="left")
+        ttk.Button(controls, text=tr("Find notes"), command=find_notes).pack(side="left", padx=8)
     def attach_file():
         from pathlib import Path
         if state["busy"]:
@@ -439,12 +441,12 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         for item in restored.messages:
             append(item["role"] + ": " + item["content"])
 
-    ttk.Button(file_controls, text="Workspace", command=lambda: workspace_dialog(
+    ttk.Button(file_controls, text=tr("Workspace"), command=lambda: workspace_dialog(
         provider, model.get(), background)).pack(side="left")
-    ttk.Button(file_controls, text="Attach file", command=attach_file).pack(side="left", padx=8)
-    ttk.Button(file_controls, text="Attach files", command=attach_files).pack(side="left")
-    ttk.Button(file_controls, text="Save chat", command=save_chat).pack(side="left", padx=8)
-    ttk.Button(file_controls, text="Load chat", command=load_chat).pack(side="left")
+    ttk.Button(file_controls, text=tr("Attach file"), command=attach_file).pack(side="left", padx=8)
+    ttk.Button(file_controls, text=tr("Attach files"), command=attach_files).pack(side="left")
+    ttk.Button(file_controls, text=tr("Save chat"), command=save_chat).pack(side="left", padx=8)
+    ttk.Button(file_controls, text=tr("Load chat"), command=load_chat).pack(side="left")
     ttk.Label(frame, textvariable=status).pack(anchor="w")
     entry.bind("<Return>", lambda event: send())
     refresh_models()

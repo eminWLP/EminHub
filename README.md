@@ -32,6 +32,8 @@ ollama list
 ```
 
 Use `ollama pull MODEL_NAME` if you need to download a model. Model downloads require an internet connection. Local inference uses your computer's resources.
+Use `eminhub gui --language tr` for Turkish main window controls. Some
+dialogs and error messages remain in English.
 The `doctor` command checks Python, Tkinter, Ollama and installed models. It
 can also check a selected directory with `doctor --root DIRECTORY`.
 
