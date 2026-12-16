@@ -1,0 +1,10 @@
+[
+  {"query":"Python Tkinter kurulum", "expected":["kurulum.md"]},
+  {"query":"checkpoint geri yükleme", "expected":["yedek.md"]},
+  {"query":"SQLite not JSON", "expected":["bellek.md"]},
+  {"query":"hibrit semantik gömme", "expected":["arama.md"]},
+  {"query":"gizli anahtar kullanıcı onayı", "expected":["guvenlik.md"]},
+  {"query":"sohbet dışında notlar nerede tutulur", "expected":["bellek.md"]},
+  {"query":"dosyaları önceki haline döndürme", "expected":["yedek.md"]},
+  {"query":"yerel modeli nasıl başlatırım", "expected":["kurulum.md"]}
+]
