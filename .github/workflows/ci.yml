@@ -26,3 +26,10 @@ jobs:
         run: python scripts/build_zipapp.py --output dist/eminhub.pyz
       - name: Check portable archive
         run: python -I dist/eminhub.pyz --help
+      - name: Upload portable archive
+        if: matrix.python == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eminhub-python-archive
+          path: dist/eminhub.pyz
+          retention-days: 7
