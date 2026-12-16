@@ -148,7 +148,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             try:
                 selected = router.select(msg, state["models"]).model
             except ValueError as exc:
-                messagebox.showerror("Routing failed", str(exc), parent=root)
+                messagebox.showerror(tr("Routing failed"), str(exc), parent=root)
                 return
             model.set(selected)
         if state["chat"] is None:
@@ -161,7 +161,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             try:
                 attachment = with_relevant_notes(notes, msg, attachment)
             except (OSError, ValueError, sqlite3.Error) as exc:
-                messagebox.showerror("Memory search failed", str(exc), parent=root)
+                messagebox.showerror(tr("Memory search failed"), str(exc), parent=root)
                 return
         state["attachment"] = None
         state["busy"] = True
@@ -246,7 +246,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         include_files = messagebox.askyesno(
             tr("Research sources"), tr("Include files from a selected workspace?"), parent=root)
         if not include_files and not (notes or searx_url):
-            messagebox.showinfo("No sources", "Configure notes or local web search, or select a workspace.", parent=root)
+            messagebox.showinfo(tr("No sources"), tr("Configure notes or local web search, or select a workspace."), parent=root)
             return
         folder = filedialog.askdirectory(title=tr("Select workspace for local research")) if include_files else None
         if include_files and not folder:
@@ -359,14 +359,14 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         try:
             index = SemanticIndex(Workspace(folder), index_db, provider, embedding_model)
         except (OSError, ValueError, sqlite3.Error) as exc:
-            messagebox.showerror("Index failed", str(exc), parent=root)
+            messagebox.showerror(tr("Index failed"), str(exc), parent=root)
             return
         state["busy"] = True
-        status.set("Building semantic index")
+        status.set(tr("Building semantic index"))
         cancel = threading.Event()
         progress_window = tk.Toplevel(root)
         progress_window.title(tr("Build index"))
-        progress_text = tk.StringVar(value="Preparing index")
+        progress_text = tk.StringVar(value=tr("Preparing index"))
         ttk.Label(progress_window, textvariable=progress_text).pack(padx=20, pady=12)
         ttk.Button(progress_window, text=tr("Stop"), command=cancel.set).pack(pady=8)
         progress_window.protocol("WM_DELETE_WINDOW", cancel.set)
@@ -377,11 +377,11 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         def finished(report, error):
             state["busy"] = False
             progress_window.destroy()
-            status.set("Index failed" if error else "Index updated")
+            status.set(tr("Index failed") if error else tr("Index updated"))
             if error:
-                messagebox.showerror("Index failed", error, parent=root)
+                messagebox.showerror(tr("Index failed"), error, parent=root)
             else:
-                messagebox.showinfo("Index report", json.dumps(report, indent=2), parent=root)
+                messagebox.showinfo(tr("Index report"), json.dumps(report, indent=2), parent=root)
 
         background(lambda emit: index.build(progress=emit, cancelled=cancel.is_set), finished, progress)
 
@@ -391,24 +391,24 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         def index_status():
             if state["busy"]:
                 return
-            folder = filedialog.askdirectory(title="Select indexed workspace")
+            folder = filedialog.askdirectory(title=tr("Select indexed workspace"))
             if not folder:
                 return
             try:
                 index = SemanticIndex(Workspace(folder), index_db, provider, embedding_model, create=False)
             except (OSError, ValueError, sqlite3.Error) as exc:
-                messagebox.showerror("Index failed", str(exc), parent=root)
+                messagebox.showerror(tr("Index failed"), str(exc), parent=root)
                 return
             state["busy"] = True
-            status.set("Checking index")
+            status.set(tr("Checking index"))
 
             def finished(report, error):
                 state["busy"] = False
-                status.set("Index check failed" if error else "Ready")
+                status.set(tr("Index check failed") if error else "Ready")
                 if error:
-                    messagebox.showerror("Index failed", error, parent=root)
+                    messagebox.showerror(tr("Index failed"), error, parent=root)
                 else:
-                    messagebox.showinfo("Index status", json.dumps(report, indent=2), parent=root)
+                    messagebox.showinfo(tr("Index status"), json.dumps(report, indent=2), parent=root)
 
             background(index.status, finished)
 
@@ -436,7 +436,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             messagebox.showerror("Search failed", str(exc), parent=root)
             return
         win = tk.Toplevel(root)
-        win.title("Local notes")
+        win.title(tr("Local notes"))
         choices = tk.Listbox(win, height=6, exportselection=False)
         choices.pack(fill="x")
         display = tk.Text(win, width=70, height=18, wrap="word")
@@ -466,7 +466,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             if state["busy"] or not selected:
                 return
             if state["attachment"] is not None:
-                if not messagebox.askyesno("Replace attachment", "Replace the pending attachment with these notes?", parent=win):
+                if not messagebox.askyesno(tr("Replace attachment"), tr("Replace the pending attachment with these notes?"), parent=win):
                     return
             state["attachment"] = {"notes": compact_notes([matches[selected[0]]])}
             status.set("Notes attached to next message")
@@ -482,7 +482,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             try:
                 notes.remove(note["id"])
             except (OSError, sqlite3.Error) as exc:
-                messagebox.showerror("Delete failed", str(exc), parent=win)
+                messagebox.showerror(tr("Delete failed"), str(exc), parent=win)
                 return
             matches.pop(selected[0])
             populate()
@@ -497,14 +497,14 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
         def restore_notes():
             filename = filedialog.askopenfilename(parent=win, filetypes=[("JSON", "*.json")])
-            if filename and messagebox.askyesno(tr("Approve"), "Import notes from this backup?", parent=win):
+            if filename and messagebox.askyesno(tr("Approve"), tr("Import notes from this backup?"), parent=win):
                 try:
                     count = notes.import_file(filename)
                     matches[:] = notes.retrieve(query) if query.strip() else notes.search()
                     populate()
                     status.set("Imported notes: " + str(count))
                 except (OSError, ValueError, sqlite3.Error) as exc:
-                    messagebox.showerror("Import failed", str(exc), parent=win)
+                    messagebox.showerror(tr("Import failed"), str(exc), parent=win)
 
         actions = ttk.Frame(win)
         actions.pack(fill="x")
@@ -749,7 +749,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
                 messagebox.showinfo(tr("Applied"), tr("File updated"), parent=win)
             except (OSError, ValueError) as exc:
                 messagebox.showerror("Apply failed", str(exc), parent=preview)
-        ttk.Button(preview, text="Approve and apply", command=apply).pack()
+        ttk.Button(preview, text=tr("Approve and apply"), command=apply).pack()
     def review():
         try:
             proposal = workspace.propose(path.get(), editor.get("1.0", "end-1c"))
@@ -769,11 +769,11 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
         try:
             workspace.path(relative)
         except (OSError, ValueError) as exc:
-            messagebox.showerror("Invalid path", str(exc), parent=win)
+            messagebox.showerror(tr("Invalid path"), str(exc), parent=win)
             return
         pending = tk.Toplevel(win)
-        pending.title("Generating suggestion")
-        ttk.Label(pending, text="Waiting for local model...").pack(padx=24, pady=20)
+        pending.title(tr("Generating suggestion"))
+        ttk.Label(pending, text=tr("Waiting for local model...")).pack(padx=24, pady=20)
 
         def finished(proposal, error):
             if pending.winfo_exists():
@@ -781,7 +781,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
             if not win.winfo_exists():
                 return
             if error:
-                messagebox.showerror("Suggestion failed", error, parent=win)
+                messagebox.showerror(tr("Suggestion failed"), error, parent=win)
             else:
                 show_preview(proposal)
 
@@ -799,14 +799,14 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
             if not isinstance(paths, list) or any(not isinstance(p, str) for p in paths):
                 raise ValueError("Expected a list of paths")
         except ValueError as exc:
-            messagebox.showerror("Invalid paths", str(exc), parent=win)
+            messagebox.showerror(tr("Invalid paths"), str(exc), parent=win)
             return
         instruction = simpledialog.askstring(tr("Batch suggestion"), tr("Describe the change"), parent=win)
         if not instruction:
             return
         pending = tk.Toplevel(win)
-        pending.title("Generating suggestions")
-        ttk.Label(pending, text="Waiting for local model...").pack(padx=24, pady=20)
+        pending.title(tr("Generating suggestions"))
+        ttk.Label(pending, text=tr("Waiting for local model...")).pack(padx=24, pady=20)
 
         def finished(proposals, error):
             if pending.winfo_exists():
@@ -814,10 +814,10 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
             if not win.winfo_exists():
                 return
             if error:
-                messagebox.showerror("Suggestion failed", error, parent=win)
+                messagebox.showerror(tr("Suggestion failed"), error, parent=win)
                 return
             preview = tk.Toplevel(win)
-            preview.title("Review batch")
+            preview.title(tr("Review batch"))
             display = text_view(preview, readonly=True, width=90, height=25)
             set_view_text(display, "\n".join(p.diff or ("No changes: " + p.relative) for p in proposals),
                           readonly=True)
@@ -831,9 +831,9 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
                     messagebox.showerror("Apply failed", str(exc), parent=preview)
                     return
                 preview.destroy()
-                messagebox.showinfo("Applied", "\n".join(applied) or "No changes", parent=win)
+                messagebox.showinfo("Applied", "\n".join(applied) or tr("No changes"), parent=win)
 
-            ttk.Button(preview, text="Approve and apply", command=apply).pack()
+            ttk.Button(preview, text=tr("Approve and apply"), command=apply).pack()
 
         background(lambda: propose_batch(workspace, provider, model, paths, instruction), finished)
 
@@ -846,7 +846,7 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
     def backup_file():
         relative = path.get().strip()
         if not relative:
-            messagebox.showerror(tr("Read failed"), "Select a file first", parent=win)
+            messagebox.showerror(tr("Read failed"), tr("Select a file first"), parent=win)
             return
         destination = filedialog.asksaveasfilename(defaultextension=".json", parent=win)
         if not destination:

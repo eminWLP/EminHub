@@ -1,6 +1,21 @@
 """Desktop interface labels."""
 
 TR = {
+    "Routing failed": "Model seçimi başarısız", "Memory search failed": "Not araması başarısız",
+    "No sources": "Kaynak yok", "Configure notes or local web search, or select a workspace.": "Notları veya yerel web aramasını yapılandır ya da çalışma alanı seç.",
+    "Index failed": "Dizin işlemi başarısız", "Index report": "Dizin raporu", "Index status": "Dizin durumu",
+    "Select indexed workspace": "Dizinlenen çalışma alanını seç", "Preparing index": "Dizin hazırlanıyor",
+    "Building semantic index": "Anlamsal dizin oluşturuluyor", "Index updated": "Dizin güncellendi",
+    "Checking index": "Dizin denetleniyor", "Index check failed": "Dizin denetimi başarısız",
+    "Local notes": "Yerel notlar", "Replace attachment": "Eki değiştir",
+    "Replace the pending attachment with these notes?": "Bekleyen ek bu notlarla değiştirilsin mi?",
+    "Delete failed": "Silinemedi", "Import failed": "İçe aktarılamadı",
+    "Import notes from this backup?": "Notlar bu yedekten içe aktarılsın mı?",
+    "Invalid path": "Geçersiz yol", "Invalid paths": "Geçersiz yollar",
+    "Generating suggestion": "Öneri hazırlanıyor", "Generating suggestions": "Öneriler hazırlanıyor",
+    "Waiting for local model...": "Yerel model bekleniyor...", "Suggestion failed": "Öneri oluşturulamadı",
+    "Review batch": "Toplu değişiklikleri incele", "Approve and apply": "Onayla ve uygula",
+    "Select a file first": "Önce bir dosya seç", "No changes": "Değişiklik yok",
     "Model verification": "Model doğrulama", "Run local model checks?": "Yerel model testleri çalıştırılsın mı?",
     "Passed": "Başarılı", "model_list": "Model listesi", "chat": "Sohbet",
     "stream": "Akış", "structured": "Yapılandırılmış yanıt",
