@@ -10,7 +10,7 @@ from .routing import Router
 from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
 from .suggest import suggest
-from .context import with_relevant_notes
+from .context import compact_notes, with_relevant_notes
 from .searx import Searx
 import json
 from .session import save_session, load_session
@@ -254,7 +254,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             if state["attachment"] is not None:
                 if not messagebox.askyesno("Replace attachment", "Replace the pending attachment with these notes?", parent=win):
                     return
-            state["attachment"] = {"notes": matches}
+            state["attachment"] = {"notes": compact_notes(matches)}
             status.set("Notes attached to next message")
             win.destroy()
 

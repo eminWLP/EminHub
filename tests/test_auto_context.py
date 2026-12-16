@@ -55,3 +55,30 @@ class AutoContextTests(unittest.TestCase):
                     redirect_stdout(StringIO()):
                 main()
             self.assertIn("Python setup note", Provider.messages[-1]["content"])
+
+    def test_manual_long_note_is_bounded_before_chat(self):
+        with tempfile.TemporaryDirectory() as folder:
+            database = Path(folder) / "notes.sqlite3"
+            Memory(database).add("Python " + "x" * 25000)
+
+            class Provider:
+                messages = []
+
+                def __init__(self, *args):
+                    pass
+
+                def models(self):
+                    return ["local"]
+
+                def chat(self, model, messages):
+                    Provider.messages = messages
+                    return "answer"
+
+            output = StringIO()
+            with (patch("sys.argv", ["eminhub", "chat", "--model", "local", "--memory-db", str(database)]),
+                  patch("eminhub.cli.Ollama", Provider),
+                  patch("builtins.input", side_effect=["/context Python", "question", "/quit"]),
+                  redirect_stdout(output)):
+                main()
+            self.assertIn("answer", output.getvalue())
+            self.assertLess(len(Provider.messages[-1]["content"]), 3000)

@@ -13,7 +13,7 @@ from .routing import Router
 from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
 from .suggest import suggest
-from .context import with_relevant_notes
+from .context import compact_notes, with_relevant_notes
 from .searx import Searx
 
 def main():
@@ -250,7 +250,7 @@ def main():
                         elif command == "/recall":
                             print(json.dumps(notes.search(value), ensure_ascii=False, indent=2))
                         else:
-                            attachment = {"notes": notes.retrieve(value)}
+                            attachment = {"notes": compact_notes(notes.retrieve(value))}
                             print("Matching notes attached to next message")
                     elif message.startswith("/save "):
                         from .session import save_session
