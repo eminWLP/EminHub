@@ -7,6 +7,7 @@
 - Tk desktop chat, file attachment and explicit session save and load
 - Workspace text search and reviewed text replacement
 - Terminal diff review for workspace text changes
+- Model generated single-file proposals with explicit diff approval
 - Read-only MCP server and connection guide
 - Core checks for path restrictions, approval, sessions and local endpoints
 - Explicit SQLite notes with local lexical ranking

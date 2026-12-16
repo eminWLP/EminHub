@@ -11,6 +11,7 @@ from .memory import Memory
 from .routing import Router
 from .assistant import ResearchAssistant, source_labels
 from .semantic import SemanticIndex
+from .suggest import suggest
 
 def main():
     parser = argparse.ArgumentParser(prog="eminhub")
@@ -57,6 +58,12 @@ def main():
     edit.add_argument("--path", required=True, help="Relative destination within the workspace")
     edit.add_argument("--from-file", required=True, help="UTF-8 replacement text file")
     edit.add_argument("--dry-run", action="store_true")
+    suggest_command = commands.add_parser("suggest", help="Ask a local model to propose a file replacement")
+    suggest_command.add_argument("instruction")
+    suggest_command.add_argument("--root", required=True)
+    suggest_command.add_argument("--path", required=True)
+    suggest_command.add_argument("--model", required=True)
+    suggest_command.add_argument("--dry-run", action="store_true")
     memory = commands.add_parser("memory")
     memory.add_argument("--database", required=True, help="Local SQLite file")
     actions = memory.add_subparsers(dest="action", required=True)
@@ -115,6 +122,21 @@ def main():
             print("Applied:", proposal.relative)
             return
         provider = Ollama(args.ollama_url)
+        if args.command == "suggest":
+            workspace = Workspace(args.root)
+            proposal = suggest(workspace, provider, args.model, args.path, args.instruction)
+            if not proposal.diff:
+                print("No changes")
+                return
+            print(proposal.diff)
+            if args.dry_run:
+                return
+            if input("Apply the displayed model change? Type APPLY: ").strip() != "APPLY":
+                print("Cancelled")
+                return
+            workspace.apply(proposal, approved=True)
+            print("Applied:", proposal.relative)
+            return
         if args.command == "doctor":
             from .doctor import diagnose
             report = diagnose(provider, args.root, args.index_db)

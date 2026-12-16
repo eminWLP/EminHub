@@ -44,6 +44,12 @@ For terminal review, prepare a UTF-8 replacement file and run
 The command displays a diff and applies it only after you type `APPLY`.
 Use `--dry-run` to see the diff without a confirmation prompt.
 
+For a model generated change to one file, run
+`eminhub suggest --root C:\Projects\Notes --path note.txt --model MODEL_NAME "Improve the wording"`.
+The replacement is limited to 64,000 characters. The existing file must fit
+within 16,000 characters for the model request. Review the displayed diff before
+typing `APPLY`. A changed file requires a new proposal.
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
