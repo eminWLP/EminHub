@@ -10,7 +10,17 @@ EminHub is a local AI workspace for Windows. It provides a desktop chat interfac
 
 ## Start on Windows
 
-From the repository directory in PowerShell
+From the repository directory in PowerShell, start with the included launcher.
+It uses an existing virtual environment, a built Python archive, or a local
+Python or uv installation:
+
+```powershell
+.\scripts\start.ps1 -Mode doctor
+.\scripts\start.ps1 -Mode gui
+```
+
+If you prefer an installed command and have the Windows `py` launcher, create
+a virtual environment:
 
 ```powershell
 py -3 -m venv .venv
@@ -20,10 +30,6 @@ ollama list
 .\.venv\Scripts\eminhub.exe doctor
 .\.venv\Scripts\eminhub.exe gui
 ```
-
-You can also run `.\scripts\start.ps1 -Mode gui` from the project folder.
-The launcher uses an installed virtual environment, a built Python archive, or
-an available Python or uv installation. `-Mode doctor` checks the environment.
 
 Use `ollama pull MODEL_NAME` if you need to download a model. Model downloads require an internet connection. Local inference uses your computer's resources.
 The `doctor` command checks Python, Tkinter, Ollama and installed models. It
