@@ -1,5 +1,7 @@
 # Roadmap
 
+For work after 1.0.0, use the [development plan](LUNA_PLAN.md) and [handoff notes](LUNA_STATUS.md).
+
 See the [Turkish delivery plan](PLAN.md) for priorities, dependencies, estimates and release criteria.
 
 ## Implemented foundation
