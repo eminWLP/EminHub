@@ -147,6 +147,8 @@ class GuiSmokeTests(unittest.TestCase):
                                                      find(root, ttk.Entry).get())))
             root.after(2000, root.quit)
             original(root)
+            for callback in root.tk.call("after", "info"):
+                root.after_cancel(callback)
             root.destroy()
 
         try:
