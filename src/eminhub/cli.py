@@ -279,11 +279,15 @@ def main():
                             print("Model:", selection.model, "Category:", selection.category)
                         context = (with_relevant_notes(notes, message, attachment)
                                    if args.auto_memory else attachment)
-                        print(chat.send(message, context))
+                        answer = chat.send(message, context)
+                        attachment = None
+                        print(answer)
                         if args.session:
                             from .session import save_session
-                            save_session(args.session, chat)
-                        attachment = None
+                            try:
+                                save_session(args.session, chat)
+                            except (OSError, ValueError) as exc:
+                                print("Session save failed:", exc)
                 except (OSError, ValueError, RuntimeError) as exc:
                     print("Error:", exc)
     except (RuntimeError, ValueError, OSError, sqlite3.Error) as exc:

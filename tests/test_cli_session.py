@@ -21,6 +21,18 @@ class Provider:
 
 
 class CliSessionTests(unittest.TestCase):
+    def test_save_failure_keeps_answer_flow(self):
+        output = StringIO()
+        with tempfile.TemporaryDirectory() as folder:
+            unavailable = str(Path(folder) / "missing" / "session.json")
+            with (patch("eminhub.cli.Ollama", Provider),
+                  patch("sys.argv", ["eminhub", "chat", "--model", "two", "--session", unavailable]),
+                  patch("builtins.input", side_effect=["first", "second", "/quit"]),
+                  redirect_stdout(output)):
+                main()
+        self.assertEqual(output.getvalue().count("response from two"), 2)
+        self.assertEqual(output.getvalue().count("Session save failed:"), 2)
+
     def test_chat_resumes_without_model_flag(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "session.json"
