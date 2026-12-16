@@ -41,7 +41,7 @@ jobs:
         run: python scripts/build_bundle.py --output dist/eminhub-windows.zip
       - name: Verify Windows bundle
         if: matrix.python == '3.12'
-        run: python scripts/verify_bundle.py dist/eminhub-windows.zip --version 1.0.0
+        run: python scripts/verify_bundle.py dist/eminhub-windows.zip --project-version
       - name: Upload portable archive
         if: matrix.python == '3.12'
         uses: actions/upload-artifact@v4

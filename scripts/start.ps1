@@ -1,20 +1,28 @@
 param(
     [ValidateSet("gui", "doctor", "status")]
-    [string]$Mode = "gui"
+    [string]$Mode = "gui",
+    [switch]$Archive
 )
 
 $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $VirtualPython = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
-$Archive = Join-Path $ProjectRoot "dist\eminhub.pyz"
+$ArchivePath = Join-Path $ProjectRoot "dist\eminhub.pyz"
 $Arguments = @($Mode)
 if ($Mode -eq "gui") {
     $Arguments = @("launch")
 }
 
-if (Test-Path -LiteralPath $VirtualPython) {
-    & $VirtualPython -m eminhub @Arguments
-    exit $LASTEXITCODE
+if (!$Archive -and (Test-Path -LiteralPath $VirtualPython)) {
+    $PreviousPythonPath = $env:PYTHONPATH
+    try {
+        $env:PYTHONPATH = Join-Path $ProjectRoot "src"
+        & $VirtualPython -m eminhub @Arguments
+        $Result = $LASTEXITCODE
+    } finally {
+        $env:PYTHONPATH = $PreviousPythonPath
+    }
+    exit $Result
 }
 
 $Python = Get-Command python -ErrorAction SilentlyContinue
@@ -28,13 +36,16 @@ if ($Python -and $Python.Source -like '*\WindowsApps\python*.exe') {
     $Python = $null
 }
 
-if (Test-Path -LiteralPath $Archive) {
+if ($Archive) {
+    if (!(Test-Path -LiteralPath $ArchivePath -PathType Leaf)) {
+        throw "Portable archive not found."
+    }
     if ($Python) {
-        & $Python.Source $Archive @Arguments
+        & $Python.Source $ArchivePath @Arguments
     } elseif ($Launcher) {
-        & $Launcher.Source -3 $Archive @Arguments
+        & $Launcher.Source -3 $ArchivePath @Arguments
     } elseif ($Uv) {
-        & $Uv.Source run --no-project --python 3.12 python $Archive @Arguments
+        & $Uv.Source run --no-project --python 3.12 python $ArchivePath @Arguments
     } else {
         throw "Python 3.11+ is required to run dist\eminhub.pyz."
     }

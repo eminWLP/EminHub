@@ -11,6 +11,25 @@ import json
 
 
 class DistributionTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt" and shutil.which("powershell"), "Windows PowerShell required")
+    def test_source_launcher_ignores_stale_archive_unless_requested(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            for name in ("scripts", "src/eminhub", "dist"):
+                (project / name).mkdir(parents=True)
+            shutil.copyfile(root / "scripts/start.ps1", project / "scripts/start.ps1")
+            (project / "src/eminhub/__init__.py").write_text("", encoding="utf-8")
+            (project / "src/eminhub/__main__.py").write_text("print('source-version')", encoding="utf-8")
+            with zipfile.ZipFile(project / "dist/eminhub.pyz", "w") as archive:
+                archive.writestr("__main__.py", "print('archive-version')")
+            command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                       "-File", str(project / "scripts/start.ps1"), "-Mode", "status"]
+            source = subprocess.run(command, check=True, capture_output=True, text=True)
+            packaged = subprocess.run(command + ["-Archive"], check=True, capture_output=True, text=True)
+            self.assertIn("source-version", source.stdout)
+            self.assertIn("archive-version", packaged.stdout)
+
     def test_bundle_verifier_rejects_wrong_version_and_tampering(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as directory:

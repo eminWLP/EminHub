@@ -6,6 +6,7 @@ import io
 import json
 from pathlib import Path
 import zipfile
+import tomllib
 
 FILES = {"eminhub.pyz", "start.cmd", "install.ps1", "launch-installed.ps1",
          "checksums.json", "README.txt"}
@@ -49,5 +50,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("bundle")
     parser.add_argument("--version")
+    parser.add_argument("--project-version", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(verify(args.bundle, args.version), indent=2))
+    version = args.version
+    if args.project_version:
+        with (Path(__file__).resolve().parents[1] / "pyproject.toml").open("rb") as stream:
+            version = tomllib.load(stream)["project"]["version"]
+    print(json.dumps(verify(args.bundle, version), indent=2))
