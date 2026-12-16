@@ -41,6 +41,16 @@ paketini içerir. Çıkardıktan sonra `start.cmd` dosyasını çalıştır. Pyt
 ve üzeri, masaüstü için Tkinter ve sohbet için Ollama gerekir.
 # Kalıcı başlangıç ayarları
 
+## Taşınabilir yedek
+
+Sohbet ve notları yeni bir ZIP dosyasına kaydetmek için
+`eminhub backup create --output yedek.zip --session chat.json --notes notes.sqlite3`
+komutunu kullan. Kaynaklardan biri isteğe bağlıdır. Geri yüklemek için
+`eminhub backup restore yedek.zip --directory yeni-klasor` komutunu kullan.
+Hedef klasör önceden bulunmamalıdır. Çıkan `notes.json` dosyasını yeni not
+veritabanına `memory --database YENI_DB import notes.json` ile aktar.
+Yedek kişisel içerik taşır ve şifrelenmez.
+
 ## Windows kurulumu
 
 ZIP paketini çıkardıktan sonra PowerShell ile `install.ps1` dosyasını çalıştır.

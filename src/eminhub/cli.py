@@ -113,6 +113,15 @@ def main():
     export = session_actions.add_parser("export")
     export.add_argument("path")
     export.add_argument("--output", required=True)
+    backup = commands.add_parser("backup", help="Create or restore a portable local backup")
+    backup_actions = backup.add_subparsers(dest="action", required=True)
+    backup_create = backup_actions.add_parser("create")
+    backup_create.add_argument("--output", required=True)
+    backup_create.add_argument("--session")
+    backup_create.add_argument("--notes")
+    backup_restore = backup_actions.add_parser("restore")
+    backup_restore.add_argument("source")
+    backup_restore.add_argument("--directory", required=True, help="New destination directory")
     edit = commands.add_parser("edit", help="Review and apply a workspace text change")
     edit.add_argument("--root", required=True)
     edit.add_argument("--path", required=True, help="Relative destination within the workspace")
@@ -181,6 +190,16 @@ def main():
                 print("Applied:", json.dumps(apply_batch(workspace, proposals, approved=True)))
             else:
                 print("Cancelled")
+            return
+        if args.command == "backup":
+            import zipfile
+            from .backup import create_backup, restore_backup
+            try:
+                files = (create_backup(args.output, session=args.session, notes=args.notes)
+                         if args.action == "create" else restore_backup(args.source, args.directory))
+            except (zipfile.BadZipFile, KeyError) as exc:
+                raise ValueError("Invalid backup archive") from exc
+            print(json.dumps(files, ensure_ascii=False))
             return
         if args.command == "session":
             from .session import load_session, export_markdown
