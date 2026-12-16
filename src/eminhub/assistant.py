@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import json
 
-from .knowledge import search, ranked_search, list_files
+from .knowledge import search, ranked_search, list_files, shared_path
 from .hybrid import hybrid_search
 
 MAX_STEPS = 4
@@ -173,7 +173,7 @@ class ResearchAssistant:
             if step.tool == "list_files" and step.argument != ".":
                 raise ValueError("list_files requires '.'")
             if step.tool == "read_file":
-                self.workspace.path(step.argument)
+                shared_path(self.workspace, step.argument)
         return steps
 
     def answer(self, question, steps, *, approved=False, prior=None):
@@ -191,6 +191,7 @@ class ResearchAssistant:
             if step.tool == "read_file":
                 if self.workspace is None:
                     raise ValueError("Workspace unavailable")
+                shared_path(self.workspace, step.argument)
                 value = self.workspace.read(step.argument)
             elif step.tool == "search_files":
                 if self.workspace is None:

@@ -1,0 +1,422 @@
+[
+  {
+    "query": "Python sürüm gereksinimi",
+    "expected": [
+      "kurulum.md"
+    ]
+  },
+  {
+    "query": "Tkinter nasıl kurulur",
+    "expected": [
+      "kurulum.md"
+    ]
+  },
+  {
+    "query": "Ollama yerelde çalıştırma",
+    "expected": [
+      "kurulum.md"
+    ]
+  },
+  {
+    "query": "Python 3.11 desteği",
+    "expected": [
+      "kurulum.md"
+    ]
+  },
+  {
+    "query": "Windows kurulumu",
+    "expected": [
+      "kurulum.md"
+    ]
+  },
+  {
+    "query": "masaüstü arayüz bağımlılığı",
+    "expected": [
+      "kurulum.md"
+    ]
+  },
+  {
+    "query": "yerel sunucuyu başlatma",
+    "expected": [
+      "kurulum.md"
+    ]
+  },
+  {
+    "query": "Python ve Tkinter gereksinimleri",
+    "expected": [
+      "kurulum.md"
+    ]
+  },
+  {
+    "query": "checkpoint create ile yedekleme",
+    "expected": [
+      "yedek.md"
+    ]
+  },
+  {
+    "query": "dosya yedeğini inceleme",
+    "expected": [
+      "yedek.md"
+    ]
+  },
+  {
+    "query": "değişiklikleri uygulamadan önce kontrol",
+    "expected": [
+      "yedek.md"
+    ]
+  },
+  {
+    "query": "çalışma alanı yedeği oluştur",
+    "expected": [
+      "yedek.md"
+    ]
+  },
+  {
+    "query": "önizleme komutu",
+    "expected": [
+      "yedek.md"
+    ]
+  },
+  {
+    "query": "checkpoint komutu",
+    "expected": [
+      "yedek.md"
+    ]
+  },
+  {
+    "query": "geri yükleme önizlemesi",
+    "expected": [
+      "yedek.md"
+    ]
+  },
+  {
+    "query": "SQLite not deposu",
+    "expected": [
+      "bellek.md"
+    ]
+  },
+  {
+    "query": "JSON not dışa aktarma",
+    "expected": [
+      "bellek.md"
+    ]
+  },
+  {
+    "query": "not kimliği çakışması",
+    "expected": [
+      "bellek.md"
+    ]
+  },
+  {
+    "query": "notlar nerede tutulur",
+    "expected": [
+      "bellek.md"
+    ]
+  },
+  {
+    "query": "SQLite veritabanında notlar",
+    "expected": [
+      "bellek.md"
+    ]
+  },
+  {
+    "query": "notları JSON olarak çıkar",
+    "expected": [
+      "bellek.md"
+    ]
+  },
+  {
+    "query": "bellek içe aktarma",
+    "expected": [
+      "bellek.md"
+    ]
+  },
+  {
+    "query": "not koleksiyonu dışa aktarımı",
+    "expected": [
+      "bellek.md"
+    ]
+  },
+  {
+    "query": "dosya değişikliği onayı",
+    "expected": [
+      "guvenlik.md"
+    ]
+  },
+  {
+    "query": "çalışma alanı koruması",
+    "expected": [
+      "guvenlik.md"
+    ]
+  },
+  {
+    "query": "kullanıcı onayı gerekli mi",
+    "expected": [
+      "guvenlik.md"
+    ]
+  },
+  {
+    "query": "dosya yazmadan önce izin",
+    "expected": [
+      "guvenlik.md"
+    ]
+  },
+  {
+    "query": "güvenlik dosya düzenleme",
+    "expected": [
+      "guvenlik.md"
+    ]
+  },
+  {
+    "query": "onay olmadan değişiklik",
+    "expected": [
+      "guvenlik.md"
+    ]
+  },
+  {
+    "query": "gizli dosya koruması",
+    "expected": [
+      "guvenlik.md"
+    ]
+  },
+  {
+    "query": "semantik dizin modeli",
+    "expected": [
+      "arama.md"
+    ]
+  },
+  {
+    "query": "yerel gömme modeli",
+    "expected": [
+      "arama.md"
+    ]
+  },
+  {
+    "query": "hibrit arama nasıl çalışır",
+    "expected": [
+      "arama.md"
+    ]
+  },
+  {
+    "query": "anlamsal arama gereksinimi",
+    "expected": [
+      "arama.md"
+    ]
+  },
+  {
+    "query": "embedding için yerel model",
+    "expected": [
+      "arama.md"
+    ]
+  },
+  {
+    "query": "hibrit sonuç birleştirme",
+    "expected": [
+      "arama.md"
+    ]
+  },
+  {
+    "query": "gömme modeli gerekliliği",
+    "expected": [
+      "arama.md"
+    ]
+  },
+  {
+    "query": "metin arama ile anlam araması",
+    "expected": [
+      "arama.md"
+    ]
+  },
+  {
+    "query": "cancel streaming",
+    "expected": [
+      "chat/guide.md"
+    ]
+  },
+  {
+    "query": "autosave conflict",
+    "expected": [
+      "chat/guide.md"
+    ]
+  },
+  {
+    "query": "chat cancellation",
+    "expected": [
+      "chat/guide.md"
+    ]
+  },
+  {
+    "query": "stream response stop",
+    "expected": [
+      "chat/guide.md"
+    ]
+  },
+  {
+    "query": "chat history management",
+    "expected": [
+      "chat/guide.md"
+    ]
+  },
+  {
+    "query": "streaming cancellation behavior",
+    "expected": [
+      "chat/guide.md"
+    ]
+  },
+  {
+    "query": "autosave conversation",
+    "expected": [
+      "chat/guide.md"
+    ]
+  },
+  {
+    "query": "embedding dimensions",
+    "expected": [
+      "index/guide.md"
+    ]
+  },
+  {
+    "query": "model digest",
+    "expected": [
+      "index/guide.md"
+    ]
+  },
+  {
+    "query": "rebuild index",
+    "expected": [
+      "index/guide.md"
+    ]
+  },
+  {
+    "query": "vector dimensions",
+    "expected": [
+      "index/guide.md"
+    ]
+  },
+  {
+    "query": "embedding model hash",
+    "expected": [
+      "index/guide.md"
+    ]
+  },
+  {
+    "query": "rebuild semantic index",
+    "expected": [
+      "index/guide.md"
+    ]
+  },
+  {
+    "query": "index vector size",
+    "expected": [
+      "index/guide.md"
+    ]
+  },
+  {
+    "query": "embedding dimension mismatch",
+    "expected": [
+      "index/guide.md"
+    ]
+  },
+  {
+    "query": "recovery marker",
+    "expected": [
+      "long.md"
+    ]
+  },
+  {
+    "query": "transaction journal",
+    "expected": [
+      "long.md"
+    ]
+  },
+  {
+    "query": "local archive snapshot",
+    "expected": [
+      "long.md"
+    ]
+  },
+  {
+    "query": "transaction recovery",
+    "expected": [
+      "long.md"
+    ]
+  },
+  {
+    "query": "verified project snapshot",
+    "expected": [
+      "long.md"
+    ]
+  },
+  {
+    "query": "archive record",
+    "expected": [
+      "long.md"
+    ]
+  },
+  {
+    "query": "recovery journal marker",
+    "expected": [
+      "long.md"
+    ]
+  },
+  {
+    "query": "volcanology",
+    "expected": []
+  },
+  {
+    "query": "marmelat",
+    "expected": []
+  },
+  {
+    "query": "kuantumoptik",
+    "expected": []
+  },
+  {
+    "query": "satranç açılışları",
+    "expected": []
+  },
+  {
+    "query": "deniz canlıları",
+    "expected": []
+  },
+  {
+    "query": "fırın sıcaklığı",
+    "expected": []
+  },
+  {
+    "query": "basketbol puan tablosu",
+    "expected": []
+  },
+  {
+    "query": "Mars atmosferi",
+    "expected": []
+  },
+  {
+    "query": "tarihi köprüler",
+    "expected": []
+  },
+  {
+    "query": "piyano akorları",
+    "expected": []
+  },
+  {
+    "query": "bitki sulama",
+    "expected": []
+  },
+  {
+    "query": "yağlı boya pigmentleri",
+    "expected": []
+  },
+  {
+    "query": "dağ bisikleti lastiği",
+    "expected": []
+  },
+  {
+    "query": "çikolata tarifi",
+    "expected": []
+  },
+  {
+    "query": "kedi aşı takvimi",
+    "expected": []
+  }
+]

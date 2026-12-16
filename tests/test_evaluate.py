@@ -8,6 +8,46 @@ from eminhub.workspace import Workspace
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_line_ranges_are_scored_and_validated(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from eminhub.evaluate import evaluate
+        from eminhub.workspace import Workspace
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            root = base / "workspace"
+            root.mkdir()
+            (root / "a.md").write_text("first\nneedle value\n", encoding="utf-8")
+            cases = base / "cases.json"
+            case = {"query": "needle", "expected": ["a.md"], "expected_lines": {"a.md": [2, 2]}}
+            cases.write_text(json.dumps([case]), encoding="utf-8")
+            self.assertEqual(evaluate(Workspace(root), cases)["mean_line_recall"], 1)
+            case["expected_lines"]["a.md"] = [0, 2]
+            cases.write_text(json.dumps([case]), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                evaluate(Workspace(root), cases)
+
+    def test_expanded_benchmark_has_valid_disjoint_holdout(self):
+        base = Path(__file__).resolve().parents[1] / "benchmarks"
+        training = json.loads((base / "cases-expanded.json").read_text(encoding="utf-8"))
+        holdout = json.loads((base / "cases-holdout.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(training) + len(holdout), 100)
+        self.assertGreaterEqual(len(holdout), 20)
+        self.assertFalse({c["query"] for c in training} & {c["query"] for c in holdout})
+        for case in training + holdout:
+            for path in case["expected"]:
+                self.assertTrue((base / "workspace" / path).is_file(), path)
+
+    def test_missing_expected_document_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            cases = Path(folder) / "cases.json"
+            cases.write_text('[{"query":"x","expected":["missing.txt"]}]', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "does not exist"):
+                evaluate(Workspace(root), cases)
+
     def test_many_lines_in_one_file_do_not_hide_other_documents(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "docs"

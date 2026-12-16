@@ -139,6 +139,7 @@ class GuiSmokeTests(unittest.TestCase):
             try:
                 with (patch.object(tk.Tk, "mainloop", short_mainloop),
                       patch.object(filedialog, "asksaveasfilename", return_value=str(destination)),
+                      patch.object(messagebox, "askyesno", return_value=False),
                       patch.object(messagebox, "showinfo")):
                     launch(Provider(), memory_db=database)
             except tk.TclError:
@@ -556,3 +557,67 @@ class GuiSmokeTests(unittest.TestCase):
         self.assertTrue(provider.requests, observed)
         self.assertEqual(provider.requests[-1][0], "second")
         self.assertEqual(len(provider.requests[-1][1]), 3)
+
+class DraftRecoveryTests(unittest.TestCase):
+    def test_failed_send_keeps_new_draft_and_attachment_separate(self):
+        import threading
+        release = threading.Event()
+        started = threading.Event()
+        observed = []
+        class Failing(Provider):
+            def chat(self, model, messages):
+                started.set()
+                release.wait(3)
+                raise RuntimeError("failed")
+        original = tk.Tk.mainloop
+        def find(root, cls, label=None):
+            for child in root.winfo_children():
+                if isinstance(child, cls) and (label is None or child.cget("text") == label):
+                    if cls is not ttk.Entry or not isinstance(child, ttk.Combobox):
+                        return child
+                found = find(child, cls, label)
+                if found:
+                    return found
+            return None
+        def loop(root):
+            def begin():
+                selector = find(root, ttk.Combobox)
+                if not selector.get():
+                    root.after(20, begin)
+                    return
+                entry = find(root, ttk.Entry)
+                entry.insert(0, "first")
+                find(root, ttk.Button, "Send").invoke()
+                root.after(20, type_next)
+            def type_next():
+                if not started.is_set():
+                    root.after(20, type_next)
+                    return
+                find(root, ttk.Entry).insert(0, "second")
+                release.set()
+                root.after(150, recover)
+            def recover():
+                find(root, ttk.Button, "Drafts").invoke()
+                choices = find(root, tk.Listbox)
+                if choices:
+                    choices.selection_set(0)
+                    find(root, ttk.Button, "Restore draft").invoke()
+                    observed.append(find(root, ttk.Entry).get())
+                    find(root, ttk.Button, "Drafts").invoke()
+                    find(root, tk.Listbox).selection_set(0)
+                    find(root, ttk.Button, "Restore draft").invoke()
+                    observed.append(find(root, ttk.Entry).get())
+                root.quit()
+            root.after(100, begin)
+            root.after(4000, root.quit)
+            original(root)
+            release.set()
+            for callback in root.tk.call("after", "info"):
+                root.after_cancel(callback)
+            root.destroy()
+        try:
+            with patch.object(tk.Tk, "mainloop", loop), patch.object(messagebox, "askyesno", return_value=True):
+                launch(Failing())
+        except tk.TclError:
+            self.skipTest("No desktop display available")
+        self.assertEqual(observed, ["first", "second"])

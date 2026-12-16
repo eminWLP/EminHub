@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Added strict local media inventory checks and per-file probe failure reporting.
+- Added a soak report reader, explicit completion records and fresh-file checks.
+- Added per-agent task filters, acceptance and quota rates and changes between periods.
+- Fixed false specialist routing on partial words and kept late matches visible in long lines.
+
+- Separated private memory from shareable templates and one-request attachments.
+- Added reviewed export fingerprints, recovery journals and Git destination checks.
+- Added skill discovery generation, asset verification and local task checkpoints.
+- Added an independent synthetic retrieval set with line-level evaluation.
+
 ## 1.0.0 - 2026-12-16
 
 - Made portable builds reproducible and added offline bundle verification.

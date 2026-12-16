@@ -64,6 +64,29 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class OllamaHttpTests(unittest.TestCase):
+    def test_repeated_cancellation_never_commits_late_messages(self):
+        from eminhub.chat import Chat
+        import time
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        before = set(threading.enumerate())
+        try:
+            chat = Chat("local", Ollama("http://127.0.0.1:" + str(server.server_port)))
+            for _ in range(100):
+                cancel = threading.Event()
+                with self.assertRaisesRegex(RuntimeError, "Response stopped"):
+                    chat.send("cancel", on_chunk=lambda part: cancel.set(), cancel_event=cancel)
+                self.assertEqual(chat.messages, [])
+            deadline = time.monotonic() + 5
+            while set(threading.enumerate()) - before and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertFalse(set(threading.enumerate()) - before)
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
     def test_cancel_while_discovering_models(self):
         started, release, cancel = threading.Event(), threading.Event(), threading.Event()
 

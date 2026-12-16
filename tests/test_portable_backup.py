@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from eminhub.backup import create_backup, restore_backup, inspect_backup
@@ -11,6 +12,37 @@ from eminhub.session import save_session, load_session
 
 
 class PortableBackupTests(unittest.TestCase):
+    def test_optional_profile_is_validated_and_previewed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            profile = root / "profile.json"
+            profile.write_text('{"model":"local","root":"C:/private"}', encoding="utf-8")
+            archive = root / "backup.zip"
+            create_backup(archive, profile=profile)
+            preview = inspect_backup(archive)
+            self.assertEqual(preview["machine_paths"], ["root"])
+            restore_backup(archive, root / "restored")
+            self.assertEqual((root / "restored/profile.json").read_bytes(), profile.read_bytes())
+            profile.write_text('{"unknown":true}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                create_backup(root / "invalid.zip", profile=profile)
+            self.assertFalse((root / "invalid.zip").exists())
+
+    def test_collision_during_restore_preserves_external_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "restore"
+            def entries():
+                yield "session.json", b"partial"
+                (target / "notes.json").write_bytes(b"external")
+                yield "notes.json", b"backup"
+
+            with patch("eminhub.backup.read_backup") as read:
+                read.return_value.items.return_value = entries()
+                with self.assertRaises(FileExistsError):
+                    restore_backup("backup.zip", target)
+            self.assertFalse((target / "session.json").exists())
+            self.assertEqual((target / "notes.json").read_bytes(), b"external")
+
     def test_rejects_unsupported_compression(self):
         with tempfile.TemporaryDirectory() as folder:
             archive = Path(folder) / "bad.zip"

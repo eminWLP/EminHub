@@ -1,0 +1,142 @@
+[
+  {
+    "query": "kurulu modelleri listele",
+    "expected": [
+      "kurulum.md"
+    ]
+  },
+  {
+    "query": "ollama list komutu",
+    "expected": [
+      "kurulum.md"
+    ]
+  },
+  {
+    "query": "geri yükleme dry-run",
+    "expected": [
+      "yedek.md"
+    ]
+  },
+  {
+    "query": "yedek geri yükle",
+    "expected": [
+      "yedek.md"
+    ]
+  },
+  {
+    "query": "dosyaları yedekten döndür",
+    "expected": [
+      "yedek.md"
+    ]
+  },
+  {
+    "query": "içe aktarma sırasında çakışma",
+    "expected": [
+      "bellek.md"
+    ]
+  },
+  {
+    "query": "çakışan kimlikleri reddet",
+    "expected": [
+      "bellek.md"
+    ]
+  },
+  {
+    "query": "gizli anahtar dosyaları",
+    "expected": [
+      "guvenlik.md"
+    ]
+  },
+  {
+    "query": "özel anahtarları koru",
+    "expected": [
+      "guvenlik.md"
+    ]
+  },
+  {
+    "query": "kullanıcı izin denetimi",
+    "expected": [
+      "guvenlik.md"
+    ]
+  },
+  {
+    "query": "metin ve anlamsal sonuçlar",
+    "expected": [
+      "arama.md"
+    ]
+  },
+  {
+    "query": "semantik arama dizini",
+    "expected": [
+      "arama.md"
+    ]
+  },
+  {
+    "query": "how should I preserve a copy when saving fails?",
+    "expected": [
+      "chat/guide.md"
+    ]
+  },
+  {
+    "query": "conversation save conflict",
+    "expected": [
+      "chat/guide.md"
+    ]
+  },
+  {
+    "query": "recover chat history",
+    "expected": [
+      "chat/guide.md"
+    ]
+  },
+  {
+    "query": "index model identity",
+    "expected": [
+      "index/guide.md"
+    ]
+  },
+  {
+    "query": "check model digest",
+    "expected": [
+      "index/guide.md"
+    ]
+  },
+  {
+    "query": "where is the verified snapshot for record 68?",
+    "expected": [
+      "long.md"
+    ]
+  },
+  {
+    "query": "checkpoint restore journal",
+    "expected": [
+      "long.md"
+    ]
+  },
+  {
+    "query": "restore local snapshot",
+    "expected": [
+      "long.md"
+    ]
+  },
+  {
+    "query": "yıldız uzaklığı",
+    "expected": []
+  },
+  {
+    "query": "gitar tel kalınlığı",
+    "expected": []
+  },
+  {
+    "query": "voleybol kuralları",
+    "expected": []
+  },
+  {
+    "query": "antik roma takvimi",
+    "expected": []
+  },
+  {
+    "query": "çöl kumulları",
+    "expected": []
+  }
+]

@@ -9,6 +9,51 @@ from eminhub.memory import Memory
 
 
 class MemoryBackupTests(unittest.TestCase):
+    def test_review_detects_changed_backup_and_destination(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = Memory(root / "source.sqlite3")
+            target = Memory(root / "target.sqlite3")
+            backup = root / "notes.json"
+            source.add("one")
+            source.export(backup)
+            token = target.preview_import(backup, reviewed=True)["snapshot"]
+            source.add("two")
+            source.export(backup)
+            with self.assertRaisesRegex(ValueError, "changed"):
+                target.import_file(backup, expected_snapshot=token)
+            token = target.preview_import(backup, reviewed=True)["snapshot"]
+            target.add("other")
+            with self.assertRaisesRegex(ValueError, "changed"):
+                target.import_file(backup, expected_snapshot=token, copy_conflicts=True)
+            self.assertEqual(len(target.search()), 1)
+
+    def test_same_text_conflicts_keep_distinct_source_ids_after_reopen(self):
+        import json
+        with tempfile.TemporaryDirectory() as folder:
+            database = Path(folder) / "notes.sqlite3"
+            store = Memory(database)
+            store.add("first")
+            store.add("second")
+            source = Path(folder) / "incoming.json"
+            source.write_text(json.dumps({"version": 1, "notes": [
+                {"id": i, "content": "same", "created_at": "2026-12-16"} for i in (1, 2)]}))
+            self.assertEqual(store.import_file(source, copy_conflicts=True), 2)
+            reopened = Memory(database)
+            self.assertEqual(reopened.import_file(source, copy_conflicts=True), 0)
+            self.assertEqual(len(reopened.search("same")), 2)
+
+    def test_streaming_limit_preserves_previous_backup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = Memory(Path(folder) / "notes.sqlite3")
+            target = Path(folder) / "notes.json"
+            target.write_bytes(b"keep")
+            for _ in range(43):
+                store.add("x" * 100000)
+            with self.assertRaisesRegex(ValueError, "4 MiB"):
+                store.export(target)
+            self.assertEqual(target.read_bytes(), b"keep")
+
     def test_preview_reports_conflicts_without_writing(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -103,3 +148,25 @@ class MemoryBackupTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.export(alias)
             self.assertEqual(store.search()[0]["content"], "Keep this")
+
+class ConflictCopyTests(unittest.TestCase):
+    def test_copy_is_explicit_and_repeatable(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from eminhub.memory import Memory
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            memory = Memory(root / "notes.sqlite3")
+            memory.add("original")
+            source = root / "notes.json"
+            source.write_text(json.dumps({"version": 1, "notes": [
+                {"id": 1, "content": "incoming", "created_at": "2026-01-01"},
+                {"id": 2, "content": "another", "created_at": "2026-01-02"}
+            ]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                memory.import_file(source)
+            self.assertEqual(len(memory.search()), 1)
+            self.assertEqual(memory.import_file(source, copy_conflicts=True), 2)
+            self.assertEqual(memory.import_file(source, copy_conflicts=True), 0)
+            self.assertEqual({n["content"] for n in memory.search()}, {"original", "incoming", "another"})

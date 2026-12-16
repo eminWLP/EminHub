@@ -1,6 +1,14 @@
 """Desktop interface labels."""
 
 TR = {
+    "Close and discard recovered drafts?": "Kapatıp kurtarılan taslakları silmek istiyor musunuz?",
+    "Copy conflicting notes to new IDs?": "Çakışan notlar yeni kimliklerle kopyalansın mı?",
+    "Drafts": "Taslaklar", "Restore draft": "Taslağı geri al",
+    "Replace current draft?": "Mevcut taslak değiştirilsin mi?",
+    "No saved drafts for this chat": "Bu sohbette kayıtlı taslak yok",
+    "Failed draft saved for recovery": "Başarısız taslak geri almak için saklandı",
+    "Include a profile file? It may contain machine-specific paths.": "Profil dosyası eklensin mi? Bu dosya bilgisayara özel yollar içerebilir.",
+    "Apply selected changes?": "Seçili değişiklikler uygulansın mı?",
     "Restore this backup?": "Bu yedek geri yüklensin mi?",
     "Profile": "Profil", "Response stopped": "Yanıt durduruldu",
     "Index stopped": "Dizin oluşturma durduruldu", "Index incomplete": "Dizin henüz tamamlanmadı",

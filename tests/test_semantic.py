@@ -23,6 +23,25 @@ class FakeEmbedder:
 
 
 class SemanticTests(unittest.TestCase):
+    def test_rebuild_publishes_only_complete_new_index(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            (root / "guide.txt").write_text("Python guide", encoding="utf-8")
+            workspace = Workspace(root)
+            provider = FakeEmbedder()
+            target = Path(folder) / "new.sqlite3"
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                SemanticIndex.rebuild_to(workspace, target, provider, "embed", cancelled=lambda: True)
+            self.assertFalse(target.exists())
+            result = SemanticIndex.rebuild_to(workspace, target, provider, "embed")
+            self.assertTrue(result["complete"])
+            before = target.read_bytes()
+            with self.assertRaises(FileExistsError):
+                SemanticIndex.rebuild_to(workspace, target, provider, "embed")
+            self.assertEqual(target.read_bytes(), before)
+            self.assertEqual(list(Path(folder).glob("eminhub-index-*")), [])
+
     def test_changed_model_or_dimensions_never_mix_vectors(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "workspace"

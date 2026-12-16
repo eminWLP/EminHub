@@ -2,7 +2,7 @@
 import json
 import sys
 from .workspace import Workspace
-from .knowledge import search, ranked_search, list_files
+from .knowledge import search, ranked_search, list_files, shared_path
 from . import __version__
 
 TOOLS = [
@@ -60,6 +60,7 @@ def respond(workspace, line):
                     if (set(args) != {"path"} or not isinstance(args.get("path"), str)
                             or not 0 < len(args["path"]) <= 4096):
                         raise ValueError("Invalid path")
+                    shared_path(workspace, args["path"])
                     value = workspace.read(args["path"])
                 elif name == "list_files":
                     if set(args) - {"limit"} or ("limit" in args and
@@ -82,7 +83,7 @@ def respond(workspace, line):
         else:
             return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": "Method not found"}}
         return {"jsonrpc": "2.0", "id": request_id, "result": result}
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32700, "message": "Parse error"}}
 
 
@@ -90,8 +91,16 @@ def serve(root):
     workspace = Workspace(root)
     while True:
         line = sys.stdin.buffer.readline(MAX_LINE + 1)
-        if not line or len(line) > MAX_LINE:
+        if not line:
             return
+        if len(line) > MAX_LINE:
+            while not line.endswith(b"\n"):
+                line = sys.stdin.buffer.readline(MAX_LINE + 1)
+                if not line:
+                    break
+            print(json.dumps({"jsonrpc": "2.0", "id": None,
+                              "error": {"code": -32600, "message": "Request too large"}}), flush=True)
+            continue
         response = respond(workspace, line)
         if response is not None:
             print(json.dumps(response, ensure_ascii=True), flush=True)

@@ -1,0 +1,642 @@
+[
+  {
+    "query": "ZIP hazırlanırken hangi dizin kullanılır?",
+    "expected": [
+      "archive.md"
+    ],
+    "expected_lines": {
+      "archive.md": [
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "query": "Manifest hangi özet algoritmasını saklar?",
+    "expected": [
+      "archive.md"
+    ],
+    "expected_lines": {
+      "archive.md": [
+        4,
+        4
+      ]
+    }
+  },
+  {
+    "query": "Hedef zaten varsa arşiv işlemi ne yapar?",
+    "expected": [
+      "archive.md"
+    ],
+    "expected_lines": {
+      "archive.md": [
+        5,
+        5
+      ]
+    }
+  },
+  {
+    "query": "Doğrulama başarısızsa hedef oluşur mu?",
+    "expected": [
+      "archive.md"
+    ],
+    "expected_lines": {
+      "archive.md": [
+        6,
+        6
+      ]
+    }
+  },
+  {
+    "query": "Arşiv hangi sıkıştırmayı kullanır?",
+    "expected": [
+      "archive.md"
+    ],
+    "expected_lines": {
+      "archive.md": [
+        7,
+        7
+      ]
+    }
+  },
+  {
+    "query": "Editör BOM için nasıl davranır?",
+    "expected": [
+      "editor.md"
+    ],
+    "expected_lines": {
+      "editor.md": [
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "query": "Satır sonu biçimi nasıl korunur?",
+    "expected": [
+      "editor.md"
+    ],
+    "expected_lines": {
+      "editor.md": [
+        4,
+        4
+      ]
+    }
+  },
+  {
+    "query": "Yazmadan önce hangi dosya özeti karşılaştırılır?",
+    "expected": [
+      "editor.md"
+    ],
+    "expected_lines": {
+      "editor.md": [
+        5,
+        5
+      ]
+    }
+  },
+  {
+    "query": "Salt okunur dosyaya düzenleme uygulanır mı?",
+    "expected": [
+      "editor.md"
+    ],
+    "expected_lines": {
+      "editor.md": [
+        6,
+        6
+      ]
+    }
+  },
+  {
+    "query": "Diff kontrol karakterlerini nasıl gösterir?",
+    "expected": [
+      "editor.md"
+    ],
+    "expected_lines": {
+      "editor.md": [
+        7,
+        7
+      ]
+    }
+  },
+  {
+    "query": "Önizlemenin azami genişliği kaç piksel?",
+    "expected": [
+      "render.md"
+    ],
+    "expected_lines": {
+      "render.md": [
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "query": "Görsel renk uzayı hangisi?",
+    "expected": [
+      "render.md"
+    ],
+    "expected_lines": {
+      "render.md": [
+        4,
+        4
+      ]
+    }
+  },
+  {
+    "query": "Saydamlık hangi çıktı biçiminde kalır?",
+    "expected": [
+      "render.md"
+    ],
+    "expected_lines": {
+      "render.md": [
+        5,
+        5
+      ]
+    }
+  },
+  {
+    "query": "JPEG için kalite kaç?",
+    "expected": [
+      "render.md"
+    ],
+    "expected_lines": {
+      "render.md": [
+        6,
+        6
+      ]
+    }
+  },
+  {
+    "query": "Önizleme kaç işçi kullanır?",
+    "expected": [
+      "render.md"
+    ],
+    "expected_lines": {
+      "render.md": [
+        7,
+        7
+      ]
+    }
+  },
+  {
+    "query": "Kuyruk kapasitesi kaç iş?",
+    "expected": [
+      "queue.md"
+    ],
+    "expected_lines": {
+      "queue.md": [
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "query": "İptal edilen iş tekrar denenir mi?",
+    "expected": [
+      "queue.md"
+    ],
+    "expected_lines": {
+      "queue.md": [
+        4,
+        4
+      ]
+    }
+  },
+  {
+    "query": "Geçici hatada kaç deneme yapılır?",
+    "expected": [
+      "queue.md"
+    ],
+    "expected_lines": {
+      "queue.md": [
+        5,
+        5
+      ]
+    }
+  },
+  {
+    "query": "Denemelerin bekleme süresi ne kadar?",
+    "expected": [
+      "queue.md"
+    ],
+    "expected_lines": {
+      "queue.md": [
+        6,
+        6
+      ]
+    }
+  },
+  {
+    "query": "İş kimliğinin biçimi nedir?",
+    "expected": [
+      "queue.md"
+    ],
+    "expected_lines": {
+      "queue.md": [
+        7,
+        7
+      ]
+    }
+  },
+  {
+    "query": "Ses tesliminin dosya biçimi ne?",
+    "expected": [
+      "audio.md"
+    ],
+    "expected_lines": {
+      "audio.md": [
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "query": "Ses örnekleme hızı kaç?",
+    "expected": [
+      "audio.md"
+    ],
+    "expected_lines": {
+      "audio.md": [
+        4,
+        4
+      ]
+    }
+  },
+  {
+    "query": "Teslimde kaç kanal bulunur?",
+    "expected": [
+      "audio.md"
+    ],
+    "expected_lines": {
+      "audio.md": [
+        5,
+        5
+      ]
+    }
+  },
+  {
+    "query": "Ses tepe seviyesi sınırı nedir?",
+    "expected": [
+      "audio.md"
+    ],
+    "expected_lines": {
+      "audio.md": [
+        6,
+        6
+      ]
+    }
+  },
+  {
+    "query": "Sessizlik algılama eşiği kaç dBFS?",
+    "expected": [
+      "audio.md"
+    ],
+    "expected_lines": {
+      "audio.md": [
+        7,
+        7
+      ]
+    }
+  },
+  {
+    "query": "Yerel servis hangi adreste dinler?",
+    "expected": [
+      "network.md"
+    ],
+    "expected_lines": {
+      "network.md": [
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "query": "Bağlantı zaman aşımı kaç saniye?",
+    "expected": [
+      "network.md"
+    ],
+    "expected_lines": {
+      "network.md": [
+        4,
+        4
+      ]
+    }
+  },
+  {
+    "query": "TLS sertifikasını kim sağlar?",
+    "expected": [
+      "network.md"
+    ],
+    "expected_lines": {
+      "network.md": [
+        5,
+        5
+      ]
+    }
+  },
+  {
+    "query": "İstek gövdesi sınırı kaç MiB?",
+    "expected": [
+      "network.md"
+    ],
+    "expected_lines": {
+      "network.md": [
+        6,
+        6
+      ]
+    }
+  },
+  {
+    "query": "Sağlık kontrolünün yolu nedir?",
+    "expected": [
+      "network.md"
+    ],
+    "expected_lines": {
+      "network.md": [
+        7,
+        7
+      ]
+    }
+  },
+  {
+    "query": "Sürüm arşivinde hangi okuma dosyası var?",
+    "expected": [
+      "release.md"
+    ],
+    "expected_lines": {
+      "release.md": [
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "query": "Paket tarihi hangi saat diliminde tutulur?",
+    "expected": [
+      "release.md"
+    ],
+    "expected_lines": {
+      "release.md": [
+        4,
+        4
+      ]
+    }
+  },
+  {
+    "query": "Sürüm etiketi hangi öneki kullanır?",
+    "expected": [
+      "release.md"
+    ],
+    "expected_lines": {
+      "release.md": [
+        5,
+        5
+      ]
+    }
+  },
+  {
+    "query": "Dağıtım kaç platformda kontrol edilir?",
+    "expected": [
+      "release.md"
+    ],
+    "expected_lines": {
+      "release.md": [
+        6,
+        6
+      ]
+    }
+  },
+  {
+    "query": "İmza dosyasının biçimi nedir?",
+    "expected": [
+      "release.md"
+    ],
+    "expected_lines": {
+      "release.md": [
+        7,
+        7
+      ]
+    }
+  },
+  {
+    "query": "Dizin parçası kaç karakter?",
+    "expected": [
+      "index.md"
+    ],
+    "expected_lines": {
+      "index.md": [
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "query": "Parçaların örtüşmesi kaç karakter?",
+    "expected": [
+      "index.md"
+    ],
+    "expected_lines": {
+      "index.md": [
+        4,
+        4
+      ]
+    }
+  },
+  {
+    "query": "İndeks hangi veritabanını kullanır?",
+    "expected": [
+      "index.md"
+    ],
+    "expected_lines": {
+      "index.md": [
+        5,
+        5
+      ]
+    }
+  },
+  {
+    "query": "Yeniden dizinlemeyi ne tetikler?",
+    "expected": [
+      "index.md"
+    ],
+    "expected_lines": {
+      "index.md": [
+        6,
+        6
+      ]
+    }
+  },
+  {
+    "query": "Sorgu azami kaç sonuç döndürür?",
+    "expected": [
+      "index.md"
+    ],
+    "expected_lines": {
+      "index.md": [
+        7,
+        7
+      ]
+    }
+  },
+  {
+    "query": "Ana pencerenin başlangıç genişliği kaç?",
+    "expected": [
+      "design.md"
+    ],
+    "expected_lines": {
+      "design.md": [
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "query": "Varsayılan arayüz teması nedir?",
+    "expected": [
+      "design.md"
+    ],
+    "expected_lines": {
+      "design.md": [
+        4,
+        4
+      ]
+    }
+  },
+  {
+    "query": "Klavye odağı hangi tuşla ilerler?",
+    "expected": [
+      "design.md"
+    ],
+    "expected_lines": {
+      "design.md": [
+        5,
+        5
+      ]
+    }
+  },
+  {
+    "query": "Hata mesajı nerede gösterilir?",
+    "expected": [
+      "design.md"
+    ],
+    "expected_lines": {
+      "design.md": [
+        6,
+        6
+      ]
+    }
+  },
+  {
+    "query": "Önizleme hangi tuşla kapanır?",
+    "expected": [
+      "design.md"
+    ],
+    "expected_lines": {
+      "design.md": [
+        7,
+        7
+      ]
+    }
+  },
+  {
+    "query": "Günlük hangi boyutta döndürülür?",
+    "expected": [
+      "logs.md"
+    ],
+    "expected_lines": {
+      "logs.md": [
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "query": "Kaç eski günlük saklanır?",
+    "expected": [
+      "logs.md"
+    ],
+    "expected_lines": {
+      "logs.md": [
+        4,
+        4
+      ]
+    }
+  },
+  {
+    "query": "Zaman damgası hangi biçimde?",
+    "expected": [
+      "logs.md"
+    ],
+    "expected_lines": {
+      "logs.md": [
+        5,
+        5
+      ]
+    }
+  },
+  {
+    "query": "İstem metni günlüğe kaydedilir mi?",
+    "expected": [
+      "logs.md"
+    ],
+    "expected_lines": {
+      "logs.md": [
+        6,
+        6
+      ]
+    }
+  },
+  {
+    "query": "Günlüklerin dizini nerededir?",
+    "expected": [
+      "logs.md"
+    ],
+    "expected_lines": {
+      "logs.md": [
+        7,
+        7
+      ]
+    }
+  },
+  {
+    "query": "Mars kolonisi nüfus sayımı kaç kişi?",
+    "expected": []
+  },
+  {
+    "query": "Kahve makinesinin su deposu hacmi nedir?",
+    "expected": []
+  },
+  {
+    "query": "Borsadaki bakır vadeli fiyatı ne kadar?",
+    "expected": []
+  },
+  {
+    "query": "Antik Roma takviminde artık gün nasıl hesaplanır?",
+    "expected": []
+  },
+  {
+    "query": "Buzdolabı kompresörünün markası nedir?",
+    "expected": []
+  },
+  {
+    "query": "Satranç turnuvasının ödül fonu kaç euro?",
+    "expected": []
+  },
+  {
+    "query": "Denizaltının dalış derinliği kaç metre?",
+    "expected": []
+  },
+  {
+    "query": "Piyano akort frekansı hangi standardı izler?",
+    "expected": []
+  },
+  {
+    "query": "Arı kovanının bal verimi ne kadar?",
+    "expected": []
+  },
+  {
+    "query": "Kış olimpiyatları ev sahibi hangi şehir?",
+    "expected": []
+  }
+]

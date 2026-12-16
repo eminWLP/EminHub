@@ -90,3 +90,13 @@ def diagnose(provider, root=None, index_database=None, chat_model=None, embeddin
     return {"ok": all(item["ok"] for item in checks), "checks": checks,
             "next_steps": [guidance[item["name"]] for item in checks if not item["ok"]
                            and (reachable or item["name"] != "models")]}
+
+
+def private_preview(report):
+    """Return only fixed diagnostic fields suitable for manual review and sharing."""
+    allowed = {"python", "tkinter", "desktop", "ollama", "models", "workspace",
+               "index", "chat_inference", "embedding_inference"}
+    return {"format": 1, "checks": [
+        {"name": item["name"], "ok": bool(item["ok"])}
+        for item in report.get("checks", []) if item.get("name") in allowed
+    ]}

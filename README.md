@@ -1,5 +1,36 @@
 # EminHub
 
+## Local memory and agent skills
+
+After a fresh checkout, initialize local memory from the public templates.
+Existing personal memory is never replaced by this command.
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m eminhub clone init-memory
+python -m eminhub clone init-memory --approve
+python -m eminhub clone audit
+```
+
+All `memory/` content is local and ignored by Git. Shareable ZIP exports contain
+an empty memory index and public templates. Review other files before sharing.
+If personal information was previously committed, ignoring it does not remove
+it from Git history.
+
+Canonical recipes live in `skills/`. Build discovery wrappers for Codex and
+Antigravity in a new staging folder with
+`python -m eminhub clone adapters --output dist/agent-discovery --approve`.
+Review the generated `.agents/skills` directory before copying it into the
+repository root. The wrappers read the canonical recipes. Regenerate them
+when names or descriptions change. Client discovery must be checked in the
+client itself.
+
+See [local development and recovery](docs/YEREL_GELISTIRME.md) for commands.
+See [implementation status](docs/IMPLEMENTASYON_DURUMU.md) for verified
+results and remaining acceptance work.
+
+Use the **Agent handoff** menu or `eminhub handoff --help` to prepare a local task preview for Codex or Antigravity. See the [Turkish handoff guide](docs/AJAN_DEVRI.md).
+
 EminHub is a local AI workspace for Windows. It provides a desktop chat interface, a command line, local Ollama integration, text search and a read-only MCP server. The workspace editor shows changes before applying them with your approval.
 
 ## Requirements
@@ -322,3 +353,7 @@ Search and updates reject a changed model tag or an older populated index
 without a recorded digest. Build a new index at a different database path
 after changing the embedding model. Keep the old database until the new
 index has been verified. Status checks remain available without Ollama.
+
+## Digital clone workspace
+
+See [Digital clone workspace](docs/DIGITAL_CLONE.md) for shared Codex and Antigravity instructions, Markdown memory, skills and local portability.

@@ -30,3 +30,18 @@ class RoutingTests(unittest.TestCase):
             path = Path(folder) / "routes.json"
             path.write_text(json.dumps({"general": "base"}), encoding="utf-8")
             self.assertEqual(Router.load(path).select("hello", ["base"]).category, "general")
+
+    def test_embedded_substrings_do_not_trigger_specialists(self):
+        router = Router({"general": "base", "code": "coder", "research": "reader"})
+        for message in ("Barkod nasıl okunur?", "Unicode nedir?", "Kaynakçı maaşı", "resources"):
+            with self.subTest(message=message):
+                self.assertEqual(router.select(message, ["base", "coder", "reader"]).model, "base")
+
+    def test_inflections_and_punctuation(self):
+        router = Router({"general": "base", "code": "coder", "research": "reader"})
+        for message, category in (("KODUMU düzelt", "code"), ("hata: ayıkla", "code"),
+                                  ("debugging", "code"), ("python3", "code"),
+                                  ("Kaynakları bul", "research"), ("ARAŞTIRMA yap", "research"),
+                                  ("karşılaştırabilir misin", "research")):
+            with self.subTest(message=message):
+                self.assertEqual(router.select(message, ["base", "coder", "reader"]).category, category)

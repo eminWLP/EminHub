@@ -75,3 +75,15 @@ class DoctorTests(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertEqual(report["checks"][2]["detail"], "unavailable")
         self.assertIn("Start Ollama locally", report["next_steps"][0])
+
+class PrivacyPreviewTests(unittest.TestCase):
+    def test_private_preview_excludes_untrusted_details(self):
+        import json
+        from eminhub.doctor import private_preview
+        secret = "C:/Users/private-user/secret prompt TOKEN=abc"
+        report = {"checks": [{"name": "workspace", "ok": True, "detail": secret},
+                             {"name": secret, "ok": False, "detail": secret}],
+                  "next_steps": [secret]}
+        preview = private_preview(report)
+        self.assertNotIn(secret, json.dumps(preview))
+        self.assertEqual(preview["checks"], [{"name": "workspace", "ok": True}])

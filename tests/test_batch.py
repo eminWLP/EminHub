@@ -8,6 +8,30 @@ from eminhub.workspace import Workspace
 
 
 class BatchTests(unittest.TestCase):
+    def test_interruption_leaves_restorable_originals(self):
+        from eminhub.checkpoint import restore_proposals
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            root = base / "workspace"
+            root.mkdir()
+            recovery = base / "recovery"
+            recovery.mkdir()
+            (root / "a.txt").write_text("original", encoding="utf-8")
+            workspace = Workspace(root)
+            proposal = workspace.propose("a.txt", "changed")
+            apply = workspace.apply
+            def interrupt(proposal, **kwargs):
+                apply(proposal, **kwargs)
+                raise KeyboardInterrupt()
+            with patch("eminhub.batch.tempfile.mkdtemp", return_value=str(recovery)):
+                with patch.object(workspace, "apply", side_effect=interrupt):
+                    with self.assertRaises(KeyboardInterrupt):
+                        apply_batch(workspace, [proposal], approved=True)
+            self.assertEqual((root / "a.txt").read_text(encoding="utf-8"), "changed")
+            restored = restore_proposals(workspace, recovery / "originals.json")
+            apply_batch(workspace, restored, approved=True)
+            self.assertEqual((root / "a.txt").read_text(encoding="utf-8"), "original")
+
     def test_failed_batch_restores_previous_files(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

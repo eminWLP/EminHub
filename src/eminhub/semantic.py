@@ -8,8 +8,9 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import tempfile
 
-from .knowledge import EXTENSIONS, EXCLUDED
+from .knowledge import EXTENSIONS, EXCLUDED, shared_path
 
 MAX_FILES = 50
 MAX_CHUNKS = 1000
@@ -66,6 +67,33 @@ def vector_width(vectors):
 
 
 class SemanticIndex:
+    @classmethod
+    def rebuild_to(cls, workspace, database, provider, model, *, progress=None, cancelled=None):
+        """Publish a complete new index without replacing an existing database."""
+        target = Path(database).expanduser().resolve()
+        if target.is_relative_to(workspace.root):
+            raise ValueError("Store the index outside the selected workspace")
+        if target.exists():
+            raise FileExistsError(target)
+        fd, name = tempfile.mkstemp(prefix="eminhub-index-", suffix=".sqlite", dir=target.parent)
+        os.close(fd)
+        staging = Path(name)
+        try:
+            index = cls(workspace, staging, provider, model)
+            result = index.build(progress=progress, cancelled=cancelled)
+            if not result["complete"] or result["skipped_files"] or result["truncated_files"]:
+                raise ValueError("Index rebuild incomplete; destination was not published")
+            if index.status()["stale_files"]:
+                raise ValueError("Sources changed during rebuild")
+            # Windows rename refuses an existing destination. POSIX rename may replace it.
+            if os.name == "nt":
+                os.rename(staging, target)
+            else:
+                os.link(staging, target)
+            return result
+        finally:
+            staging.unlink(missing_ok=True)
+
     def __init__(self, workspace, database, provider, model, *, create=True):
         self.workspace = workspace
         self.database = Path(database).expanduser().resolve()
@@ -163,7 +191,7 @@ class SemanticIndex:
                 if name.startswith(".") or name.lower() in EXCLUDED:
                     continue
                 try:
-                    self.workspace.path(str(relative_base / name))
+                    shared_path(self.workspace, str(relative_base / name))
                     allowed.append(name)
                 except (ValueError, OSError):
                     continue
@@ -177,7 +205,7 @@ class SemanticIndex:
                     continue
                 relative = str(relative_base / name)
                 try:
-                    self.workspace.path(relative)
+                    shared_path(self.workspace, relative)
                 except (ValueError, OSError):
                     continue
                 yield relative
@@ -333,6 +361,7 @@ class SemanticIndex:
                 continue
             if path not in checked:
                 try:
+                    shared_path(self.workspace, path)
                     current = self.workspace.read(path)
                     checked[path] = hashlib.sha256(current.encode("utf-8")).hexdigest()
                 except (OSError, ValueError, UnicodeError):

@@ -1,6 +1,8 @@
 """Opt-in end-to-end checks against a running local Ollama server."""
 from pathlib import Path
 import tempfile
+import threading
+from time import perf_counter
 
 from .assistant import ResearchAssistant, Step
 from .chat import Chat
@@ -12,11 +14,14 @@ def live_smoke(provider, model, embedding_model=None):
     checks = []
 
     def check(name, action):
+        started = perf_counter()
         try:
             action()
-            checks.append({"name": name, "ok": True})
+            result = {"name": name, "ok": True}
         except (OSError, RuntimeError, ValueError, AssertionError) as exc:
-            checks.append({"name": name, "ok": False, "error": str(exc) or "Check failed"})
+            result = {"name": name, "ok": False, "error": str(exc) or "Check failed"}
+        result["elapsed_ms"] = round((perf_counter() - started) * 1000, 1)
+        checks.append(result)
 
     def require(condition, message):
         if not condition:
@@ -46,6 +51,18 @@ def live_smoke(provider, model, embedding_model=None):
         decoded = json.loads(result)
         require(isinstance(decoded, dict) and isinstance(decoded.get("ready"), bool), "Invalid structured output")
 
+    def cancellation():
+        stop = threading.Event()
+        def received(chunk):
+            stop.set()
+        try:
+            provider.chat_stream_cancellable(model, [{"role": "user", "content": "Count from 1 to 100."}],
+                                             received, stop)
+        except RuntimeError as exc:
+            require(stop.is_set() and "stopped" in str(exc).lower(), "Unexpected cancellation failure")
+        else:
+            raise ValueError("Cancellation was not honored")
+
     def workspace():
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "sample.txt"
@@ -64,6 +81,8 @@ def live_smoke(provider, model, embedding_model=None):
     for name, action in (("chat", chat), ("stream", stream), ("structured", structured),
                          ("research_and_workspace", workspace)):
         check(name, action)
+    if hasattr(provider, "chat_stream_cancellable"):
+        check("cancellation", cancellation)
     if embedding_model:
         check("embedding", lambda: require(bool(provider.embed(embedding_model, ["EminHub test"])[0]),
                                           "Empty embedding"))

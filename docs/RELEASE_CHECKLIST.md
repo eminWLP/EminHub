@@ -38,5 +38,24 @@ and results. Keep private prompts and workspace contents out of public reports.
 
 ## Outstanding evidence
 
+### Windows workspace soak test
+
+Set `$env:PYTHONPATH = "src"` in PowerShell. Choose a fresh local report path
+for each run. Existing reports are never overwritten or appended to.
+
+```powershell
+python scripts/check_process_writes.py --rounds 50
+python scripts/soak_workspace.py --seconds 7200 --workers 4 --report "$env:TEMP/eminhub-soak.jsonl"
+python scripts/summarize_soak.py "$env:TEMP/eminhub-soak.jsonl" --minimum-seconds 7200 --minimum-workers 4
+```
+
+The summary exits with 0 for a completed run meeting the requested duration,
+1 for an unfinished run or unmet duration or worker count, and 2 for an invalid report. Older logs with
+only minute samples have no completion record. Do not combine runs to reach
+the duration target. Review gaps longer than the 60-second sampling period
+for missing samples or system suspension. One worker skips
+contention checks. Memory figures are sampled working-set bytes, so peaks
+between samples may be missed. A positive delta alone does not prove a leak.
+
 Compare the implementation with the original specification when its contents
 are available. Record unresolved requirements before declaring a release ready.

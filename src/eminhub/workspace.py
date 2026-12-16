@@ -7,9 +7,43 @@ import hashlib
 import os
 import stat
 import tempfile
+import threading
 import unicodedata
 
 LIMIT = 1024 * 1024
+_WRITE_LOCKS = tuple(threading.RLock() for _ in range(64))
+
+
+@contextmanager
+def lock_windows_writer(path):
+    """Serialize cooperating EminHub processes writing the same Windows path."""
+    if os.name != "nt":
+        yield
+        return
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
+    kernel.CreateMutexW.restype = wintypes.HANDLE
+    kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+    kernel.WaitForSingleObject.restype = wintypes.DWORD
+    kernel.ReleaseMutex.argtypes = (wintypes.HANDLE,)
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    name = "Local\\EminHubWrite-" + hashlib.sha256(os.path.normcase(str(path)).encode("utf-8")).hexdigest()
+    handle = kernel.CreateMutexW(None, False, name)
+    if not handle:
+        raise OSError(ctypes.get_last_error(), "Cannot create workspace write lock")
+    acquired = False
+    try:
+        result = kernel.WaitForSingleObject(handle, 30000)
+        if result not in (0, 0x80):
+            raise TimeoutError("Cannot acquire workspace write lock")
+        acquired = True
+        yield
+    finally:
+        if acquired:
+            kernel.ReleaseMutex(handle)
+        kernel.CloseHandle(handle)
 
 def digest(data):
     return hashlib.sha256(data).hexdigest() if data is not None else None
@@ -167,7 +201,15 @@ class Workspace:
             raise FileNotFoundError(relative)
         return data.decode("utf-8")
 
+    def write_path(self, relative):
+        path = self.path(relative)
+        parts = tuple(part.casefold() for part in path.relative_to(self.root).parts)
+        if len(parts) >= 2 and parts[0] == "assets" and parts[1] in ("files", "private", "raw"):
+            raise PermissionError("Shared raw assets are read-only")
+        return path
+
     def propose(self, relative, replacement):
+        self.write_path(relative)
         if len(replacement.encode("utf-8")) > LIMIT:
             raise ValueError("Replacement exceeds size limit")
         data = self.read_bytes(relative)
@@ -189,6 +231,12 @@ class Workspace:
     def apply(self, proposal, *, approved=False):
         if not approved:
             raise PermissionError("Explicit approval required")
+        path = self.write_path(proposal.relative)
+        # Serialize competing writes in this process, including across Workspace instances.
+        with _WRITE_LOCKS[hash(path) % len(_WRITE_LOCKS)], lock_windows_writer(path):
+            self._apply_locked(proposal)
+
+    def _apply_locked(self, proposal):
         current = self.read_bytes(proposal.relative)
         if digest(current) != proposal.before_hash:
             raise ValueError("File changed since review; create a new proposal")

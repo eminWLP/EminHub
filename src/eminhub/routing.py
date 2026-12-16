@@ -2,7 +2,8 @@
 from dataclasses import dataclass
 import json
 from pathlib import Path
-from .retrieval import fold_text
+import re
+from .retrieval import tokens
 from .ollama import installed_model_name
 
 
@@ -15,10 +16,24 @@ class Route:
 
 class Router:
     CATEGORIES = ("code", "research", "general")
-    KEYWORDS = {
-        "code": ("code", "debug", "python", "javascript", "kod", "hata ayıkla"),
-        "research": ("research", "compare", "sources", "araştır", "karşılaştır", "kaynak"),
-    }
+    # Match whole tokens after Turkish case folding. Keep code priority for mixed tasks.
+    CODE = re.compile(
+        r"code(?:s|r|base|bases)?|coding|debug(?:ger|ging|ged)?|python[23]?|javascript|"
+        r"kod(?:u|um|umu|umda|umun|un|unu|una|unda|da|dan|la\w*|u?muz\w*)?")
+    RESEARCH = re.compile(
+        r"research(?:ing)?|compare[ds]?|comparison|sources|araştir\w*|karşilaştir\w*|"
+        r"kaynak(?:lar\w*|tan|ta|li)?|kaynağ(?:i|in|ini|inda|im|imiz)")
+
+    @classmethod
+    def classify(cls, message):
+        words = tokens(message)
+        if any(cls.CODE.fullmatch(word) for word in words) or any(
+                left == "hata" and right.startswith("ayikla")
+                for left, right in zip(words, words[1:])):
+            return "code"
+        if any(cls.RESEARCH.fullmatch(word) for word in words):
+            return "research"
+        return "general"
 
     def __init__(self, models):
         if not isinstance(models, dict) or not isinstance(models.get("general"), str) or not models["general"].strip():
@@ -38,9 +53,7 @@ class Router:
 
     def select(self, message, installed):
         installed = set(installed)
-        folded = fold_text(message)
-        category = next((name for name, words in self.KEYWORDS.items()
-                         if any(fold_text(word) in folded for word in words)), "general")
+        category = self.classify(message)
         model = installed_model_name(self.models.get(category), installed)
         if model is not None:
             return Route(model, category, "Configured model is installed")

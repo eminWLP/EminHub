@@ -38,3 +38,21 @@ class RankedSearchTests(unittest.TestCase):
             self.assertIn("module.rs", source_labels(listing)[0])
             with self.assertRaises(ValueError):
                 assistant.answer("files", [Step("list_files", "../")], approved=True)
+
+    def test_late_match_is_visible_in_long_unicode_lines(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            line = "ß " * 2500 + "İSTANBUL" + " açık" * 300
+            (root / "long.md").write_text("header\n" + line, encoding="utf-8")
+            for operation in (search, ranked_search):
+                rows = operation(Workspace(root), "istanbul")
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]["line"], 2)
+                self.assertIn("İSTANBUL", rows[0]["text"])
+                self.assertLessEqual(len(rows[0]["text"]), 500)
+
+    def test_empty_normalized_queries_do_not_match_every_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "notes.txt").write_text("anything")
+            for operation in (search, ranked_search):
+                self.assertEqual(operation(Workspace(folder), "\u0307"), [])

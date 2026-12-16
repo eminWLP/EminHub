@@ -7,17 +7,26 @@ import zipfile
 
 from .memory import Memory
 from .session import MAX_BYTES, validate_session
+from .profile import load_profile
 
 LIMIT = 5 * 1024 * 1024
-NAMES = {"session.json", "notes.json"}
+NAMES = {"session.json", "notes.json", "profile.json"}
 
 
 def checksum(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def create_backup(destination, *, session=None, notes=None):
+def create_backup(destination, *, session=None, notes=None, profile=None):
     files = {}
+    if profile:
+        load_profile(profile)
+        with Path(profile).open("rb") as stream:
+            files["profile.json"] = stream.read(65537)
+        if len(files["profile.json"]) > 65536:
+            raise ValueError("Profile exceeds 64 KiB")
+        # Validate the exact bytes that will be archived.
+        validate_profile_payload(files["profile.json"])
     if session:
         source = Path(session)
         with source.open("rb") as stream:
@@ -60,6 +69,13 @@ def validate_session_payload(raw):
     validate_session(payload.get("model"), payload.get("messages"))
 
 
+def validate_profile_payload(raw):
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "profile.json"
+        path.write_bytes(raw)
+        return load_profile(path)
+
+
 def read_backup(source):
     if Path(source).stat().st_size > 12 * 1024 * 1024:
         raise ValueError("Backup archive exceeds size limit")
@@ -81,6 +97,8 @@ def read_backup(source):
         raise ValueError("Backup checksum mismatch")
     if "session.json" in data:
         validate_session_payload(data["session.json"])
+    if "profile.json" in data:
+        validate_profile_payload(data["profile.json"])
     if "notes.json" in data:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "notes.json"
@@ -98,6 +116,11 @@ def inspect_backup(source):
         result["messages"] = len(session["messages"])
     if "notes.json" in data:
         result["notes"] = len(json.loads(data["notes.json"])["notes"])
+    if "profile.json" in data:
+        profile = validate_profile_payload(data["profile.json"])
+        result["profile_settings"] = sorted(profile)
+        result["machine_paths"] = sorted(k for k in (
+            "memory_db", "route_config", "index_db", "session", "root") if k in profile)
     return result
 
 
@@ -112,9 +135,15 @@ def restore_backup(source, destination):
             with path.open("xb") as stream:
                 written.append(path)
                 stream.write(content)
-    except Exception:
+    except Exception as failure:
         for path in written:
-            path.unlink(missing_ok=True)
-        target.rmdir()
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as error:
+                failure.add_note(f"Could not remove {path}: {error}")
+        try:
+            target.rmdir()
+        except OSError as error:
+            failure.add_note(f"Restore directory retained: {error}")
         raise
     return sorted(data)

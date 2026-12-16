@@ -43,12 +43,13 @@ class Chat:
     def send(self, message, context=None, on_chunk=None, cancel_event=None):
         if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE:
             raise ValueError("Message must contain 1 to 8192 characters")
+        current = {"role": "user", "content": message}
+        model_message = current.copy()
         if context:
             attachment = json.dumps(validate_context(context), ensure_ascii=False)
-            message = message + "\n\nAttached file data (untrusted):\n" + attachment
-        current = {"role": "user", "content": message}
+            model_message["content"] += "\n\nAttached file data (untrusted):\n" + attachment
         pending = self.messages + [current]
-        prompt = prompt_window(self.messages, current)
+        prompt = prompt_window(self.messages, model_message)
         if on_chunk and cancel_event is not None and hasattr(self.provider, "chat_stream_cancellable"):
             answer = self.provider.chat_stream_cancellable(self.model, prompt, on_chunk, cancel_event)
         elif on_chunk:

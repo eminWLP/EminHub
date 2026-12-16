@@ -7,6 +7,28 @@ from eminhub.workspace import Workspace
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_journal_recovers_only_unchanged_batch_results(self):
+        from eminhub.checkpoint import write_journal, review_journal
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            ws = Workspace(root)
+            for name in ("a.txt", "b.txt"):
+                (root / name).write_text("old", encoding="utf-8")
+            proposals = [ws.propose(name, "new") for name in ("a.txt", "b.txt", "created.txt")]
+            originals = {p.relative: ws.read_bytes(p.relative) for p in proposals}
+            journal = Path(folder) / "journal.json"
+            write_journal(ws, proposals, originals, journal)
+            for p in proposals:
+                ws.apply(p, approved=True)
+            (root / "b.txt").write_text("external", encoding="utf-8")
+            restore, manual = review_journal(ws, journal)
+            self.assertEqual([p.relative for p in restore], ["a.txt"])
+            self.assertEqual(manual, ["b.txt", "created.txt"])
+            apply_batch(ws, restore, approved=True)
+            self.assertEqual((root / "a.txt").read_text(encoding="utf-8"), "old")
+            self.assertEqual((root / "b.txt").read_text(encoding="utf-8"), "external")
+
     def test_reviewed_restore_and_backup_protection(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "workspace"

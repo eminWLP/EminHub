@@ -19,12 +19,19 @@ from .profile import apply_profile, configure_profile, default_profile
 from .batch import propose_batch, apply_batch
 from .hybrid import hybrid_search
 from .evaluate import evaluate
-from .checkpoint import create_checkpoint, restore_proposals
+from .checkpoint import create_checkpoint, restore_proposals, review_journal, pending_journals
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "clone":
+        from .clone import main as clone_main
+        sys.exit(clone_main(sys.argv[2:]))
     parser = argparse.ArgumentParser(prog="eminhub")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     commands = parser.add_subparsers(dest="command", required=True)
+    from . import handoff
+    handoff.register(commands)
+    from . import metrics
+    metrics.register(commands)
     status_command = commands.add_parser("status")
     status_command.add_argument("--details", action="store_true", help="Show local model capabilities")
     launch_command = commands.add_parser("launch", help="Open the desktop using the default profile")
@@ -42,6 +49,7 @@ def main():
     doctor.add_argument("--model", help="Run a local chat inference check with this model")
     doctor.add_argument("--embedding-model", help="Run a local embedding inference check")
     doctor.add_argument("--desktop", action="store_true", help="Verify that a Tk window can be created")
+    doctor.add_argument("--share-preview", action="store_true", help="Show only privacy-filtered diagnostic fields")
     smoke = commands.add_parser("smoke", help="Run opt-in local Ollama end-to-end checks")
     smoke.add_argument("--model", required=True)
     smoke.add_argument("--embedding-model")
@@ -80,7 +88,7 @@ def main():
     web.add_argument("query")
     web.add_argument("--searx-url", default="http://127.0.0.1:8080")
     semantic = commands.add_parser("index", help="Build, inspect or search a local embedding index")
-    semantic.add_argument("action", choices=("build", "query", "status"))
+    semantic.add_argument("action", choices=("build", "rebuild", "query", "status"))
     semantic.add_argument("--root", required=True)
     semantic.add_argument("--database", required=True)
     semantic.add_argument("--model", required=True, help="Installed Ollama embedding model")
@@ -124,6 +132,7 @@ def main():
     backup_create.add_argument("--output", required=True)
     backup_create.add_argument("--session")
     backup_create.add_argument("--notes")
+    backup_create.add_argument("--profile-file", help="Include the selected profile and its machine-specific paths")
     backup_inspect = backup_actions.add_parser("inspect")
     backup_inspect.add_argument("source")
     backup_restore = backup_actions.add_parser("restore")
@@ -156,6 +165,12 @@ def main():
     restore.add_argument("--root", required=True)
     restore.add_argument("source")
     restore.add_argument("--dry-run", action="store_true")
+    pending = checkpoint_actions.add_parser("pending")
+    pending.add_argument("--root", required=True)
+    recover = checkpoint_actions.add_parser("recover")
+    recover.add_argument("--root", required=True)
+    recover.add_argument("source")
+    recover.add_argument("--dry-run", action="store_true")
     memory = commands.add_parser("memory")
     memory.add_argument("--database", required=True, help="Local SQLite file")
     actions = memory.add_subparsers(dest="action", required=True)
@@ -167,9 +182,25 @@ def main():
     retrieval.add_argument("query")
     retrieval.add_argument("--limit", type=int, default=5)
     actions.add_parser("remove").add_argument("id", type=int)
+    promote = actions.add_parser("promote", help="Review a note as a durable Markdown rule")
+    promote.add_argument("id", type=int)
+    for key in ("root", "topic", "reason", "application"):
+        promote.add_argument("--" + key, required=True)
+    promote.add_argument("--rule", help="Override the note with a reviewed shorter rule")
+    promote.add_argument("--dry-run", action="store_true")
     actions.add_parser("export").add_argument("path")
-    actions.add_parser("import").add_argument("path")
+    note_import = actions.add_parser("import")
+    note_import.add_argument("path")
+    note_import.add_argument("--copy-conflicts", action="store_true", help="Copy conflicting notes to new IDs")
     args = parser.parse_args()
+    if args.command == "handoff":
+        try:
+            print(handoff.preview(args.goal, args.kind, args.codex, args.antigravity,
+                                  done=args.done, remaining=args.remaining, check=args.check,
+                                  preferred=args.preferred, shareable=args.shareable, urgent=args.urgent))
+        except ValueError as exc:
+            parser.error(str(exc))
+        return
     if args.command == "launch":
         profile = Path(args.profile).expanduser() if args.profile else default_profile()
         explicit = bool(args.profile)
@@ -183,10 +214,41 @@ def main():
             args.language = None
             args.stream = False
     try:
+        if args.command == "metrics":
+            if args.action == "report":
+                result = metrics.report(args.root, args.kind, args.agent)
+            else:
+                result = metrics.record(args.root, args.kind, args.agent, args.period, args.seconds,
+                                        args.reexplanations, args.quota_interrupted == "yes",
+                                        args.accepted == "yes", args.approve)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return
+        if args.command == "handoff-save":
+            from .handoff import save_checkpoint
+            result = save_checkpoint(args.root, args.name, args.goal, args.kind, done=args.done,
+                                     remaining=args.remaining, check=args.check, paths=args.path,
+                                     approved=args.approve)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return
+        if args.command == "handoff-resume":
+            from .handoff import resume_checkpoint
+            print(json.dumps(resume_checkpoint(args.root, args.name), ensure_ascii=False, indent=2))
+            return
         if args.command == "checkpoint":
             workspace = Workspace(args.root)
             if args.action == "create":
                 print("Created:", create_checkpoint(workspace, args.paths, args.output))
+                return
+            if args.action == "pending":
+                print(json.dumps(pending_journals(workspace), ensure_ascii=False, indent=2))
+                return
+            if args.action == "recover":
+                proposals, manual = review_journal(workspace, args.source)
+                print("Manual review required:", json.dumps(manual, ensure_ascii=False))
+                for proposal in proposals:
+                    print(display_diff(proposal.diff))
+                if proposals and not args.dry_run and input("Apply displayed recovery? Type APPLY: ").strip() == "APPLY":
+                    print("Restored:", json.dumps(apply_batch(workspace, proposals, approved=True)))
                 return
             proposals = restore_proposals(workspace, args.source)
             for proposal in proposals:
@@ -203,7 +265,8 @@ def main():
             from .backup import create_backup, restore_backup, inspect_backup
             try:
                 if args.action == "create":
-                    files = create_backup(args.output, session=args.session, notes=args.notes)
+                    files = create_backup(args.output, session=args.session, notes=args.notes,
+                                          profile=args.profile_file)
                 elif args.action == "inspect":
                     files = inspect_backup(args.source)
                 else:
@@ -227,7 +290,16 @@ def main():
             apply_profile(args)
         if args.command == "memory":
             store = Memory(args.database)
-            if args.action == "add":
+            if args.action == "promote":
+                from .clone import memory_proposal
+                note = store.get(args.id)
+                proposals = memory_proposal(args.root, args.topic, args.rule or note["content"],
+                                            args.reason, args.application)
+                if not args.dry_run and input("Apply displayed rule? Type APPLY: ").strip() == "APPLY":
+                    if store.get(args.id) != note:
+                        raise ValueError("Source note changed; review it again")
+                    print("Applied:", json.dumps(apply_batch(Workspace(args.root), proposals, approved=True)))
+            elif args.action == "add":
                 print(store.add(args.content))
             elif args.action == "search":
                 print(json.dumps(store.search(args.query, args.limit), ensure_ascii=False, indent=2))
@@ -236,7 +308,7 @@ def main():
             elif args.action == "export":
                 print("Exported notes:", store.export(args.path))
             elif args.action == "import":
-                print("Imported notes:", store.import_file(args.path))
+                print("Imported notes:", store.import_file(args.path, copy_conflicts=args.copy_conflicts))
             else:
                 print("Removed" if store.remove(args.id) else "Note not found")
             return
@@ -336,13 +408,18 @@ def main():
             print("Applied:", proposal.relative)
             return
         if args.command == "doctor":
-            from .doctor import diagnose
+            from .doctor import diagnose, private_preview
             report = diagnose(provider, args.root, args.index_db, args.model, args.embedding_model, args.desktop)
-            print(json.dumps(report, ensure_ascii=False, indent=2))
+            print(json.dumps(private_preview(report) if args.share_preview else report, ensure_ascii=False, indent=2))
             if not report["ok"]:
                 parser.exit(1)
             return
         if args.command == "index":
+            if args.action == "rebuild":
+                result = SemanticIndex.rebuild_to(Workspace(args.root), args.database, provider, args.model,
+                    progress=lambda event: print(json.dumps(event, ensure_ascii=False), file=sys.stderr))
+                print(json.dumps(result, ensure_ascii=False))
+                return
             semantic_index = SemanticIndex(Workspace(args.root), args.database, provider, args.model,
                                            create=args.action == "build")
             if args.action == "build":
@@ -416,9 +493,8 @@ def main():
             router = Router.load(args.route_config) if args.route_config else None
             from .session import SessionGuard
             session_guard = SessionGuard(args.session) if args.session else None
-            if args.session and Path(args.session).exists():
-                from .session import load_session
-                chat = load_session(args.session, provider)
+            chat = session_guard.load(provider) if session_guard and session_guard.fingerprint is not None else None
+            if chat is not None:
                 print("Resumed session with model:", chat.model)
             else:
                 model = args.model or (router.models["general"] if router else None) or (models[0] if len(models) == 1 else None)
@@ -439,7 +515,23 @@ def main():
                 if message == "/quit":
                     break
                 try:
-                    if message.startswith(("/remember ", "/recall ", "/context ", "/forget ")):
+                    if message.startswith("/clone "):
+                        if workspace is None:
+                            print("Set --root first")
+                            continue
+                        from .clone import context_pack
+                        selection = json.loads(message[7:])
+                        if not isinstance(selection, dict) or set(selection) - {"topics", "skills"}:
+                            raise ValueError("Provide topics and skills lists")
+                        for key in ("topics", "skills"):
+                            value = selection.get(key, [])
+                            if not isinstance(value, list) or any(not isinstance(x, str) for x in value):
+                                raise ValueError("Invalid selection")
+                        attachment = context_pack(workspace.root, selection.get("topics", []),
+                                                  selection.get("skills", []))
+                        print(json.dumps(attachment, ensure_ascii=False, indent=2))
+                        print("Context attached to next message")
+                    elif message.startswith(("/remember ", "/recall ", "/context ", "/forget ")):
                         if notes is None:
                             print("Set --memory-db first")
                             continue
@@ -471,6 +563,7 @@ def main():
                                 print("Cancelled")
                                 continue
                         chat = restored
+                        attachment = None
                         print("Loaded")
                     elif message.startswith("/attach "):
                         if workspace is None:

@@ -1,0 +1,4 @@
+[
+  {"id":"contract-audit","path":"tools/contract_audit.py","description":"Validate shared workspace contracts","permission":"read-only"},
+  {"id":"asset-verify","path":"tools/asset_verify.py","description":"Verify local asset hashes against the manifest","permission":"read-only"}
+]

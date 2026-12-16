@@ -20,15 +20,28 @@ def evaluate(workspace, cases_file, limit=5, index=None):
         raise ValueError("Provide 1 to 100 evaluation cases")
     prepared = []
     for case in cases:
-        if (not isinstance(case, dict) or set(case) != {"query", "expected"}
+        if (not isinstance(case, dict) or not {"query", "expected"} <= set(case)
+                or set(case) - {"query", "expected", "expected_lines"}
                 or not isinstance(case["query"], str) or not 0 < len(case["query"].strip()) <= 4096
                 or not isinstance(case["expected"], list)
                 or any(not isinstance(p, str) for p in case["expected"])):
             raise ValueError("Invalid evaluation case")
         expected = {str(workspace.path(path).relative_to(workspace.root)) for path in case["expected"]}
-        prepared.append((case["query"], expected))
+        if any(not workspace.path(path).is_file() for path in expected):
+            raise ValueError("Expected evaluation document does not exist")
+        ranges = case.get("expected_lines", {})
+        if not isinstance(ranges, dict):
+            raise ValueError("Invalid expected line ranges")
+        normalized = {}
+        for path, interval in ranges.items():
+            relative = str(workspace.path(path).relative_to(workspace.root))
+            if (relative not in expected or not isinstance(interval, list) or len(interval) != 2
+                    or any(type(n) is not int for n in interval) or not 1 <= interval[0] <= interval[1]):
+                raise ValueError("Invalid expected line range")
+            normalized[relative] = interval
+        prepared.append((case["query"], expected, normalized))
     results = []
-    for query, expected in prepared:
+    for query, expected, ranges in prepared:
         start = perf_counter()
         rows = (hybrid_search(workspace, index, query, 20, distinct_paths=True) if index
                 else ranked_search(workspace, query, 20, distinct_paths=True))
@@ -36,16 +49,26 @@ def evaluate(workspace, cases_file, limit=5, index=None):
         elapsed = (perf_counter() - start) * 1000
         hits = expected.intersection(paths)
         first = next((i for i, path in enumerate(paths, 1) if path in expected), None)
+        line_hits = set()
+        for row in rows:
+            if row["path"] not in paths or row["path"] not in ranges or type(row.get("line")) is not int:
+                continue
+            start_line, end_line = ranges[row["path"]]
+            if start_line <= row["line"] <= end_line:
+                line_hits.add(row["path"])
         results.append({"query": query, "paths": paths, "latency_ms": round(elapsed, 3),
+                        "line_recall": len(line_hits) / len(ranges) if ranges else None,
                         "recall": len(hits) / len(expected) if expected else None,
                         "reciprocal_rank": (1 / first if first else 0) if expected else None})
     scored = [r for r in results if r["recall"] is not None]
     empty = [r for r in results if r["recall"] is None]
     times = sorted(r["latency_ms"] for r in results)
+    line_scores = [r["line_recall"] for r in results if r["line_recall"] is not None]
     return {"mode": "hybrid" if index else "text", "limit": limit, "cases": results,
             "median_ms": median(times), "p95_ms": times[math.ceil(len(times) * .95) - 1],
             "no_result_count": sum(not r["paths"] for r in results),
             "unanswerable": len(empty), "false_hits": sum(bool(r["paths"]) for r in empty),
+            "mean_line_recall": sum(line_scores) / len(line_scores) if line_scores else None,
             **{"mean_" + key: sum(r[key] for r in scored) / len(scored) if scored else None
                for key in ("recall", "reciprocal_rank")}}
 
@@ -58,4 +81,4 @@ def compare(workspace, cases_file, index, limit=5):
     hybrid = evaluate(workspace, cases_file, limit, index)
     return {"text": text, "hybrid": hybrid, "delta": {
         key: hybrid[key] - text[key] if text[key] is not None else None
-        for key in ("mean_recall", "mean_reciprocal_rank", "median_ms", "p95_ms", "false_hits")}}
+        for key in ("mean_recall", "mean_reciprocal_rank", "mean_line_recall", "median_ms", "p95_ms", "false_hits")}}

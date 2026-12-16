@@ -2,6 +2,10 @@
 from .suggest import suggest
 from .workspace import digest
 import stat
+import tempfile
+import json
+from pathlib import Path
+from .checkpoint import create_checkpoint, write_journal
 
 
 def propose_batch(workspace, provider, model, paths, instruction):
@@ -35,6 +39,31 @@ def apply_batch(workspace, proposals, *, approved=False):
             raise ValueError("File changed since review: " + proposal.relative)
         if workspace.propose(proposal.relative, proposal.replacement) != proposal:
             raise ValueError("Proposal changed: " + proposal.relative)
+    # Persist originals before any write so an interrupted process can be recovered.
+    changed = [p for p in proposals if p.diff]
+    if not changed:
+        return []
+    recovery_dir = Path(tempfile.mkdtemp(prefix="eminhub-recovery-")).resolve()
+    if recovery_dir.is_relative_to(workspace.root):
+        recovery_dir.rmdir()
+        raise ValueError("Recovery directory must be outside the workspace")
+    backup = recovery_dir / "originals.json"
+    journal = recovery_dir / "journal.json"
+    existing = [p.relative for p in changed if originals[p.relative] is not None]
+    try:
+        if existing:
+            create_checkpoint(workspace, existing, backup)
+            saved = json.loads(backup.read_text(encoding="utf-8"))
+            if any(entry["sha256"] != digest(originals[entry["path"]]) for entry in saved["files"]):
+                raise ValueError("Source changed while creating recovery backup")
+        write_journal(workspace, changed, originals, journal)
+    except Exception:
+        if journal.exists():
+            journal.unlink()
+        if backup.exists():
+            backup.unlink()
+        recovery_dir.rmdir()
+        raise
     applied = []
     for proposal in proposals:
         if proposal.diff:
@@ -59,6 +88,11 @@ def apply_batch(workspace, proposals, *, approved=False):
                     except (OSError, ValueError):
                         unresolved.append(relative)
                 raise RuntimeError("Batch stopped: " + str(exc) + "; restored " + repr(restored)
-                                   + "; review manually " + repr(unresolved)) from exc
+                                   + "; review manually " + repr(unresolved)
+                                   + "; recovery directory " + str(recovery_dir)) from exc
             applied.append(proposal.relative)
+    if backup.exists():
+        backup.unlink()
+    journal.unlink()
+    recovery_dir.rmdir()
     return applied
