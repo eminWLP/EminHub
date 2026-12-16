@@ -1,0 +1,28 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from eminhub.mcp_server import respond
+from eminhub.workspace import Workspace
+
+
+class McpTests(unittest.TestCase):
+    def test_protocol_and_tool_errors(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Workspace(folder)
+            (Path(folder) / "note.txt").write_text("hello", encoding="utf-8")
+
+            def call(method, params=None):
+                return respond(workspace, json.dumps({"jsonrpc": "2.0", "id": 1,
+                                                       "method": method, "params": params}))
+
+            self.assertIn("tools", call("tools/list")["result"])
+            result = call("tools/call", {"name": "read_file", "arguments": {"path": "note.txt"}})
+            self.assertEqual(result["result"]["content"][0]["text"], "hello")
+            denied = call("tools/call", {"name": "read_file", "arguments": {"path": "../secret"}})
+            self.assertTrue(denied["result"]["isError"])
+            self.assertEqual(call("unknown")["error"]["code"], -32601)
+            self.assertEqual(call("ping", [1])["error"]["code"], -32602)
+            self.assertEqual(respond(workspace, "{")["error"]["code"], -32700)
+            self.assertIsNone(respond(workspace, '{"jsonrpc":"2.0","method":"notifications/initialized"}'))

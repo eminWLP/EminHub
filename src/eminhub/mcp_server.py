@@ -14,44 +14,64 @@ TOOLS = [
                      "required": ["query"], "additionalProperties": False}},
 ]
 
+MAX_LINE = 1024 * 1024
+
+
+def respond(workspace, line):
+    request_id = None
+    try:
+        request = json.loads(line)
+        if not isinstance(request, dict) or request.get("jsonrpc") != "2.0" or not isinstance(request.get("method"), str):
+            return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid request"}}
+        request_id = request.get("id")
+        if "id" not in request:
+            return None
+        if isinstance(request_id, (dict, list, bool)):
+            return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid id"}}
+        method = request.get("method")
+        params = request.get("params") or {}
+        if not isinstance(params, dict):
+            return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": "Invalid params"}}
+        if method == "initialize":
+            version = params.get("protocolVersion")
+            result = {"protocolVersion": version if version in ("2024-11-05", "2025-03-26", "2025-06-18") else "2024-11-05",
+                      "capabilities": {"tools": {}}, "serverInfo": {"name": "EminHub", "version": "0.1.0"}}
+        elif method == "ping":
+            result = {}
+        elif method == "tools/list":
+            result = {"tools": TOOLS}
+        elif method == "tools/call":
+            name = params.get("name")
+            args = params.get("arguments") or {}
+            try:
+                if not isinstance(args, dict):
+                    raise ValueError("Invalid arguments")
+                if name == "read_file":
+                    if not isinstance(args.get("path"), str):
+                        raise ValueError("Invalid path")
+                    value = workspace.read(args["path"])
+                elif name == "search_files":
+                    if not isinstance(args.get("query"), str):
+                        raise ValueError("Invalid query")
+                    value = json.dumps(search(workspace, args["query"], args.get("limit", 20)), ensure_ascii=False)
+                else:
+                    raise ValueError("Unknown tool")
+                result = {"content": [{"type": "text", "text": value}]}
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                result = {"isError": True, "content": [{"type": "text", "text": str(exc)}]}
+        else:
+            return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": "Method not found"}}
+        return {"jsonrpc": "2.0", "id": request_id, "result": result}
+    except (ValueError, UnicodeError):
+        return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32700, "message": "Parse error"}}
+
+
 def serve(root):
     workspace = Workspace(root)
-    for line in sys.stdin.buffer:
-        if len(line) > 1024 * 1024:
+    while True:
+        line = sys.stdin.buffer.readline(MAX_LINE + 1)
+        if not line or len(line) > MAX_LINE:
             return
-        request_id = None
-        try:
-            request = json.loads(line)
-            request_id = request.get("id")
-            method = request.get("method")
-            if "id" not in request:
-                continue
-            params = request.get("params") or {}
-            if method == "initialize":
-                version = params.get("protocolVersion")
-                result = {"protocolVersion": version if version in ("2024-11-05", "2025-03-26", "2025-06-18") else "2024-11-05",
-                          "capabilities": {"tools": {}}, "serverInfo": {"name": "EminHub", "version": "0.1.0"}}
-            elif method == "ping":
-                result = {}
-            elif method == "tools/list":
-                result = {"tools": TOOLS}
-            elif method == "tools/call":
-                name = params.get("name")
-                args = params.get("arguments") or {}
-                try:
-                    if name == "read_file":
-                        value = workspace.read(args["path"])
-                    elif name == "search_files":
-                        value = json.dumps(search(workspace, args["query"], args.get("limit", 20)), ensure_ascii=False)
-                    else:
-                        raise ValueError("Unknown tool")
-                    result = {"content": [{"type": "text", "text": value}]}
-                except (OSError, ValueError, KeyError, TypeError) as exc:
-                    result = {"isError": True, "content": [{"type": "text", "text": str(exc)}]}
-            else:
-                print(json.dumps({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": "Method not found"}}), flush=True)
-                continue
-            response = {"jsonrpc": "2.0", "id": request_id, "result": result}
-        except (ValueError, TypeError, AttributeError):
-            response = {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32700, "message": "Invalid request"}}
-        print(json.dumps(response, ensure_ascii=True), flush=True)
+        response = respond(workspace, line)
+        if response is not None:
+            print(json.dumps(response, ensure_ascii=True), flush=True)
