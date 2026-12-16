@@ -29,4 +29,13 @@ def diagnose(provider, root=None, index_database=None):
     if index_database is not None:
         path = Path(index_database).expanduser()
         checks.append({"name": "index", "ok": path.is_file(), "detail": str(path)})
-    return {"ok": all(item["ok"] for item in checks), "checks": checks}
+    guidance = {
+        "python": "Install Python 3.11 or newer.",
+        "tkinter": "Install a Python distribution with Tkinter support.",
+        "ollama": "Start Ollama locally, then run ollama list.",
+        "models": "Download a local model with ollama pull MODEL_NAME.",
+        "workspace": "Select an existing directory with --root.",
+        "index": "Build the index with eminhub index build before querying it.",
+    }
+    return {"ok": all(item["ok"] for item in checks), "checks": checks,
+            "next_steps": [guidance[item["name"]] for item in checks if not item["ok"]]}

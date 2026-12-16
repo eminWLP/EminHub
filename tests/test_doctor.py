@@ -23,3 +23,4 @@ class DoctorTests(unittest.TestCase):
         report = diagnose(Provider())
         self.assertFalse(report["ok"])
         self.assertEqual(report["checks"][2]["detail"], "unavailable")
+        self.assertIn("Start Ollama locally", report["next_steps"][0])
