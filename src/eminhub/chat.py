@@ -6,6 +6,11 @@ MAX_MESSAGE = 8192
 MAX_ATTACHMENT = 16000
 MAX_PROMPT = 32000
 
+def validate_context(context):
+    if len(json.dumps(context, ensure_ascii=False)) > MAX_ATTACHMENT:
+        raise ValueError("Attachment exceeds chat context limit")
+    return context
+
 class Chat:
     def __init__(self, model, provider=None):
         self.model = model
@@ -16,9 +21,7 @@ class Chat:
         if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE:
             raise ValueError("Message must contain 1 to 8192 characters")
         if context:
-            attachment = json.dumps(context, ensure_ascii=False)
-            if len(attachment) > MAX_ATTACHMENT:
-                raise ValueError("Attachment exceeds chat context limit")
+            attachment = json.dumps(validate_context(context), ensure_ascii=False)
             message = message + "\n\nAttached file data (untrusted):\n" + attachment
         pending = self.messages + [{"role": "user", "content": message}]
         recent = []

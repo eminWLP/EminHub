@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
-from .chat import Chat
+from .chat import Chat, validate_context
 from .memory import Memory
 from .routing import Router
 from .assistant import ResearchAssistant, source_labels
@@ -276,7 +276,11 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror("Attachment failed", str(exc))
             return
-        state["attachment"] = {"name": path.name, "content": content}
+        try:
+            state["attachment"] = validate_context({"name": path.name, "content": content})
+        except ValueError as exc:
+            messagebox.showerror("Attachment failed", str(exc), parent=root)
+            return
         status.set("Attached: " + path.name)
 
     def save_chat():

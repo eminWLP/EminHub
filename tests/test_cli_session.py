@@ -21,6 +21,25 @@ class Provider:
 
 
 class CliSessionTests(unittest.TestCase):
+    def test_oversized_attachment_fails_when_selected(self):
+        class RecordingProvider(Provider):
+            requests = []
+
+            def chat(self, model, messages):
+                self.requests.append(messages)
+                return "answer"
+
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "large.txt").write_text("x" * 17000, encoding="utf-8")
+            output = StringIO()
+            with (patch("eminhub.cli.Ollama", RecordingProvider),
+                  patch("sys.argv", ["eminhub", "chat", "--model", "two", "--root", folder]),
+                  patch("builtins.input", side_effect=["/attach large.txt", "hello", "/quit"]),
+                  redirect_stdout(output)):
+                main()
+            self.assertIn("Attachment exceeds chat context limit", output.getvalue())
+            self.assertEqual(RecordingProvider.requests[-1][-1]["content"], "hello")
+
     def test_save_failure_keeps_answer_flow(self):
         output = StringIO()
         with tempfile.TemporaryDirectory() as folder:

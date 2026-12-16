@@ -5,7 +5,7 @@ from pathlib import Path
 import sqlite3
 import sys
 from .ollama import Ollama
-from .chat import Chat
+from .chat import Chat, validate_context
 from .workspace import Workspace
 from .knowledge import search
 from .memory import Memory
@@ -265,7 +265,7 @@ def main():
                             print("Set --root first")
                             continue
                         name = message[8:].strip()
-                        attachment = {"name": name, "content": workspace.read(name)}
+                        attachment = validate_context({"name": name, "content": workspace.read(name)})
                         print("Attached", name)
                     elif message.startswith("/find "):
                         if workspace is None:
