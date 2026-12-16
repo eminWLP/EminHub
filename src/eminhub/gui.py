@@ -35,12 +35,19 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     selector = ttk.Combobox(bar, textvariable=model, state="readonly", width=32)
     selector.pack(side="left", padx=8)
     status = tk.StringVar(value="Loading models")
-    log = tk.Text(frame, state="disabled", wrap="word")
-    log.pack(fill="both", expand=True, pady=10)
+    transcript = ttk.Frame(frame)
+    transcript.pack(fill="both", expand=True, pady=10)
+    log = tk.Text(transcript, state="disabled", wrap="word")
+    scroll = ttk.Scrollbar(transcript, orient="vertical", command=log.yview)
+    log.configure(yscrollcommand=scroll.set)
+    scroll.pack(side="right", fill="y")
+    log.pack(side="left", fill="both", expand=True)
     entry = ttk.Entry(frame)
     entry.pack(fill="x")
     controls = ttk.Frame(frame)
     controls.pack(fill="x", pady=8)
+    file_controls = ttk.Frame(frame)
+    file_controls.pack(fill="x")
     state = {"chat": None, "busy": False, "attachment": None, "models": []}
     if restored:
         state["chat"] = restored
@@ -400,12 +407,12 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         for item in restored.messages:
             append(item["role"] + ": " + item["content"])
 
-    ttk.Button(controls, text="Workspace", command=lambda: workspace_dialog(
+    ttk.Button(file_controls, text="Workspace", command=lambda: workspace_dialog(
         provider, model.get(), background)).pack(side="left")
-    ttk.Button(controls, text="Attach file", command=attach_file).pack(side="left", padx=8)
-    ttk.Button(controls, text="Attach files", command=attach_files).pack(side="left")
-    ttk.Button(controls, text="Save chat", command=save_chat).pack(side="left", padx=8)
-    ttk.Button(controls, text="Load chat", command=load_chat).pack(side="left")
+    ttk.Button(file_controls, text="Attach file", command=attach_file).pack(side="left", padx=8)
+    ttk.Button(file_controls, text="Attach files", command=attach_files).pack(side="left")
+    ttk.Button(file_controls, text="Save chat", command=save_chat).pack(side="left", padx=8)
+    ttk.Button(file_controls, text="Load chat", command=load_chat).pack(side="left")
     ttk.Label(frame, textvariable=status).pack(anchor="w")
     entry.bind("<Return>", lambda event: send())
     refresh_models()

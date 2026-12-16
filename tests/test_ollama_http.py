@@ -18,6 +18,14 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers["Content-Length"])
         payload = json.loads(self.rfile.read(length))
         if self.path == "/api/chat":
+            if payload.get("stream"):
+                raw = b'{"message":{"content":"hel"},"done":false}\n{"message":{"content":"lo"},"done":true}\n'
+                if payload.get("model") == "partial":
+                    raw = b'{"message":{"content":"hel"},"done":false}\n'
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if payload.get("model") == "redirect":
                 self.send_response(302)
                 self.send_header("Location", "https://example.org/")
@@ -42,6 +50,24 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class OllamaHttpTests(unittest.TestCase):
+    def test_stream_commits_only_completed_response(self):
+        from eminhub.chat import Chat
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            chat = Chat("local", Ollama("http://127.0.0.1:" + str(server.server_port)))
+            chunks = []
+            self.assertEqual(chat.send("hi", on_chunk=chunks.append), "hello")
+            self.assertEqual(chunks, ["hel", "lo"])
+            chat.model = "partial"
+            with self.assertRaises(RuntimeError):
+                chat.send("again", on_chunk=chunks.append)
+            self.assertEqual(len(chat.messages), 2)
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
     def test_oversized_model_reply_is_rejected(self):
         provider = Ollama()
         with patch.object(provider, "request", return_value={"message": {"content": "x" * 65537}}):

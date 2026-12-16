@@ -50,6 +50,43 @@ class Ollama:
             raise ValueError("Invalid or oversized chat response")
         return content
 
+    def chat_stream(self, model, messages, on_chunk):
+        if not model:
+            raise ValueError("Select a model first")
+        body = json.dumps({"model": model, "messages": messages, "stream": True}).encode("utf-8")
+        request = Request(self.base + "/api/chat", data=body, headers={"Content-Type": "application/json"})
+        parts = []
+        size = 0
+        received = 0
+        try:
+            with self.opener.open(request, timeout=120) as response:
+                while True:
+                    line = response.readline(1024 * 1024 + 1)
+                    if not line:
+                        raise ValueError("Chat stream ended before completion")
+                    if len(line) > 1024 * 1024:
+                        raise ValueError("Chat stream line exceeds size limit")
+                    received += len(line)
+                    if received > 8 * 1024 * 1024:
+                        raise ValueError("Chat stream exceeds response limit")
+                    item = json.loads(line)
+                    if not isinstance(item, dict) or item.get("error"):
+                        raise ValueError("Invalid chat stream response")
+                    message = item.get("message", {})
+                    content = message.get("content", "") if isinstance(message, dict) else None
+                    if not isinstance(content, str):
+                        raise ValueError("Invalid chat stream content")
+                    size += len(content)
+                    if size > 65536:
+                        raise ValueError("Chat stream exceeds size limit")
+                    parts.append(content)
+                    if content:
+                        on_chunk(content)
+                    if item.get("done") is True:
+                        return "".join(parts)
+        except (OSError, URLError, ValueError) as exc:
+            raise RuntimeError("Ollama stream failed: " + str(exc)) from exc
+
     def structured_chat(self, model, messages, schema):
         if not model or not isinstance(schema, dict):
             raise ValueError("Select a model and provide a JSON schema")

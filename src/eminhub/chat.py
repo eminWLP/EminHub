@@ -17,7 +17,7 @@ class Chat:
         self.provider = provider or Ollama()
         self.messages = []
 
-    def send(self, message, context=None):
+    def send(self, message, context=None, on_chunk=None):
         if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE:
             raise ValueError("Message must contain 1 to 8192 characters")
         if context:
@@ -32,7 +32,9 @@ class Chat:
                 break
             recent.append(item)
             remaining -= cost
-        answer = self.provider.chat(self.model, list(reversed(recent)))
+        prompt = list(reversed(recent))
+        answer = (self.provider.chat_stream(self.model, prompt, on_chunk) if on_chunk
+                  else self.provider.chat(self.model, prompt))
         self.messages = pending + [{"role": "assistant", "content": answer}]
         return answer
 

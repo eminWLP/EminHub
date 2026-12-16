@@ -32,6 +32,7 @@ def main():
     commands.choices["chat"].add_argument("--memory-db", help="Enable local note commands")
     commands.choices["chat"].add_argument("--auto-memory", action="store_true", help="Attach relevant notes to each message")
     commands.choices["chat"].add_argument("--session", help="Resume and save a chat at this JSON path")
+    commands.choices["chat"].add_argument("--stream", action="store_true", help="Display replies as they arrive")
     commands.choices["gui"].add_argument("--memory-db", help="Enable local notes")
     commands.choices["gui"].add_argument("--session", help="Resume and autosave desktop chat at this JSON path")
     commands.choices["gui"].add_argument("--auto-memory", action="store_true", help="Attach relevant notes to each message")
@@ -297,9 +298,14 @@ def main():
                             print("Model:", selection.model, "Category:", selection.category)
                         context = (with_relevant_notes(notes, message, attachment)
                                    if args.auto_memory else attachment)
-                        answer = chat.send(message, context)
+                        if args.stream:
+                            answer = chat.send(message, context, on_chunk=lambda part: print(part, end="", flush=True))
+                            print()
+                        else:
+                            answer = chat.send(message, context)
                         attachment = None
-                        print(answer)
+                        if not args.stream:
+                            print(answer)
                         if args.session:
                             from .session import save_session
                             try:
