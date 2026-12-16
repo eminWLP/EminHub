@@ -37,5 +37,6 @@ Run the standard-library test suite from the repository root with
 `scripts` creates a portable Python archive for machines with Python installed.
 GitHub Actions runs these checks on Windows with Python 3.11, 3.12 and 3.13.
 The test suite uses local HTTP stubs and does not require an Ollama model.
+Use `python scripts/build_bundle.py` to create the Windows ZIP bundle.
 
 Keep model output untrusted. Review changes before applying them. Avoid committing private workspace data.

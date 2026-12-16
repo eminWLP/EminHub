@@ -21,6 +21,11 @@
 - Optional reviewed web search through a local SearxNG instance
 - Optional local semantic index with incremental updates and freshness status
 - Local environment diagnostics for Python, Tkinter and Ollama with next steps
+- Optional streaming chat, cancellation and desktop session autosave
+- Workspace browser, ranked search and hybrid retrieval evaluation
+- Reviewed batch suggestions and desktop note backup management
+- Local startup profiles and Turkish main window labels
+- Windows ZIP bundle and automated Windows Python test matrix
 
 ## Work remaining
 

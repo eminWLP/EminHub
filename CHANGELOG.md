@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Added optional response streaming and cancellation in chat.
+- Added workspace browsing, ranked and hybrid search, and retrieval evaluation.
+- Added reviewed batch suggestions and desktop note management.
+- Added Turkish desktop labels, local startup profiles and diagnostics.
+- Added cancellable index builds and read-only index queries.
+- Added a Windows ZIP bundle to GitHub Actions artifacts.
+- Added session export and safeguards before replacing autosaved chats.
+
 ## 0.3.0 - 2026-12-16
 
 - Added reviewed local SearxNG search and optional automatic note context.
