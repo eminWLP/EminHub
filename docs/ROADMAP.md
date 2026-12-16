@@ -15,6 +15,7 @@
 - Optional automatic note context for terminal and desktop chat
 - Configurable local model routing in CLI and desktop chat
 - Portable Python archive builder and distribution smoke test
+- Windows launcher with virtual environment, archive and Python or uv fallbacks
 - Bounded MCP input and JSON-RPC validation
 - Reviewed local research across workspace files and explicit notes
 - Optional reviewed web search through a local SearxNG instance

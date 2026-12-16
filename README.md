@@ -21,6 +21,10 @@ ollama list
 .\.venv\Scripts\eminhub.exe gui
 ```
 
+You can also run `.\scripts\start.ps1 -Mode gui` from the project folder.
+The launcher uses an installed virtual environment, a built Python archive, or
+an available Python or uv installation. `-Mode doctor` checks the environment.
+
 Use `ollama pull MODEL_NAME` if you need to download a model. Model downloads require an internet connection. Local inference uses your computer's resources.
 The `doctor` command checks Python, Tkinter, Ollama and installed models. It
 can also check a selected directory with `doctor --root DIRECTORY`.
