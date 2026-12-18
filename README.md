@@ -2,7 +2,23 @@
 
 ## Local memory and agent skills
 
-After a fresh checkout, initialize local memory from the public templates.
+For daily agent work start with AGENTS.md and the local hafiza/dizin.md.
+Only the blank decision template is shared. On a fresh checkout ask before
+creating the local index. The following optional commands are for the
+classic clone feature, which uses its own memory directory.
+
+Run `python scripts/kontrol.py` with Python 3.11+ and Git from the project
+root. If Windows only provides a Python alias and uv already manages a
+local interpreter, use `& (uv python find --offline) scripts/kontrol.py`
+in PowerShell. The check needs no packages or running model.
+
+The gate checks document sizes, scans tracked files in the Git index and
+working tree, then runs unittest discovery. It exits with code 2 on failure.
+Review untracked files separately. Pattern matching can miss sensitive data.
+No hook is installed.
+
+### Optional classic memory initialization
+
 Existing personal memory is never replaced by this command.
 
 ```powershell

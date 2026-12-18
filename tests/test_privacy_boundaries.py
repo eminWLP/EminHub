@@ -105,7 +105,7 @@ class PrivacyBoundaries(unittest.TestCase):
         from eminhub.workspace import Workspace
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for name in ("memory/topic.md", "workspaces/agent/note.md", "assets/private/raw.md",
+            for name in ("memory/topic.md", "hafiza/topic.md", "workspaces/agent/note.md", "assets/private/raw.md",
                          "assets/files/raw.txt", "assets/raw/notes.md", "public.md"):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)

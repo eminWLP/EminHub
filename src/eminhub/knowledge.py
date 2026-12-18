@@ -17,7 +17,7 @@ def shared_path(workspace, relative):
     path = workspace.path(relative)
     parts = tuple(part.casefold() for part in path.relative_to(workspace.root).parts)
     if (any(part.startswith(".") or part in EXCLUDED or part == "private" for part in parts)
-            or parts[0] == "memory"
+            or parts[0] in ("memory", "hafiza")
             or (len(parts) > 1 and parts[0] == "assets" and parts[1] in ("raw", "files"))
             or (parts[0] == "workspaces" and len(parts) > 1 and parts != ("workspaces", "readme.md"))):
         raise ValueError("Private path is unavailable to automatic retrieval")

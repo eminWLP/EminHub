@@ -1,0 +1,141 @@
+"""Offline checks for the local agent contract. Run from any directory."""
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILLS = {"gorev-akisi", "arayuz-kalite", "kota-ve-model-yonlendirme",
+          "development", "memory-review", "portability", "vault-continuity"}
+LIMIT = 2 * 1024 * 1024
+PRIVATE = re.compile(
+    r"(^|/)(?:\.env[^/]*|\.ssh|\.aws|\.gnupg|\.netrc|\.npmrc|\.pypirc|"
+    r"id_[^/]+|private|[^/]*\.(?:pem|key|p12|pfx|ppk|kdbx|jks)|"
+    r"[^/]*(?:credential|password|secret|token|api[-_]?key|private[-_]?key)[^/]*|"
+    r"(?:identity|kimlik)(?:\.[^/]*)?)"
+    r"(/|$)", re.I)
+LEAK = re.compile(
+    rb"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|"
+    rb"\b(?:gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{40,}|"
+    rb"sk-[a-z0-9_-]{24,}|AKIA[A-Z0-9]{16})\b|"
+    rb"""(?:api[_-]?key|access[_-]?token|password|secret|auth[_-]?token)["']?[ \t]*[:=][ \t]*["']?[a-z0-9_+./=-]{12,}""",
+    re.I)
+
+
+def regular(root, name):
+    if Path(name).anchor or ".." in Path(name).parts or "\\" in name:
+        raise ValueError("Geçersiz yol")
+    path = root
+    for part in Path(name).parts:
+        path /= part
+        info = path.lstat()
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError("Bağlantılı yol reddedildi")
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("Normal dosya bekleniyor")
+    return path
+
+
+def document(root, name, size, lines):
+    path = regular(root, name)
+    with path.open("rb") as source:
+        data = source.read(size + 1)
+    if len(data) > size:
+        raise ValueError(f"Belge {size} bayt sınırını aştı")
+    text = data.decode("utf-8-sig")
+    if not text.strip() or len(text.splitlines()) > lines:
+        raise ValueError(f"Boş belge veya {lines} satır sınırı aşıldı")
+    return text
+
+
+def contract(root):
+    document(root, "AGENTS.md", 2048, 24)
+    index = document(root, "hafiza/dizin.md", 4096, 40)
+    document(root, "hafiza/kararlar-sablon.md", 1024, 16)
+    links = set()
+    for line in index.splitlines():
+        if not line.strip() or line.startswith("# "):
+            continue
+        match = re.fullmatch(r"- \[[^\]]+\]\(([a-z0-9-]+\.md)\) — .{1,150}", line)
+        if not match or match[1] in links or PRIVATE.search(match[1]):
+            raise ValueError("Dizin satırı geçersiz veya yinelenmiş")
+        regular(root, "hafiza/" + match[1])
+        links.add(match[1])
+    if "kararlar-sablon.md" not in links:
+        raise ValueError("Karar şablonu dizinde yok")
+    folders = {p.name for p in (root / "skills").iterdir() if p.is_dir() and not p.name.startswith(".")}
+    if not SKILLS <= folders:
+        raise ValueError("Gerekli tarif eksik")
+    for name in sorted(folders):
+        if not re.fullmatch("[a-z0-9-]+", name) or PRIVATE.search(name):
+            raise ValueError("Tarif dizin adı geçersiz")
+        skill = document(root, f"skills/{name}/SKILL.md", 4096, 64)
+        if f"name: {name}" not in skill.splitlines():
+            raise ValueError("Tarif adı klasörle eşleşmiyor")
+    print(f"OK harita, dizin, şablon ve {len(folders)} tarif")
+
+
+def git(root, *args):
+    return subprocess.run(["git", *args], cwd=root, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, check=True, timeout=30).stdout
+
+
+def scan(root):
+    entries = git(root, "ls-files", "--stage", "-z").split(b"\0")
+    checked = 0
+    for entry in filter(None, entries):
+        meta, raw = entry.split(b"\t", 1)
+        mode, oid, stage = meta.decode("ascii").split()
+        name = raw.decode("utf-8")
+        local = name.casefold().startswith(("memory/", "hafiza/", "assets/raw/", "assets/files/"))
+        if PRIVATE.search(name) or (local and name != "hafiza/kararlar-sablon.md"):
+            raise ValueError("Git dizininde yasak dosya adı, içerik açılmadı")
+        if mode not in ("100644", "100755") or stage != "0":
+            raise ValueError("Bağlantı veya çözümlenmemiş Git kaydı")
+        path = regular(root, name)
+        if path.stat().st_size > LIMIT or int(git(root, "cat-file", "-s", oid)) > LIMIT:
+            raise ValueError("Git dosyası 2 MiB tarama sınırını aşıyor")
+        with path.open("rb") as stream:
+            current = stream.read(LIMIT + 1)
+        if len(current) > LIMIT or LEAK.search(current) or LEAK.search(git(root, "cat-file", "blob", oid)):
+            raise ValueError(f"Olası sızıntı, Git sıra no {checked + 1}. İçerik gizlendi")
+        checked += 1
+    if not checked:
+        raise ValueError("Git dizini boş")
+    print(f"OK Git taraması: {checked} dosya (indeks ve çalışma kopyası)", flush=True)
+
+
+def tests(root):
+    env = dict(os.environ, PYTHONPATH=str(root / "src"), PYTHONDONTWRITEBYTECODE="1")
+    # The scanner needs the caller's index. Tests create their own temporary repos.
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX"):
+        env.pop(key, None)
+    result = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
+                            cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                            timeout=240)
+    count = re.search(rb"(?m)^Ran (\d+) tests? in ", result.stderr)
+    if result.returncode or not count or int(count[1]) == 0:
+        raise ValueError("Python testleri tamamlanamadı veya başarısız")
+    skipped = re.search(rb"OK \(skipped=(\d+)\)", result.stderr)
+    print(f"OK unittest: {int(count[1])} test, {int(skipped[1]) if skipped else 0} atlandı")
+
+
+def main(root=ROOT):
+    for check in (contract, scan, tests):
+        try:
+            check(root)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            reason = str(error) if type(error) is ValueError else type(error).__name__
+            print(f"HATA {check.__name__}: {reason}", file=sys.stderr)
+            return 2
+    return 0
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    raise SystemExit(main())

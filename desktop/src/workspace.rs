@@ -36,6 +36,7 @@ pub(crate) fn clean(part: &str) -> bool {
                 | "venv"
                 | "node_modules"
                 | "memory"
+                | "hafiza"
                 | "private"
                 | "workspaces"
                 | "dist"
@@ -452,6 +453,7 @@ mod tests {
             "x./y",
             "user/credentials.json",
             "memORY/test",
+            "hafiza/dizin.md",
             "workspaces/user",
             "folder~1/a",
         ] {
