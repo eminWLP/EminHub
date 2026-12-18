@@ -88,27 +88,8 @@ pub fn related_decisions(root: &Path, title: &str) -> Result<Vec<Value>> {
     if title.is_empty() || title.chars().count() > 140 {
         return Err(BAD);
     }
-    let mut offset = 0;
-    let mut matches = Vec::new();
-    loop {
-        let page = page(root, title, "decision", offset)?;
-        let rows = page["rows"].as_array().ok_or(BAD)?;
-        for row in rows {
-            if row["title"]
-                .as_str()
-                .is_some_and(|s| fold(s.trim()) == fold(title))
-            {
-                matches.push(row.clone());
-                if matches.len() == 10 {
-                    return Ok(matches);
-                }
-            }
-        }
-        offset += rows.len();
-        if rows.is_empty() || offset >= page["matched"].as_u64().unwrap_or(0) as usize {
-            return Ok(matches);
-        }
-    }
+    let result = scan(root, title, "decision", 0, true)?;
+    Ok(result["rows"].as_array().ok_or(BAD)?.clone())
 }
 fn receipt(name: &str, hash: &str) -> String {
     format!("Done-{}-{hash}.md", name.trim_end_matches(".md"))
@@ -131,6 +112,9 @@ pub fn browse(root: &Path, query: &str, filter: &str) -> Result<Value> {
     page(root, query, filter, 0)
 }
 pub fn page(root: &Path, query: &str, filter: &str, offset: usize) -> Result<Value> {
+    scan(root, query, filter, offset, false)
+}
+fn scan(root: &Path, query: &str, filter: &str, offset: usize, exact: bool) -> Result<Value> {
     if query.chars().count() > 256 {
         return Err(BAD);
     }
@@ -187,11 +171,22 @@ pub fn page(root: &Path, query: &str, filter: &str, offset: usize) -> Result<Val
             {
                 continue;
             }
-            if !needle.is_empty() && !fold(&body).contains(&needle) {
+            if exact
+                && fold(
+                    body.lines()
+                        .next()
+                        .unwrap_or("")
+                        .trim_start_matches("# ")
+                        .trim(),
+                ) != needle
+            {
+                continue;
+            }
+            if !exact && !needle.is_empty() && !fold(&body).contains(&needle) {
                 continue;
             }
             matched += 1;
-            if matched > offset && rows.len() < 50 {
+            if matched > offset && rows.len() < if exact { 10 } else { 50 } {
                 let title = body
                     .lines()
                     .next()

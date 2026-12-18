@@ -5,6 +5,37 @@ use std::sync::LazyLock;
 static SECRET: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?im)-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})\b|\b(?:[a-z0-9]+[_-])*(?:api[_-]?key|password|token|secret|parola|şifre)["']?\s*[:=]\s*["']?[^\s"']{8,}|\b(?:authorization\s*:\s*)?bearer\s+[a-z0-9._~+/-]{8,}"#).unwrap()
 });
+pub fn lab_preview(v: &Value) -> Result<Value> {
+    let id = v["workspace_id"].as_str().ok_or(INVALID)?;
+    if id.is_empty()
+        || id.len() > 64
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        || SECRET.is_match(id)
+    {
+        return Err("LAB çalışma alanı kimliğini kontrol et.");
+    }
+    let mut task = v.clone();
+    task["shareable"] = json!(false);
+    let local = preview(&task)?;
+    let args = json!({"workspace_id":id,"prompt":local["preview"]});
+    Ok(json!({"agent":"lab","preview":serde_json::to_string_pretty(&args).map_err(|_| INVALID)?}))
+}
+
+#[test]
+fn lab_preview_only_exports_bounded_arguments() {
+    let mut v = json!({"workspace_id":"demo-1","goal":"Review","paths":["private.txt"],"codex":"available","shareable":true});
+    let result = lab_preview(&v).unwrap();
+    let args: Value = serde_json::from_str(result["preview"].as_str().unwrap()).unwrap();
+    assert_eq!(args.as_object().unwrap().len(), 2);
+    assert!(!args.to_string().contains("private.txt"));
+    v["goal"] = json!("token=123456789");
+    assert!(lab_preview(&v).is_err());
+    v["workspace_id"] = json!("../other");
+    v["goal"] = json!("Review");
+    assert!(lab_preview(&v).is_err());
+}
 pub fn preview(v: &Value) -> Result<Value> {
     let goal = v["goal"].as_str().unwrap_or("").trim();
     if goal.is_empty() || goal.chars().count() > 4000 || SECRET.is_match(goal) {

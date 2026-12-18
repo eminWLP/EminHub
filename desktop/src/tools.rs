@@ -193,11 +193,21 @@ impl Tools {
                 }
                 let mut saved = None;
                 if kind == "capture" {
-                    if v["kind"] == "decision" && v["reviewed"] != true {
+                    if v["kind"].as_str().is_some_and(|s| s.trim() == "decision") {
                         let related =
                             vault::related_decisions(dir, v["title"].as_str().unwrap_or(""))?;
                         if !related.is_empty() {
-                            return Ok(json!({"relatedDecisions":related}));
+                            let mut draft = v.clone();
+                            draft
+                                .as_object_mut()
+                                .ok_or("Invalid draft")?
+                                .remove("reviewToken");
+                            let token = eminhub_desktop::digest(
+                                json!([dir, draft, related]).to_string().as_bytes(),
+                            );
+                            if v["reviewToken"] != token {
+                                return Ok(json!({"relatedDecisions":related,"reviewToken":token}));
+                            }
                         }
                     }
                     saved = Some(vault::capture(dir, v)?)
@@ -261,6 +271,7 @@ impl Tools {
                 )?;
                 Ok(json!({"info":"Model profili kaydedildi."}))
             }
+            "labPlan" => handoff::lab_preview(v),
             "plan" => handoff::preview(v),
             "handoffSave" | "handoffReview" => {
                 let ws = self
@@ -383,8 +394,8 @@ impl Tools {
                     };
                     let selected = Workspace::new(&p)?;
                     let key = selected.project_key()?;
-                    let rows = selected.list(100);
-                    let result = json!({"folder":selected.label(),"projectKey":key,"projectPath":selected.root_name(),"rows":rows});
+                    let (rows, limited) = selected.list_with_status(100);
+                    let result = json!({"folder":selected.label(),"projectKey":key,"projectPath":selected.root_name(),"rows":rows,"searchLimited":limited});
                     self.selected_key = Some(key);
                     self.workspace = Some(selected);
                     self.pending = None;
@@ -466,7 +477,7 @@ impl Tools {
                     return Ok(json!({"folder":ws.label(),"rows":rows,"searchLimited":limited}));
                 }
                 let (rows, limited) = if query.is_empty() {
-                    (ws.list(100), false)
+                    ws.list_with_status(100)
                 } else {
                     ws.search_with_status(query, 20, v["ranked"] == true)?
                 };
@@ -605,4 +616,24 @@ fn same_name_projects_isolate_records_and_reject_stale_keys() {
             )
             .is_err()
     );
+}
+
+#[test]
+fn changed_decision_requires_fresh_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut tools = Tools {
+        vault: Some(dir.path().to_owned()),
+        ..Default::default()
+    };
+    let mut req = json!({"action":"capture","kind":"decision","title":"Cache","body":"v1"});
+    tools.handle(&req).unwrap();
+    req["body"] = json!("v2");
+    let first = tools.handle(&req).unwrap();
+    assert_eq!(first["relatedDecisions"].as_array().unwrap().len(), 1);
+    req["reviewToken"] = first["reviewToken"].clone();
+    req["body"] = json!("v3");
+    let second = tools.handle(&req).unwrap();
+    assert_ne!(second["reviewToken"], first["reviewToken"]);
+    req["reviewToken"] = second["reviewToken"].clone();
+    assert_eq!(tools.handle(&req).unwrap()["count"], 2);
 }

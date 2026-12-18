@@ -121,5 +121,9 @@ article.assistant .space{height:.75em}article.assistant code{color:var(--purple)
 #scopeMessage{flex:1 1 210px;overflow-wrap:anywhere;color:var(--text)}
 #scopeNotice button{color:var(--purple);font-weight:600}
 #bundleScope{overflow-wrap:anywhere;color:var(--text);font-weight:600}
+#decisionReview{max-height:35vh;overflow:auto;padding:10px;border:1px solid currentColor}
+#decisionReview pre{white-space:pre-wrap;overflow-wrap:anywhere}
+:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(forced-colors:active){button,input,select,textarea{border:1px solid ButtonText}}
 article.partial{border-left:3px solid var(--warning);padding:8px 12px;background:var(--side);border-radius:5px 12px 12px 5px}
 article.partial:before{content:"Yarım yanıt · Geçmişe ve arşive eklenmez";display:block;color:var(--warning);font-size:13px;font-weight:600;margin-bottom:8px}

@@ -59,7 +59,7 @@ function textPrefix(text,limit){
  return text.slice(0,end>=0xd800&&end<=0xdbff?limit-1:limit);
 }
 let chats=[],current,job=null,seq=0,online=false,busy=false;
-const chatScopes=new Map(),handoffFields=['goal','done','remaining','check','taskPaths','kind','preferred'];
+const chatScopes=new Map(),handoffFields=['goal','done','remaining','check','taskPaths','kind','preferred','labId'];
 let chatKey='';
 function registerScope(key,label){
  const existing=[...$('scope').options].find(o=>o.value===key);
@@ -475,7 +475,8 @@ function runTool(action){
  $('editApply')?.remove();
  $('recoverSave')?.remove();
  if(action==='editReview')for(const k of ['paths','from','to'])opts[k]=$(k).value;
- if(['plan','handoffSave','handoffReview'].includes(action)){
+ if(['plan','labPlan','handoffSave','handoffReview'].includes(action)){
+  if(action==='labPlan')opts.workspace_id=$('labId').value.trim();
   $('results').replaceChildren();
   opts.projectKey=chatKey;
   opts.paths=$('taskPaths').value.split('\n').map(s=>s.trim()).filter(Boolean);
@@ -546,7 +547,7 @@ function toolResult({error,value:v}){
  }
  if(v.preview){
   $('results').textContent=v.preview;if(!v.agent)return;
-  if(['codex','antigravity'].includes(v.agent))$('results').append(copyAction(v.preview,'İncelediğim metni kopyala'));
+  if(['codex','antigravity','lab'].includes(v.agent))$('results').append(copyAction(v.preview,'İncelediğim metni kopyala'));
   const draft=document.createElement('button');draft.textContent='Oturum kaydı hazırla';
   draft.onclick=()=>{
    const target=chatKey||null;
@@ -612,9 +613,14 @@ $('planPanel').oninput=event=>{
 $('term').onkeydown=e=>{if(e.key==='Enter')$('lookup').click()};
 $('tools').oncancel=e=>{if(working)e.preventDefault()};
 $('dismiss').onclick=()=>$('tools').close();
-for(const [id,action] of Object.entries({useDefault:'default',backup:'backup',addNote:'add',plan:'plan'}))$(id).onclick=()=>runTool(action);
+for(const [id,action] of Object.entries({useDefault:'default',backup:'backup',addNote:'add',labPlan:'labPlan',plan:'plan'}))$(id).onclick=()=>runTool(action);
 
+function clearDecisionReview(){
+ const panel=$('decisionReview');panel.replaceChildren();panel.hidden=true;
+}
+$('vEditor').addEventListener('input',clearDecisionReview);
 function vMode(edit){
+ clearDecisionReview();
  $('vEditor').hidden=!edit;$('vList').hidden=edit;
  $('vNew').hidden=edit;$('vPull').hidden=edit||vaultKey!==(chatKey||null);
  $('vMsg').textContent='';
@@ -697,7 +703,7 @@ function vaultResult(v,error){
  if(!v)return;
  if(v.relatedDecisions){
   $('vMsg').textContent='Aynı başlıklı kararlar var. İçerikleri karşılaştır ve kaydetme kararını ver.';
-  const list=$('vRows');list.replaceChildren();
+  const list=$('decisionReview');list.replaceChildren();list.hidden=false;
   for(const row of v.relatedDecisions){
    const pre=document.createElement('pre');pre.textContent=row.path+'\n'+row.body;list.append(pre)
   }
@@ -707,9 +713,9 @@ function vaultResult(v,error){
   const snapshot=fields.map(id=>$(id).value);
   confirm.onclick=()=>{
    const same=fields.every((id,i)=>$(id).value===snapshot[i]);
-   vaultCall('capture',{title:$('vTitle').value,kind:$('vKind').value,body:$('vBody').value,source:$('vSource').value,next:$('vNext').value,reviewed:same});
+   vaultCall('capture',{title:$('vTitle').value,kind:$('vKind').value,body:$('vBody').value,source:$('vSource').value,next:$('vNext').value,reviewToken:same?v.reviewToken:null});
   };
-  list.append(confirm);return
+  list.append(confirm);confirm.focus();return
  }
  if(v.archive){
   $('vMsg').textContent=v.archive;

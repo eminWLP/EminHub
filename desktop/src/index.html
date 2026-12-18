@@ -80,7 +80,7 @@
 <small>Görevler, kararlar ve oturumlar bu klasöre özel, yerel Markdown dosyalarında tutulur.</small>
 </div>
 <div id="notePanel"><textarea id="noteText" rows="2" maxlength="100000" placeholder="Kalıcı not yaz…"></textarea><button id="addNote">Notu kaydet</button></div>
-<div class="toolbar"><input id="term" placeholder="Arama metni"><button id="lookup" class="primary">Ara</button></div>
+<div class="toolbar"><input id="term" aria-label="Arama metni" placeholder="Arama metni"><button id="lookup" class="primary">Ara</button></div>
 <div id="searchModes"><label>Kaynak <select id="searchMode"><option value="codeMap">Kod sembolleri</option><option value="lookup">Proje dosyaları</option><option value="projectSearch">Proje dosyaları + proje kasası</option><option value="combined">Proje + seçili kasa + SQLite notları</option><option value="semantic">Anlamsal</option><option value="hybrid">Hibrit</option></select></label>
 <details><summary>Yerel anlamsal dizin</summary><p>Metinler yalnızca yerel Ollama modeline gider. Dizin düz metin içerir. Proje dışında sakla. En fazla 50 dosya ve 1000 parça.</p>
 <input id="embed" aria-label="Gömme modeli" placeholder="Kurulu gömme modelinin adı"><div class="toolbar"><button id="indexBuild">Yeni dizin oluştur</button><button id="indexOpen">Dizin seç</button><button id="indexRefresh">Yeni kopyada güncelle</button></div><p id="indexName"></p></details>
@@ -100,7 +100,7 @@
 <p>Bir sonucu seçersen metin alıntısı taslağa eklenir. Göndermeden önce incele.</p>
 </section>
 <section id="planPanel"><p>Kotaları elle seç. Öneriyi yerel oturum kaydına dönüştürebilirsin. Otomatik gönderim yapılmaz.</p>
-<textarea id="goal" rows="4" maxlength="4000" placeholder="Hedef, kalan işler ve kabul testi…"></textarea>
+<textarea id="goal" aria-label="Görev hedefi" rows="4" maxlength="4000" placeholder="Hedef, kalan işler ve kabul testi…"></textarea>
 <label>Görev türü<select id="kind"><option value="local">Yerel</option><option value="code">Kodlama</option><option value="review">Kod inceleme</option><option value="research">Araştırma</option><option value="design">Tasarım</option><option value="mechanical">Tekrarlı iş</option></select></label>
 <details><summary>Devir ayrıntıları</summary><textarea id="done" placeholder="Doğrulanmış sonuçlar"></textarea><textarea id="remaining" placeholder="Kalan iş"></textarea><textarea id="check" placeholder="Kabul testi"></textarea><label>Tercih<select id="preferred"><option value="auto">Otomatik</option><option value="codex">Codex</option><option value="antigravity">Antigravity</option></select></label></details><label>Codex kotası<select id="codex"></select></label>
 <label>Antigravity kotası<select id="antigravity"></select></label>
@@ -110,6 +110,8 @@
 <p>Önce Dosyalarda ara bölümünden projeyi seç. Proje dışında oluşturulan düz metin JSON görev alanlarını, göreli yolları ve SHA-256 özetlerini içerir. Kaynak içerikleri, kota ve paylaşım izni kaydedilmez.</p>
 <textarea id="taskPaths" rows="3" aria-label="Görev kaynakları" placeholder="İsteğe bağlı, her satıra bir göreli yol, en fazla 5 dosya"></textarea>
 <div class="toolbar"><button id="handoffSave">Yeni kayıt oluştur…</button><button id="handoffReview">Kaydı incele…</button></div></details>
+<label>LocalAgentBridge çalışma alanı kimliği<input id="labId" maxlength="64" autocomplete="off" placeholder="Örn. myproj"></label>
+<button type="button" id="labPlan">LAB isteğini önizle</button>
 <button id="plan" class="primary">Yerel önizleme oluştur</button>
 </section>
 <p id="toolInfo" role="status"></p><div id="results"></div>
@@ -120,15 +122,16 @@
 <small id="vRoot"></small>
 <div id="vSummary" role="status"></div>
 <form id="vEditor" hidden>
+<section id="decisionReview" aria-live="polite" hidden></section>
 <div class="vbar"><select id="vKind" aria-label="Kayıt türü"><option value="note">Not</option><option value="task">Görev</option><option value="decision">Karar</option><option value="session">Oturum</option><option value="inbox">Gelen kutusu</option></select>
-<input required maxlength="140" id="vTitle" placeholder="Başlık"></div>
-<textarea id="vBody" required maxlength="16000" rows="6" placeholder="Ne öğrendin, hangi kararı verdin veya ne yapılacak?"></textarea>
+<input required maxlength="140" id="vTitle" aria-label="Kayıt başlığı" placeholder="Başlık"></div>
+<textarea id="vBody" aria-label="Kayıt içeriği" required maxlength="16000" rows="6" placeholder="Ne öğrendin, hangi kararı verdin veya ne yapılacak?"></textarea>
 <input id="vSource" maxlength="1000" placeholder="Kaynak bağlantısı veya dosya adı (isteğe bağlı)">
 <input id="vNext" maxlength="500" placeholder="Sonraki adım (isteğe bağlı)">
 <div class="vbar"><button type="button" id="vBack">Listeye dön</button><button class="primary">Markdown olarak kaydet</button></div>
 </form>
 <section id="vList">
-<div class="vbar"><input maxlength="256" id="vQuery" type="search" placeholder="Kayıtlarda ara…"><select id="vFilter" aria-label="Kayıtları filtrele"><option value="all">Tümü</option><option value="open">Açık görevler</option><option value="done">Tamamlananlar</option><option value="decision">Kararlar</option><option value="session">Oturumlar</option><option value="inbox">Gelen kutusu</option><option value="note">Notlar</option></select><button id="vSearch" class="primary">Ara</button></div>
+<div class="vbar"><input maxlength="256" id="vQuery" aria-label="Kasa araması" type="search" placeholder="Kayıtlarda ara…"><select id="vFilter" aria-label="Kayıtları filtrele"><option value="all">Tümü</option><option value="open">Açık görevler</option><option value="done">Tamamlananlar</option><option value="decision">Kararlar</option><option value="session">Oturumlar</option><option value="inbox">Gelen kutusu</option><option value="note">Notlar</option></select><button id="vSearch" class="primary">Ara</button></div>
 <div class="vbar"><button id="vBackup">Kasayı yedekle</button><button id="vRestore">Yeni klasöre geri yükle</button><button id="vPrev" hidden>Önceki</button><button id="vNextPage" hidden>Sonraki</button></div>
 <details id="bundlePanel"><summary>Studio yedeği ve kurtarma</summary>
 <p id="bundleScope" role="status"></p>

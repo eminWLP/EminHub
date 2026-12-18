@@ -135,7 +135,17 @@ window.receive=v=>{
     stage++;$('vRows').querySelector('details').open=true;
     $('vRows').querySelector('button:last-child').click();return
    }
-   if(v.value.tasks!==0||!v.value.rows[0].done)return verify(false);
+   if(stage===3||stage===4){
+    if(stage===3&&(v.value.tasks!==0||!v.value.rows[0].done))return verify(false);
+    stage++;$('vNew').click();$('vKind').value='decision';$('vTitle').value='Plan';
+    $('vBody').value='Version '+stage;$('vEditor').requestSubmit();return
+   }
+   if(stage===5){
+    const review=$('decisionReview'),accept=review.querySelector('button');
+    if(!accept||!review.getClientRects().length||!review.textContent.includes('Version 4'))return verify(false);
+    stage++;accept.click();return
+   }
+   if(stage!==6||v.value.count!==3||!$('decisionReview').hidden)return verify(false);
    $('vaultClose').click();
    if(!liveTest){verify(true);return}
    if(!online||![...$('model').options].some(o=>o.value==='qwen3:8b'))return verify(false);

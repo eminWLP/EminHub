@@ -239,6 +239,16 @@ ekler. Test geçici bir yerel bağlantı noktası seçer. Normal kullanımda
 Ollama bağlantısı 11434 üzerindedir. `EMINHUB_OLLAMA_PORT` ile farklı
 bir yerel bağlantı noktası seçilebilir.
 
+## Karar karşılaştırma ve LAB
+
+İkinci beyin ekranında aynı başlıkla yeni bir karar kaydettiğinde son on
+eşleşmeyi inceleyebilirsin. Taslak veya görüntülenen kayıtlar değişirse tekrar
+incelemen gerekir. Bu kontrol içeriklerin anlamını değerlendirmez.
+
+Görev devrinde kayıtlı LAB çalışma alanı kimliğini gir ve LAB isteğini önizle.
+Kopyalama düğmesi lab_delegate_task için workspace_id ve prompt alanlarını
+panoya alır. Görev metnini ve kimliği kontrol et. Uygulama isteği göndermez.
+
 ## Kod sembolleri ve karar incelemesi
 
 Dosyalarda ara bölümünde Kaynak listesinden Kod sembolleri seçeneğini seç.
