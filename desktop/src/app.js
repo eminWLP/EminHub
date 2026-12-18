@@ -172,11 +172,28 @@ function article(role,text,complete=false){
  $('messages').append(el);return el
 }
 function bottom(){$('center').scrollTop=$('center').scrollHeight}
+const MESSAGE_PAGE=40;
+let visibleStart=0;
 function render(){
  const m=$('messages');m.replaceChildren();
  const empty=!current.messages.length&&!job&&!current.partial;
  $('welcome').hidden=!empty;m.hidden=empty;
- current.messages.forEach(x=>article(x.role,x.content,true));
+ visibleStart=Math.max(0,current.messages.length-MESSAGE_PAGE);
+ function drawMessages(){
+  m.replaceChildren();
+  if(visibleStart){
+   const button=document.createElement('button');button.textContent='Önceki mesajları göster';
+   button.onclick=()=>{
+    const height=m.scrollHeight;
+    visibleStart=Math.max(0,visibleStart-MESSAGE_PAGE);
+    drawMessages();
+    $('center').scrollTop+=m.scrollHeight-height;
+   };
+   m.append(button);
+  }
+  current.messages.slice(visibleStart).forEach(x=>article(x.role,x.content,true));
+ }
+ drawMessages();
  if(!job&&current.partial){
   const box=article('partial',current.partial),bar=document.createElement('div');
   const dismiss=document.createElement('button');

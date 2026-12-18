@@ -9,6 +9,17 @@ window.receive=v=>{
   handle(v);
   if(v?.type==='models'&&!started){
    started=true;
+   const originalMessages=current.messages;
+   current.messages=Array.from({length:2000},(_,i)=>({role:i%2?'assistant':'user',content:'Mesaj '+i}));
+   const renderStart=performance.now();
+   const heapBefore=performance.memory?.usedJSHeapSize;
+   render();
+   timings.long_chat_render_ms=Math.round(performance.now()-renderStart);
+   if(heapBefore!=null)timings.js_heap_delta_bytes=performance.memory.usedJSHeapSize-heapBefore;
+   if($('messages').querySelectorAll('article').length!==MESSAGE_PAGE)return verify(false);
+   $('messages').querySelector('button').click();
+   if($('messages').querySelectorAll('article').length!==MESSAGE_PAGE*2)return verify(false);
+   current.messages=originalMessages;render();
    if(!liveTest)timings.startup_ms=v.startup_ms;
    if($('studioVersion').textContent!==expectedVersion)return verify(false);
    for(const limit of [70,100,160,500,8192,16000]){
