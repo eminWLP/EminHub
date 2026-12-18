@@ -1,0 +1,30 @@
+[package]
+name = "eminhub-desktop"
+version = "0.2.0-preview.1"
+edition = "2024"
+publish = false
+
+[dependencies]
+rusqlite = {version="0.43", features=["bundled"]}
+unicode-normalization = "0.1"
+regex = "1"
+sha2 = "0.10"
+tempfile = "3"
+windows-sys = { version="0.61", features=["Win32_Storage_FileSystem","Win32_Foundation","Win32_Security_Cryptography"] }
+tao = "0.37.3"
+wry = "0.57.4"
+serde = "1"
+serde_json = "1"
+ureq = { version = "3", default-features = false }
+rfd = {version="0.17", default-features=false}
+
+[profile.dev]
+debug = 0
+
+[[bin]]
+name = "EminHub"
+path = "src/main.rs"
+
+[[bin]]
+name = "eminhub-cli"
+path = "src/cli.rs"
