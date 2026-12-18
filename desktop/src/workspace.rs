@@ -20,6 +20,38 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 const DENY: &str = "Dosya erişime kapalı veya çalışma alanı dışında.";
 const MAX: u64 = 1048576;
+fn sensitive_name(part: &str) -> bool {
+    const NAMES: &[&str] = &[
+        "credential",
+        "credentials",
+        "secret",
+        "secrets",
+        "password",
+        "passwords",
+        "apikey",
+        "apikeys",
+        "api-key",
+        "api-keys",
+        "api_key",
+        "api_keys",
+        "accesstoken",
+        "accesstokens",
+        "access-token",
+        "access-tokens",
+        "access_token",
+        "access_tokens",
+        "privatekey",
+        "privatekeys",
+        "private-key",
+        "private-keys",
+        "private_key",
+        "private_keys",
+    ];
+    NAMES.iter().any(|name| {
+        part.strip_prefix(*name)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '_', '-']))
+    })
+}
 #[derive(Clone)]
 pub struct Workspace(pub(crate) PathBuf);
 
@@ -49,6 +81,7 @@ pub(crate) fn clean(part: &str) -> bool {
                 | "secrets.json"
         )
         || part.starts_with("id_")
+        || sensitive_name(part)
         || part.contains(".tfstate")
         || matches!(
             stem,
@@ -257,11 +290,12 @@ impl Workspace {
         Ok(data)
     }
     fn visit(&self, visitor: impl FnMut(String, File, u64) -> bool) -> bool {
-        self.visit_bounded(10000, visitor)
+        self.visit_selected(10000, |_| true, visitor)
     }
-    fn visit_bounded(
+    pub(crate) fn visit_selected(
         &self,
         limit: usize,
+        select: impl Fn(&str) -> bool,
         mut visitor: impl FnMut(String, File, u64) -> bool,
     ) -> bool {
         let mut dirs = vec![self.0.clone()];
@@ -279,8 +313,10 @@ impl Workspace {
                 limited = true;
                 continue;
             };
+            let mut visited = 0;
             let mut items: Vec<_> = items
                 .take(remaining)
+                .inspect(|_| visited += 1)
                 .filter_map(|entry| match entry {
                     Ok(e) => Some((e.path(), e)),
                     Err(_) => {
@@ -291,8 +327,8 @@ impl Workspace {
                 .collect();
             // Enumeration may have stopped at the cap even if this directory
             // contains exactly that many entries.
-            limited |= items.len() == remaining;
-            remaining -= items.len();
+            limited |= visited == remaining;
+            remaining -= visited;
             items.sort_unstable_by(|a, b| a.0.cmp(&b.0));
             let mut children = Vec::new();
             for (path, entry) in items {
@@ -311,11 +347,15 @@ impl Workspace {
                 }
                 if meta.is_dir() && allowed(rel) {
                     children.push(path)
-                } else if meta.is_file()
-                    && let Ok((file, len)) = self.open(rel)
-                    && !visitor(rel.to_owned(), file, len)
-                {
-                    return limited;
+                } else if meta.is_file() && Self::valid_text_name(rel) && select(rel) {
+                    match self.open(rel) {
+                        Ok((file, len)) => {
+                            if !visitor(rel.to_owned(), file, len) {
+                                return limited;
+                            }
+                        }
+                        Err(_) => limited = true,
+                    }
                 }
             }
             dirs.extend(children.into_iter().rev());
@@ -436,8 +476,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path()).unwrap();
         std::fs::write(dir.path().join("a.md"), "ışık ışık").unwrap();
-        assert!(ws.visit_bounded(1, |_, _, _| true));
-        assert!(!ws.visit_bounded(10, |_, _, _| true));
+        assert!(ws.visit_selected(1, |_| true, |_, _, _| true));
+        assert!(!ws.visit_selected(10, |_| true, |_, _, _| true));
         let (rows, limited) = ws.search_bounded("ışık", 20, true, 2).unwrap();
         assert!(rows.is_empty() && limited);
         let (rows, limited) = ws.search_bounded("ışık", 1, false, 1000).unwrap();
@@ -484,6 +524,10 @@ mod tests {
             "COM¹.py",
             "x./y",
             "user/credentials.json",
+            "user/api-keys.txt",
+            "secrets.yaml",
+            "access_token.txt",
+            "private-key.txt",
             "memORY/test",
             "hafiza/dizin.md",
             "workspaces/user",

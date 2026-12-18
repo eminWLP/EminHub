@@ -2,7 +2,7 @@
 use crate::{Result, workspace::Workspace};
 use regex::Regex;
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::{collections::HashSet, io::Read};
 
 pub fn discover(ws: &Workspace, query: &str) -> Result<Value> {
     if query.chars().count() > 256 {
@@ -20,71 +20,87 @@ pub fn discover(ws: &Workspace, query: &str) -> Result<Value> {
         .find_iter(query)
         .map(|m| m.as_str().to_lowercase())
         .collect();
-    let (files, mut limited) = ws.list_with_status(200);
+    let mut limited = false;
     let mut symbols = Vec::new();
     let mut references = Vec::new();
     let mut dependencies = Vec::new();
     let mut scanned = 0;
-    for file in files {
-        let path = file["path"].as_str().ok_or("Geçersiz dosya yolu.")?;
-        if ![
-            "rs", "py", "js", "ts", "tsx", "jsx", "cs", "java", "go", "c", "cpp", "h", "hpp",
-        ]
-        .iter()
-        .any(|ext| {
-            path.rsplit('.')
-                .next()
-                .is_some_and(|e| e.eq_ignore_ascii_case(ext))
-        }) {
-            continue;
-        }
-        let Ok(text) = ws.read(path) else {
-            limited = true;
-            continue;
-        };
-        scanned += 1;
-        for (line, content) in text.lines().enumerate() {
-            if imports.is_match(content) {
-                if dependencies.len() < 100 {
-                    dependencies.push(json!({"path":path,"line":line+1,
-                        "text":content.trim().chars().take(300).collect::<String>()}));
-                } else {
-                    limited = true;
-                }
+    let mut budget = 64 * 1024 * 1024_u64;
+    let incomplete = ws.visit_selected(
+        10000,
+        |path| {
+            [
+                "rs", "py", "js", "ts", "tsx", "jsx", "cs", "java", "go", "c", "cpp", "h", "hpp",
+            ]
+            .iter()
+            .any(|ext| {
+                path.rsplit('.')
+                    .next()
+                    .is_some_and(|e| e.eq_ignore_ascii_case(ext))
+            })
+        },
+        |path, file, len| {
+            if scanned >= 200 || len > budget {
+                limited = true;
+                return false;
             }
-            let declaration = declarations.captures(content);
-            if declaration.is_none() && !terms.is_empty() {
-                let found = words
-                    .find_iter(content)
-                    .find(|word| terms.contains(&word.as_str().to_lowercase()));
-                if let Some(word) = found {
-                    if references.len() < 100 {
-                        references.push(json!({"path":path,"line":line+1,"name":word.as_str()}));
+            budget -= len;
+            let mut text = String::with_capacity(len as usize);
+            if file.take(len + 1).read_to_string(&mut text).is_err()
+                || text.len() as u64 != len
+                || text.contains('\0')
+            {
+                limited = true;
+                return true;
+            }
+            let path_lower = path.to_lowercase();
+            scanned += 1;
+            for (line, content) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+                if imports.is_match(content) {
+                    if dependencies.len() < 100 {
+                        dependencies.push(json!({"path":path,"line":line+1,
+                        "text":content.trim().chars().take(300).collect::<String>()}));
                     } else {
                         limited = true;
                     }
                 }
-            }
-            if let Some(c) = declaration {
-                if symbols.len() >= 3000 {
-                    limited = true;
-                    break;
+                let declaration = declarations.captures(content);
+                if declaration.is_none() && !terms.is_empty() {
+                    let found = words
+                        .find_iter(content)
+                        .find(|word| terms.contains(&word.as_str().to_lowercase()));
+                    if let Some(word) = found {
+                        if references.len() < 100 {
+                            references
+                                .push(json!({"path":path,"line":line+1,"name":word.as_str()}));
+                        } else {
+                            limited = true;
+                        }
+                    }
                 }
-                let name = &c["name"];
-                let score = terms
-                    .iter()
-                    .filter(|t| {
-                        name.to_lowercase().contains(t.as_str())
-                            || path.to_lowercase().contains(t.as_str())
-                    })
-                    .count();
-                symbols.push((
-                    score,
-                    json!({"path":path,"line":line+1,"kind":&c["kind"],"name":name}),
-                ));
+                if let Some(c) = declaration {
+                    if symbols.len() >= 3000 {
+                        limited = true;
+                        break;
+                    }
+                    let name = &c["name"];
+                    let name_lower = name.to_lowercase();
+                    let score = terms
+                        .iter()
+                        .filter(|t| {
+                            name_lower.contains(t.as_str()) || path_lower.contains(t.as_str())
+                        })
+                        .count();
+                    symbols.push((
+                        score,
+                        json!({"path":path,"line":line+1,"kind":&c["kind"],"name":name}),
+                    ));
+                }
             }
-        }
-    }
+            true
+        },
+    );
+    limited |= incomplete;
     symbols.sort_by(|a, b| {
         b.0.cmp(&a.0)
             .then_with(|| a.1["path"].as_str().cmp(&b.1["path"].as_str()))
@@ -103,6 +119,26 @@ pub fn discover(ws: &Workspace, query: &str) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn documents_do_not_hide_code_and_repeat_searches_see_edits() {
+        let dir = tempfile::tempdir().unwrap();
+        for i in 0..201 {
+            std::fs::write(dir.path().join(format!("a{i}.md")), "").unwrap();
+        }
+        let ws = Workspace::new(dir.path()).unwrap();
+        let file = dir.path().join("z.rs");
+        for name in ["first", "other"] {
+            std::fs::write(&file, format!("\u{feff}fn {name}() {{}}")).unwrap();
+            let map = discover(&ws, name).unwrap();
+            assert_eq!(map["scannedFiles"], 1);
+            assert_eq!(map["rows"][0]["name"], name);
+            assert_eq!(map["limited"], false);
+        }
+        std::fs::write(file, b"fn bogus() {}\0").unwrap();
+        let map = discover(&ws, "bogus").unwrap();
+        assert_eq!(map["limited"], true);
+        assert_eq!(map["rows"], json!([]));
+    }
     #[test]
     fn symbols_are_ranked_and_queries_bounded() {
         let dir = tempfile::tempdir().unwrap();

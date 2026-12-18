@@ -16,6 +16,17 @@ Use either command as needed. Omit `--kontrol` for a quick preview without
 a verified test summary. Exit 2 blocks a failed check or unsafe handoff.
 The gate scans tracked files. Review new files separately.
 
+To see why a search may be incomplete, use the local CLI with diagnostics.
+The report contains counts of skipped files and scan limits.
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m eminhub search --root . "query" --ranked --diagnostics
+```
+
+Live model checks require an already running local Ollama and an installed
+model. Run `python -m eminhub smoke --model MODEL_NAME` when ready.
+
 - Open the same folder in Codex, Antigravity or OpenCode. Start with
   `AGENTS.md`. The personal index is optional. Never copy it into a handoff.
 - Use `--hedef codex`, `--hedef antigravity` or `--hedef opencode`.

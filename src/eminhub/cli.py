@@ -113,6 +113,7 @@ def main():
     find.add_argument("query")
     find.add_argument("--limit", type=int, default=20)
     find.add_argument("--ranked", action="store_true", help="Rank lines by query terms")
+    find.add_argument("--diagnostics", action="store_true", help="Include scan limits and skipped-file counts")
     files = commands.add_parser("files", help="List eligible workspace files")
     files.add_argument("--root", required=True)
     files.add_argument("--limit", type=int, default=100)
@@ -318,6 +319,11 @@ def main():
             serve(args.root)
             return
         if args.command == "search":
+            if args.diagnostics:
+                from .knowledge import search_with_report
+                result = search_with_report(Workspace(args.root), args.query, args.limit, ranked=args.ranked)
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                return
             search_function = ranked_search if args.ranked else search
             print(json.dumps(search_function(Workspace(args.root), args.query, args.limit), ensure_ascii=False, indent=2))
             return

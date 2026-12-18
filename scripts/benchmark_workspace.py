@@ -29,8 +29,12 @@ def run(count):
             ):
                 start = time.perf_counter()
                 rows = operation()
+                first = time.perf_counter() - start
+                repeat_start = time.perf_counter()
+                operation()
+                repeat = time.perf_counter() - repeat_start
                 _, peak = tracemalloc.get_traced_memory()
-                results[name] = {"seconds": round(time.perf_counter() - start, 4),
+                results[name] = {"seconds": round(first, 4), "repeat_seconds": round(repeat, 4),
                                  "results": len(rows), "peak_bytes_since_start": peak}
         finally:
             tracemalloc.stop()

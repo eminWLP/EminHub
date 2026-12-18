@@ -2,7 +2,7 @@
 import json
 import sys
 from .workspace import Workspace
-from .knowledge import search, ranked_search, list_files, shared_path
+from .knowledge import search, ranked_search, list_files, shared_path, search_with_report
 from . import __version__
 
 TOOLS = [
@@ -11,13 +11,15 @@ TOOLS = [
                      "required": ["path"], "additionalProperties": False}},
     {"name": "search_files", "description": "Search text in the selected workspace.",
      "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 4096},
-                     "limit": {"type": "integer", "minimum": 1, "maximum": 100}},
+                     "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+                     "diagnostics": {"type": "boolean"}},
                      "required": ["query"], "additionalProperties": False}},
 ]
 
 TOOLS.append({"name": "ranked_search", "description": "Rank workspace lines by query terms.",
               "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 4096},
-                              "limit": {"type": "integer", "minimum": 1, "maximum": 20}},
+                              "limit": {"type": "integer", "minimum": 1, "maximum": 20},
+                              "diagnostics": {"type": "boolean"}},
                               "required": ["query"], "additionalProperties": False}})
 TOOLS.append({"name": "list_files", "description": "List eligible workspace files and their sizes.",
               "inputSchema": {"type": "object", "properties": {
@@ -69,17 +71,34 @@ def respond(workspace, line):
                     value = json.dumps(list_files(workspace, args.get("limit", 100)), ensure_ascii=False)
                 elif name in ("search_files", "ranked_search"):
                     maximum = 20 if name == "ranked_search" else 100
-                    if (set(args) - {"query", "limit"} or not isinstance(args.get("query"), str)
+                    if (set(args) - {"query", "limit", "diagnostics"} or not isinstance(args.get("query"), str)
+                            or ("diagnostics" in args and type(args["diagnostics"]) is not bool)
                             or ("limit" in args and (type(args["limit"]) is not int
                                                        or not 1 <= args["limit"] <= maximum))):
                         raise ValueError("Invalid query")
-                    search_function = ranked_search if name == "ranked_search" else search
-                    value = json.dumps(search_function(workspace, args["query"], args.get("limit", 20)), ensure_ascii=False)
+                    if args.get("diagnostics", False):
+                        found = search_with_report(workspace, args["query"], args.get("limit", 20),
+                                                   ranked=name == "ranked_search")
+                    else:
+                        search_function = ranked_search if name == "ranked_search" else search
+                        found = search_function(workspace, args["query"], args.get("limit", 20))
+                    value = json.dumps(found, ensure_ascii=False)
                 else:
                     raise ValueError("Unknown tool")
                 result = {"content": [{"type": "text", "text": value}]}
             except (OSError, ValueError, KeyError, TypeError) as exc:
-                result = {"isError": True, "content": [{"type": "text", "text": str(exc)}]}
+                # OS and decoding errors can include absolute paths or file bytes.
+                if isinstance(exc, FileNotFoundError):
+                    message = "Workspace file not found."
+                elif isinstance(exc, PermissionError):
+                    message = "Workspace access denied."
+                elif isinstance(exc, UnicodeError):
+                    message = "Workspace file must be UTF-8 text."
+                elif isinstance(exc, OSError):
+                    message = "Workspace file operation failed."
+                else:
+                    message = "Invalid tool arguments or protected workspace path."
+                result = {"isError": True, "content": [{"type": "text", "text": message}]}
         else:
             return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": "Method not found"}}
         return {"jsonrpc": "2.0", "id": request_id, "result": result}

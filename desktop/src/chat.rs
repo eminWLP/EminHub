@@ -47,6 +47,24 @@ pub fn prompt(request: &Value) -> Result<Value> {
     Ok(json!({"model":request["model"],"fast":request["fast"],"messages":messages}))
 }
 #[test]
+fn long_history_keeps_recent_complete_turns() {
+    let mut history = Vec::new();
+    for _ in 0..1000 {
+        history.push(json!({"role":"user","content":"u".repeat(2000)}));
+        history.push(json!({"role":"assistant","content":"a".repeat(2000)}));
+    }
+    let mut req = json!({"draft":"son","history":history});
+    let result = prompt(&req).unwrap();
+    assert!(result["messages"].as_array().unwrap().len() <= 15);
+    req["history"] = json!(
+        (0..10001)
+            .map(|_| json!({"role":"user","content":"x"}))
+            .collect::<Vec<_>>()
+    );
+    assert!(prompt(&req).is_err());
+}
+
+#[test]
 fn turns() {
     let mut req = json!({"draft":"gün","history":[{"role":"user","content":"a".repeat(32000)},{"role":"assistant","content":"b"},{"role":"user","content":"son"},{"role":"assistant","content":"ok"}],"file":{"name":"a","text":"private"}});
     let data = prompt(&req).unwrap();

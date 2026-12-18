@@ -7,6 +7,8 @@ import unicodedata
 
 def fold_text(text):
     """Normalize case for Turkish and other Unicode search input."""
+    if text.isascii():
+        return text.lower()
     return unicodedata.normalize("NFKC", text).casefold().replace("\u0307", "").replace("ı", "i")
 
 

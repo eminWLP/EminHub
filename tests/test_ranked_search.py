@@ -3,13 +3,64 @@ import json
 import tempfile
 import unittest
 
-from eminhub.knowledge import ranked_search, search, list_files
+from eminhub.knowledge import ranked_search, search, list_files, search_with_report
 from eminhub.mcp_server import respond
 from eminhub.workspace import Workspace
 from eminhub.assistant import ResearchAssistant, Step, source_labels
 
 
 class RankedSearchTests(unittest.TestCase):
+    def test_large_directory_retains_first_matches(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("b.txt", "a.txt"):
+                (Path(folder) / name).write_text("needle", encoding="utf-8")
+            with patch("eminhub.knowledge.SCAN_MAX_ENTRIES", 1):
+                for ranked in (True, False):
+                    report = search_with_report(Workspace(folder), "needle", ranked=ranked)
+                    self.assertTrue(report["scan"]["limited"])
+                    self.assertEqual([row["path"] for row in report["matches"]], ["a.txt"])
+
+    def test_search_reports_invalid_text_and_bounds_without_paths(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "bad.txt").write_bytes(b"\xff")
+            (root / "binary.txt").write_bytes(b"a\0b")
+            (root / "good.txt").write_text("\ufeffneedle", encoding="utf-8")
+            (root / "secrets.txt").write_text("needle", encoding="utf-8")
+            workspace = Workspace(root)
+            for ranked in (False, True):
+                report = search_with_report(workspace, "needle", ranked=ranked)
+                self.assertEqual([r["path"] for r in report["matches"]], ["good.txt"])
+                self.assertEqual(report["matches"][0]["text"], "needle")
+                self.assertEqual(report["scan"]["invalid_text"], 2)
+                self.assertNotIn("secrets.txt", json.dumps(report))
+                with patch("eminhub.knowledge.SCAN_MAX_BYTES", 1):
+                    self.assertTrue(search_with_report(workspace, "needle", ranked=ranked)["scan"]["limited"])
+                with patch("eminhub.knowledge.SCAN_MAX_ENTRIES", 1):
+                    self.assertTrue(search_with_report(workspace, "needle", ranked=ranked)["scan"]["limited"])
+
+    def test_search_diagnostics_are_available_over_mcp(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "note.txt").write_text("needle", encoding="utf-8")
+            request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                "name": "search_files", "arguments": {"query": "needle", "diagnostics": True}}}
+            response = respond(Workspace(folder), json.dumps(request))["result"]
+            report = json.loads(response["content"][0]["text"])
+            self.assertEqual(report["scan"]["files_scanned"], 1)
+            self.assertEqual(len(report["matches"]), 1)
+
+    def test_unreadable_files_are_reported_without_local_paths(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "note.txt").write_text("needle", encoding="utf-8")
+            workspace = Workspace(folder)
+            with patch.object(workspace, "read_bytes", side_effect=PermissionError("LOCAL_PATH_MARKER")):
+                report = search_with_report(workspace, "needle")
+            self.assertEqual(report["scan"]["unreadable"], 1)
+            self.assertNotIn("LOCAL_PATH_MARKER", json.dumps(report))
+
     def test_list_uses_one_metadata_snapshot_after_policy_check(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as folder:

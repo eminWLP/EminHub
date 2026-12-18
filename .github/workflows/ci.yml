@@ -25,6 +25,8 @@ jobs:
         run: cargo clippy --manifest-path desktop/Cargo.toml --locked --all-targets -- -D warnings
       - name: Rust unit and integration tests
         run: cargo test --locked --manifest-path desktop/Cargo.toml --quiet
+      - name: Verify Windows link isolation
+        run: cargo test --locked --manifest-path desktop/Cargo.toml --test workspace_identity -- --ignored
 
   windows:
     runs-on: windows-latest
