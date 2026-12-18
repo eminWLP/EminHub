@@ -77,7 +77,7 @@ window.receive=v=>{
    toolResult({error:'Arama yapılamadı'});
    if($('results').childElementCount||$('toolInfo').textContent!=='Arama yapılamadı')return verify(false);
    toolResult({value:{rows:[{path:'note.md',line:1,text:'Alıntı'}],searchLimited:true}});
-   if(!$('toolInfo').textContent.includes('sınırda durdu'))return verify(false);
+   if(!$('toolInfo').textContent.includes('Arama eksik olabilir'))return verify(false);
    const quote=$('results').querySelector('button');
    quote.click();
    if(current.draft!=='Genel metin'||!$('tools').open)return verify(false);
@@ -134,6 +134,14 @@ window.receive=v=>{
     .every(label=>$('results').textContent.includes(label)))return verify(false);
    $('results').querySelector('button').click();
    if($('goal').value!=='Deneme'||$('shareable').checked||$('taskPaths').value!==sources.map(s=>s.path).join('\n'))return verify(false);
+   if($('opencode').options.length!==4||$('opencode').value!=='unknown')return verify(false);
+   $('preferred').value='opencode';
+   if($('preferred').value!=='opencode')return verify(false);
+   toolResult({value:{agent:'opencode',preview:'Örnek devir'}});
+   if(!$('copyHandoff'))return verify(false);
+   $('opencode').dispatchEvent(new Event('input',{bubbles:true}));
+   if($('copyHandoff'))return verify(false);
+   $('preferred').value='auto';
    $('plan').click();
   }else if(v?.type==='tool'){
    if(v.error)return verify(false);

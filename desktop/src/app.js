@@ -461,7 +461,8 @@ function setProject(v){
  $('projectPanel').hidden=false;$('indexName').textContent='';
  $('term').value='';$('searchMode').value='lookup';$('editBox').open=false;
 }
-for(const key of ['codex','antigravity']){
+const quotaAgents=['codex','antigravity','opencode'];
+for(const key of quotaAgents){
  for(const [value,name] of Object.entries({unknown:'Bilinmiyor',available:'Uygun',low:'Düşük',exhausted:'Tükendi'}))$(key).add(new Option(name,value));
 }
 for(const id of ['profileRead','profileSave'])$(id).onclick=()=>{
@@ -487,7 +488,7 @@ function runTool(action){
   $('results').replaceChildren();
   opts.projectKey=chatKey;
   opts.paths=$('taskPaths').value.split('\n').map(s=>s.trim()).filter(Boolean);
-  for(const k of ['goal','kind','codex','antigravity','done','remaining','check','preferred'])opts[k]=$(k).value;
+  for(const k of ['goal','kind',...quotaAgents,'done','remaining','check','preferred'])opts[k]=$(k).value;
   opts.shareable=$('shareable').checked;opts.urgent=$('urgent').checked;
  }else{
   opts.query=$('term').value;opts.ranked=$('ranked').checked;
@@ -555,7 +556,10 @@ function toolResult({error,value:v}){
  }
  if(v.preview){
   $('results').textContent=v.preview;if(!v.agent)return;
-  if(['codex','antigravity','lab'].includes(v.agent))$('results').append(copyAction(v.preview,'İncelediğim metni kopyala'));
+  if(quotaAgents.includes(v.agent)||v.agent==='lab'){
+   const copy=copyAction(v.preview,v.agent==='lab'?'İsteği kopyala':'Devir metnini kopyala');
+   copy.id='copyHandoff';$('results').append(copy);
+  }
   const draft=document.createElement('button');draft.textContent='Oturum kaydı hazırla';
   draft.onclick=()=>{
    const target=chatKey||null;
@@ -573,7 +577,7 @@ function toolResult({error,value:v}){
  $('location').textContent=v.source||v.database||projectPath||folder;
  if(v.added){$('noteText').value='';$('term').value=''}
  $('toolInfo').textContent=(v.added?'Not kaydedildi. ':'')+v.rows.length+' sonuç'+(v.skipped?' · '+v.skipped+' kasa kaydı okunamadı':'');
- if(v.searchLimited)$('toolInfo').textContent+=' · Dosya araması sınırda durdu. Daha dar bir klasör seçebilirsin.';
+ if(v.searchLimited)$('toolInfo').textContent+=' · Arama eksik olabilir. Tarama sınırına ulaşıldı veya bazı dosyalar okunamadı.';
  for(const row of v.rows){
   const label=row.path?row.path+(row.line?':'+row.line:''):'Not #'+row.id+' · '+row.created_at;
   const text=row.content??row.text;

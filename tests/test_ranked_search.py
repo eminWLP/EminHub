@@ -10,6 +10,22 @@ from eminhub.assistant import ResearchAssistant, Step, source_labels
 
 
 class RankedSearchTests(unittest.TestCase):
+    def test_list_uses_one_metadata_snapshot_after_policy_check(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            ws = Workspace(folder)
+            item = ws.root / "not-ışık.md"
+            item.write_bytes(b"abc")
+            original = Path.stat
+            calls = []
+            def count(path, *args, **kwargs):
+                if path == item:
+                    calls.append(kwargs.get("follow_symlinks", True))
+                return original(path, *args, **kwargs)
+            with patch("eminhub.knowledge._allowed", return_value=True), patch.object(Path, "stat", count):
+                self.assertEqual(list_files(ws), [{"path": item.name, "bytes": 3}])
+            self.assertEqual(calls, [False])
+
     def test_ranks_multiple_terms_and_excludes_hidden_files(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

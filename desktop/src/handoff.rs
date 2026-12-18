@@ -41,7 +41,10 @@ pub fn preview(v: &Value) -> Result<Value> {
     if goal.is_empty() || goal.chars().count() > 4000 || SECRET.is_match(goal) {
         return Err("Görevi ve olası gizli bilgileri kontrol et.");
     }
-    let kind = v["kind"].as_str().unwrap_or("local");
+    let kind = v
+        .get("kind")
+        .map_or(Some("local"), Value::as_str)
+        .ok_or("Görev türü geçersiz.")?;
     let mut details = String::new();
     let mut size = goal.chars().count();
     for (key, label) in [
@@ -66,7 +69,7 @@ pub fn preview(v: &Value) -> Result<Value> {
     ) {
         return Err("Görev türü geçersiz.");
     }
-    for agent in ["codex", "antigravity"] {
+    for agent in ["codex", "antigravity", "opencode"] {
         if v.get(agent).is_some_and(|s| {
             !matches!(
                 s.as_str(),
@@ -77,17 +80,27 @@ pub fn preview(v: &Value) -> Result<Value> {
         }
     }
     let preferred = v.get("preferred").map_or(Some("auto"), Value::as_str);
-    if !matches!(preferred, Some("auto" | "codex" | "antigravity")) {
+    if !matches!(
+        preferred,
+        Some("auto" | "codex" | "antigravity" | "opencode")
+    ) {
         return Err("Ajan geçersiz.");
     }
     let goal = format!("{goal}{details}");
-    let order = if preferred == Some("codex")
+    let order = if preferred == Some("opencode") {
+        ["opencode", "codex", "antigravity"]
+    } else if preferred == Some("codex")
         || (preferred == Some("auto") && matches!(kind, "code" | "review"))
     {
-        ["codex", "antigravity"]
+        ["codex", "antigravity", "opencode"]
     } else {
-        ["antigravity", "codex"]
+        ["antigravity", "codex", "opencode"]
     };
+    for flag in ["shareable", "urgent"] {
+        if v.get(flag).is_some_and(|value| !value.is_boolean()) {
+            return Err("Paylaşım ve aciliyet alanlarını kontrol et.");
+        }
+    }
     let agent = if kind == "mechanical" {
         "tools"
     } else if v["shareable"] != true || !matches!(kind, "code" | "review" | "research" | "design") {
@@ -112,6 +125,28 @@ pub fn preview(v: &Value) -> Result<Value> {
         json!({"agent":agent,"reason":reason,"preview":format!("Öneri — {agent}\n{reason}\nYalnızca yerel önizleme. Gönderim yapılmadı.\n\n# Görev\n{goal}\n\nÖnce mevcut durumu doğrula. Yalnız atanmış kapsamda çalış. Ücretli hizmet kullanma. Onaysız silme, gönderim veya yayınlama yapma. Değişiklikleri, testleri ve açık işleri belirt.")}),
     )
 }
+#[test]
+fn opencode_requires_valid_quota_and_explicit_sharing() {
+    let mut task = json!({"goal":"Review","kind":"review","preferred":"opencode","opencode":"available","codex":"available"});
+    assert_eq!(preview(&task).unwrap()["agent"], "local");
+    task["kind"] = json!(42);
+    assert!(preview(&task).is_err());
+    task["kind"] = json!("review");
+    task["shareable"] = json!(true);
+    assert_eq!(preview(&task).unwrap()["agent"], "opencode");
+    task["opencode"] = json!("low");
+    assert_eq!(preview(&task).unwrap()["agent"], "codex");
+    task["codex"] = json!("exhausted");
+    assert_eq!(preview(&task).unwrap()["agent"], "wait");
+    task["urgent"] = json!(true);
+    assert_eq!(preview(&task).unwrap()["agent"], "opencode");
+    task["urgent"] = json!("true");
+    assert!(preview(&task).is_err());
+    task["urgent"] = json!(false);
+    task["opencode"] = json!("invalid");
+    assert!(preview(&task).is_err());
+}
+
 #[test]
 fn sensitive_handoff_fields_are_rejected() {
     for key in ["goal", "done", "remaining", "check"] {

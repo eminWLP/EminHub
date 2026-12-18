@@ -272,15 +272,22 @@ impl Workspace {
                 return true;
             }
             if !safe(&dir) || dir.canonicalize().ok().as_ref() != Some(&dir) {
+                limited = true;
                 continue;
             }
             let Ok(items) = fs::read_dir(dir) else {
+                limited = true;
                 continue;
             };
             let mut items: Vec<_> = items
                 .take(remaining)
-                .flatten()
-                .map(|e| (e.path(), e))
+                .filter_map(|entry| match entry {
+                    Ok(e) => Some((e.path(), e)),
+                    Err(_) => {
+                        limited = true;
+                        None
+                    }
+                })
                 .collect();
             // Enumeration may have stopped at the cap even if this directory
             // contains exactly that many entries.
@@ -290,11 +297,15 @@ impl Workspace {
             let mut children = Vec::new();
             for (path, entry) in items {
                 let Some(rel) = path.strip_prefix(&self.0).ok().and_then(Path::to_str) else {
+                    limited = true;
                     continue;
                 };
                 // Windows returns entry metadata with the enumeration. Still validate
                 // the live directory and every opened file handle before reading.
-                let Ok(meta) = entry.metadata() else { continue };
+                let Ok(meta) = entry.metadata() else {
+                    limited = true;
+                    continue;
+                };
                 if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
                     continue;
                 }
@@ -360,15 +371,24 @@ impl Workspace {
                 limited = true;
                 return false;
             }
-            budget -= len;
             let mut raw = String::with_capacity(len as usize);
-            if file.take(MAX + 1).read_to_string(&mut raw).is_err()
-                || raw.len() as u64 > MAX
-                || raw.contains('\0')
-            {
+            let read = file.take(MAX.min(budget) + 1).read_to_string(&mut raw);
+            let actual = raw.len() as u64;
+            if actual > budget {
+                limited = true;
+                return false;
+            }
+            budget -= len.max(actual);
+            if read.is_err() || actual > MAX || raw.contains('\0') {
+                limited = true;
                 return true;
             }
-            for (i, line) in raw.lines().enumerate() {
+            for (i, line) in raw
+                .strip_prefix('\u{feff}')
+                .unwrap_or(&raw)
+                .lines()
+                .enumerate()
+            {
                 fold_into(line, &mut lower);
                 let hit = if ranked {
                     words(&lower)
@@ -399,6 +419,18 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn invalid_text_is_reported_and_bom_is_not_quoted() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path()).unwrap();
+        fs::write(dir.path().join("bad.md"), [0xff, 0xfe]).unwrap();
+        fs::write(dir.path().join("ok.md"), "\u{feff}Işık\r\n").unwrap();
+        for ranked in [true, false] {
+            let (rows, limited) = ws.search_with_status("ışık", 20, ranked).unwrap();
+            assert!(limited);
+            assert_eq!(rows[0]["text"], "Işık");
+        }
+    }
     #[test]
     fn bounded_search_reports_when_it_stops() {
         let dir = tempfile::tempdir().unwrap();

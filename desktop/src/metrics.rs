@@ -13,7 +13,7 @@ fn valid(row: &Value) -> bool {
         Some("mechanical" | "local" | "code" | "review" | "research" | "design")
     ) && matches!(
         row["agent"].as_str(),
-        Some("local" | "codex" | "antigravity" | "tools")
+        Some("local" | "codex" | "antigravity" | "opencode" | "tools")
     ) && matches!(row["period"].as_str(), Some("baseline" | "followup"))
         && row["seconds"]
             .as_f64()
@@ -146,6 +146,13 @@ pub fn record(mut rows: Vec<Value>, input: &Value, dest: &Path) -> Result<Value>
     save_new(dest, json!(rows).to_string().as_bytes())?;
     Ok(value)
 }
+#[test]
+fn accepts_opencode_metrics() {
+    assert!(valid(
+        &json!({"kind":"code","agent":"opencode","period":"baseline","seconds":2,"reexplanations":0,"accepted":true,"quota_interrupted":false})
+    ));
+}
+
 #[test]
 fn missing_acceptance_and_duplicate_log() {
     let d = tempfile::tempdir().unwrap();

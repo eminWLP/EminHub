@@ -1,21 +1,30 @@
 # EminHub
 
-## Local memory and agent skills
+## Quick start and private handoff
 
-For daily agent work start with AGENTS.md and the local hafiza/dizin.md.
-Only the blank decision template is shared. On a fresh checkout ask before
-creating the local index. The following optional commands are for the
-classic clone feature, which uses its own memory directory.
+Use Git and Python 3.11+ in the project root. The Python checks need no
+package installation, model or service. On Windows with an existing uv
+interpreter, replace `python` with `& (uv python find --offline)`.
 
-Run `python scripts/kontrol.py` with Python 3.11+ and Git from the project
-root. If Windows only provides a Python alias and uv already manages a
-local interpreter, use `& (uv python find --offline) scripts/kontrol.py`
-in PowerShell. The check needs no packages or running model.
+```powershell
+python scripts/kontrol.py
+python scripts/devir_paketi.py --hedef opencode --kontrol
+```
 
-The gate checks document sizes, scans tracked files in the Git index and
-working tree, then runs unittest discovery. It exits with code 2 on failure.
-Review untracked files separately. Pattern matching can miss sensitive data.
-No hook is installed.
+The second command runs the same checks and prints a local JSON handoff.
+Use either command as needed. Omit `--kontrol` for a quick preview without
+a verified test summary. Exit 2 blocks a failed check or unsafe handoff.
+The gate scans tracked files. Review new files separately.
+
+- Open the same folder in Codex, Antigravity or OpenCode. Start with
+  `AGENTS.md`. The personal index is optional. Never copy it into a handoff.
+- Use `--hedef codex`, `--hedef antigravity` or `--hedef opencode`.
+  The report lists up to 20 eligible paths. Diff totals exclude untracked
+  files. Review names and fill in the next step before sharing manually.
+- Keep one writer. Verify branch, commit and outstanding changes before
+  resuming. Studio quotas are manual. No CLI or model is launched.
+  See [the handoff recipe](skills/kota-ve-model-yonlendirme/SKILL.md)
+  for the temporary Windows log-directory workaround.
 
 ### Optional classic memory initialization
 

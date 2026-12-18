@@ -18,7 +18,8 @@ Kota bittiğinde, mimari karar gerektiğinde veya aynı projeyi başka bir araç
    - OpenCode — Sınırları belli tek düzeltme ve test. `opencode.cmd --version`
      normal ortamda izin hatası verdi. Boş geçici profilde 2.4.3 ve
      `--help` çalıştı. Model erişimi doğrulanmadı.
-3. Aynı klasörde `git status -sb`, `git rev-parse HEAD` ve yalnız izinli
+3. `python scripts/devir_paketi.py --hedef opencode --kontrol` ile yerel özet üret.
+   Aynı klasörde `git status -sb`, `git rev-parse HEAD` ve yalnız izinli
    dosyalarda `git diff --stat -- <yollar>` kontrol et. İzlenmeyen yeni dosyaları
    ayrıca listele. Aşağıdaki iki cümleyi doldurup kullanıcıya göster.
 4. Yeni araçta aynı klasörü aç. Kullanıcı onayladığı brifi elle aktarır.
@@ -35,6 +36,19 @@ Kota bittiğinde, mimari karar gerektiğinde veya aynı projeyi başka bir araç
 Geçmiş sohbet otomatik taşınmaz. Kişisel dizin yoksa veya erişim yasaksa atla.
 Planı, açık riski ve kaydedilmemiş işi sessizce varsayma. Gizli veri, tam diff,
 özel not veya sohbet dökümü aktarma. Otomatik gönderim ve ücretli geçiş yapma.
+
+### OpenCode günlük erişimi
+Windows'ta EPERM günlük açılışında oluştu. Yalnız teşhis için yeni bir
+PowerShell penceresinde çalıştır, ardından pencereyi kapat. Bu işlem yalnız
+veri dizinini değiştirir. Hesap veya kota erişimini doğrulamaz.
+
+```powershell
+$env:OPENCODE_DISABLE_AUTOUPDATE='1'
+$env:OPENCODE_DISABLE_MODELS_FETCH='1'
+$env:XDG_DATA_HOME=Join-Path $env:TEMP ('eh-oc-'+[guid]::NewGuid())
+opencode.cmd --version
+opencode.cmd --help
+```
 
 ## Delivery
 Sonuç, açık risk, güvenli dosya yolları ve tekrar edilebilir kontrolü bildir.

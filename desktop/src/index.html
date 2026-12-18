@@ -102,8 +102,11 @@
 <section id="planPanel"><p>Kotaları elle seç. Öneriyi yerel oturum kaydına dönüştürebilirsin. Otomatik gönderim yapılmaz.</p>
 <textarea id="goal" aria-label="Görev hedefi" rows="4" maxlength="4000" placeholder="Hedef, kalan işler ve kabul testi…"></textarea>
 <label>Görev türü<select id="kind"><option value="local">Yerel</option><option value="code">Kodlama</option><option value="review">Kod inceleme</option><option value="research">Araştırma</option><option value="design">Tasarım</option><option value="mechanical">Tekrarlı iş</option></select></label>
-<details><summary>Devir ayrıntıları</summary><textarea id="done" placeholder="Doğrulanmış sonuçlar"></textarea><textarea id="remaining" placeholder="Kalan iş"></textarea><textarea id="check" placeholder="Kabul testi"></textarea><label>Tercih<select id="preferred"><option value="auto">Otomatik</option><option value="codex">Codex</option><option value="antigravity">Antigravity</option></select></label></details><label>Codex kotası<select id="codex"></select></label>
+<details><summary>Devir ayrıntıları</summary><textarea id="done" placeholder="Doğrulanmış sonuçlar"></textarea><textarea id="remaining" placeholder="Kalan iş"></textarea><textarea id="check" placeholder="Kabul testi"></textarea></details><label>Tercih<select id="preferred"><option value="auto">Otomatik</option><option value="codex">Codex</option><option value="antigravity">Antigravity</option><option value="opencode">OpenCode</option></select></label>
+<small>Kotaları elle seç. Uygunluk kontrol edilmez, hiçbir araca otomatik gönderim yapılmaz.</small>
+<label>Codex kotası<select id="codex"></select></label>
 <label>Antigravity kotası<select id="antigravity"></select></label>
+<label>OpenCode kotası<select id="opencode"></select></label>
 <label><input type="checkbox" id="shareable"> Görev paylaşılabilir</label>
 <label><input type="checkbox" id="urgent"> Acil iş için düşük kotayı da değerlendir</label>
 <details id="taskCheckpoint"><summary>Görevi kaydet ve kaldığın yerden sürdür</summary>

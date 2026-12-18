@@ -1,6 +1,7 @@
 """Bounded text search in a user-selected workspace."""
 import os
 import re
+import stat
 from pathlib import Path
 from .retrieval import tokens, rank_notes, fold_text
 from .workspace import Workspace, LIMIT
@@ -40,9 +41,10 @@ def list_files(workspace, limit=100):
             if name.startswith(".") or path.suffix.lower() not in EXTENSIONS or not _allowed(workspace, path):
                 continue
             try:
-                if not path.is_file() or path.stat().st_nlink != 1:
+                info = path.stat(follow_symlinks=False)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                     continue
-                results.append({"path": str(path.relative_to(workspace.root)), "bytes": path.stat().st_size})
+                results.append({"path": str(path.relative_to(workspace.root)), "bytes": info.st_size})
             except OSError:
                 continue
             if len(results) >= limit:
