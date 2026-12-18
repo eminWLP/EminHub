@@ -1,4 +1,5 @@
 """Offline checks for the local agent contract. Run from any directory."""
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -52,19 +53,14 @@ def document(root, name, size, lines):
 
 def contract(root):
     document(root, "AGENTS.md", 2048, 24)
-    index = document(root, "hafiza/dizin.md", 4096, 40)
+    # A local index is optional. Never parse personal notes or follow their links.
+    try:
+        size = regular(root, "hafiza/dizin.md").stat().st_size
+    except FileNotFoundError:
+        size = None
+    if size is not None and not 0 < size <= 4096:
+        raise ValueError("Yerel dizin boş veya 4096 bayt sınırını aştı")
     document(root, "hafiza/kararlar-sablon.md", 1024, 16)
-    links = set()
-    for line in index.splitlines():
-        if not line.strip() or line.startswith("# "):
-            continue
-        match = re.fullmatch(r"- \[[^\]]+\]\(([a-z0-9-]+\.md)\) — .{1,150}", line)
-        if not match or match[1] in links or PRIVATE.search(match[1]):
-            raise ValueError("Dizin satırı geçersiz veya yinelenmiş")
-        regular(root, "hafiza/" + match[1])
-        links.add(match[1])
-    if "kararlar-sablon.md" not in links:
-        raise ValueError("Karar şablonu dizinde yok")
     folders = {p.name for p in (root / "skills").iterdir() if p.is_dir() and not p.name.startswith(".")}
     if not SKILLS <= folders:
         raise ValueError("Gerekli tarif eksik")
@@ -74,12 +70,40 @@ def contract(root):
         skill = document(root, f"skills/{name}/SKILL.md", 4096, 64)
         if f"name: {name}" not in skill.splitlines():
             raise ValueError("Tarif adı klasörle eşleşmiyor")
-    print(f"OK harita, dizin, şablon ve {len(folders)} tarif")
+    print(f"OK harita, şablon ve {len(folders)} tarif. Yerel dizin: " + ("yok" if size is None else "boyut uygun"))
 
 
 def git(root, *args):
     return subprocess.run(["git", *args], cwd=root, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, check=True, timeout=30).stdout
+
+
+# Only the exact synthetic test lines are exempt. Additional matches still fail.
+FIXTURES = {
+    "desktop/src/handoff.rs": {
+        "60a912ac0c4faceff1990cebba4279513e6565b5c61d83c0b47c7485cfef4643",
+        "3af8c805c365a3a62e0095a54063291687ac96b71569f4cd7cac9b2722e621c1",
+    },
+    "desktop/tests/python_contracts.rs": {
+        "584bd5f1804a04532dbf9ff7f28e4483044c56cb17938d3ab47b9a53a6106b62",
+    },
+    "tests/test_clone.py": {
+        "d8c2a8f7fcd8c667abc7169180a3985adaa1ac978a626c9046faa82f0a632dc1",
+        "3d4a10fee2997b4ceeebf460731eabf9fa88ddf722c9203d3dce9f0fbe9785fd",
+        "60d403eafc840aff70f920058100bbe686ac3d0f67772df0d2d50bef3ab1c858",
+    },
+    "tests/test_handoff.py": {
+        "79c2b6e17bcfab4c33ba21498eaa820b6123af0782e240289b8b592c783034a8",
+    },
+}
+
+
+def leak(name, data):
+    allowed = FIXTURES.get(name, ())
+    if not allowed:
+        return bool(LEAK.search(data))
+    return any(LEAK.search(line) and hashlib.sha256(line).hexdigest() not in allowed
+               for line in data.splitlines())
 
 
 def scan(root):
@@ -90,16 +114,25 @@ def scan(root):
         mode, oid, stage = meta.decode("ascii").split()
         name = raw.decode("utf-8")
         local = name.casefold().startswith(("memory/", "hafiza/", "assets/raw/", "assets/files/"))
-        if PRIVATE.search(name) or (local and name != "hafiza/kararlar-sablon.md"):
+        public = name == "templates/memory/identity.md" and oid == "c1bf4322452eb37c01e6044af2e7e334f8986982"
+        if (PRIVATE.search(name) and not public) or (local and name != "hafiza/kararlar-sablon.md"):
             raise ValueError("Git dizininde yasak dosya adı, içerik açılmadı")
         if mode not in ("100644", "100755") or stage != "0":
             raise ValueError("Bağlantı veya çözümlenmemiş Git kaydı")
         path = regular(root, name)
-        if path.stat().st_size > LIMIT or int(git(root, "cat-file", "-s", oid)) > LIMIT:
+        if path.stat().st_size > LIMIT:
             raise ValueError("Git dosyası 2 MiB tarama sınırını aşıyor")
         with path.open("rb") as stream:
             current = stream.read(LIMIT + 1)
-        if len(current) > LIMIT or LEAK.search(current) or LEAK.search(git(root, "cat-file", "blob", oid)):
+        # Reuse a byte-identical Git blob instead of spawning two processes per file.
+        header = f"blob {len(current)}\0".encode()
+        same = hashlib.sha1(header + current, usedforsecurity=False).hexdigest() == oid
+        if public and not same and current.replace(b"\r\n", b"\n") != git(root, "cat-file", "blob", oid):
+            raise ValueError("Genel şablon değişmiş")
+        if len(current) > LIMIT or leak(name, current):
+            raise ValueError(f"Olası sızıntı, Git sıra no {checked + 1}. İçerik gizlendi")
+        if not same and (int(git(root, "cat-file", "-s", oid)) > LIMIT
+                         or leak(name, git(root, "cat-file", "blob", oid))):
             raise ValueError(f"Olası sızıntı, Git sıra no {checked + 1}. İçerik gizlendi")
         checked += 1
     if not checked:

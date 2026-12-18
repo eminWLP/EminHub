@@ -106,7 +106,8 @@ class PrivacyBoundaries(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             for name in ("memory/topic.md", "hafiza/topic.md", "workspaces/agent/note.md", "assets/private/raw.md",
-                         "assets/files/raw.txt", "assets/raw/notes.md", "public.md"):
+                         "nested/HaFiZa/note.md", "nested/MEMORY/note.md", "desktop/target/log.txt",
+                         "dist/out.txt", "build/file.txt", "assets/files/raw.txt", "assets/raw/notes.md", "public.md"):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("needle", encoding="utf-8")

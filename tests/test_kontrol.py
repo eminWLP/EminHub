@@ -9,6 +9,45 @@ from scripts import kontrol
 
 
 class ControlTests(unittest.TestCase):
+    def test_clean_checkout_and_private_index_without_reading_it(self):
+        from contextlib import redirect_stdout
+        with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
+            base = Path(folder)
+            (base / "hafiza").mkdir()
+            (base / "hafiza/kararlar-sablon.md").write_text("template")
+            (base / "AGENTS.md").write_text("map")
+            for name in kontrol.SKILLS:
+                topic = base / "skills" / name
+                topic.mkdir(parents=True)
+                (topic / "SKILL.md").write_text("name: " + name)
+            kontrol.contract(base)
+            local = base / "hafiza/dizin.md"
+            local.write_bytes(b"\xff")
+            with patch.object(kontrol, "document", wraps=kontrol.document) as documents:
+                kontrol.contract(base)
+                self.assertNotIn("hafiza/dizin.md", [c.args[1] for c in documents.call_args_list])
+            local.write_bytes(b"x" * 4097)
+            with self.assertRaises(ValueError):
+                kontrol.contract(base)
+
+    def test_fixture_exceptions_do_not_hide_extra_matches(self):
+        marker = b"gh" + b"p_" + b"x" * 36
+        for path in kontrol.FIXTURES:
+            data = (kontrol.ROOT / path).read_bytes()
+            self.assertFalse(kontrol.leak(path, data))
+            self.assertTrue(kontrol.leak(path, data + b"\n" + marker))
+            self.assertTrue(kontrol.leak(path, marker))
+
+    def test_handoff_contract(self):
+        recipe = kontrol.document(kontrol.ROOT, "skills/kota-ve-model-yonlendirme/SKILL.md", 4096, 64)
+        prompt = recipe.split("**Devir metni**")[1].split("## Known errors")[0]
+        for field in ("[klasör]", "[dal]@[HEAD]", "AGENTS.md", "hafiza/dizin.md",
+                      "[yollar ve yeni dosyalar]", "[tamamlanan iş ve karar]",
+                      "[son test ve sonucu]", "[sıradaki adım]", "[kabul ölçütü]"):
+            self.assertIn(field, prompt)
+        for tool in ("Antigravity", "Codex", "OpenCode"):
+            self.assertIn(tool, recipe)
+
     def test_denied_paths_stop_before_content_access(self):
         for name in (b".env", b"nested/.env.local", b".ssh/id_ed25519", b"hafiza/karar.md"):
             entry = b"100644 " + b"0" * 40 + b" 0\t" + name + b"\0"

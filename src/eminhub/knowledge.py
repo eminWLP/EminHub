@@ -10,14 +10,14 @@ EXTENSIONS = {
     ".cs", ".rs", ".js", ".ts", ".tsx", ".jsx", ".html", ".css",
     ".c", ".h", ".cpp", ".hpp", ".go", ".java", ".sql", ".ps1",
 }
-EXCLUDED = {".git", ".venv", "venv", "node_modules", "__pycache__", ".obsidian"}
+EXCLUDED = {".git", ".venv", "venv", "node_modules", "__pycache__", ".obsidian",
+            "memory", "hafiza", "dist", "target", "build"}
 
 def shared_path(workspace, relative):
     """Allow automatic retrieval only from public workspace paths."""
     path = workspace.path(relative)
     parts = tuple(part.casefold() for part in path.relative_to(workspace.root).parts)
     if (any(part.startswith(".") or part in EXCLUDED or part == "private" for part in parts)
-            or parts[0] in ("memory", "hafiza")
             or (len(parts) > 1 and parts[0] == "assets" and parts[1] in ("raw", "files"))
             or (parts[0] == "workspaces" and len(parts) > 1 and parts != ("workspaces", "readme.md"))):
         raise ValueError("Private path is unavailable to automatic retrieval")
@@ -40,7 +40,7 @@ def list_files(workspace, limit=100):
             if name.startswith(".") or path.suffix.lower() not in EXTENSIONS or not _allowed(workspace, path):
                 continue
             try:
-                if not path.is_file():
+                if not path.is_file() or path.stat().st_nlink != 1:
                     continue
                 results.append({"path": str(path.relative_to(workspace.root)), "bytes": path.stat().st_size})
             except OSError:
