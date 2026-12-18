@@ -1,4 +1,5 @@
 # EminHub
+Dil tercihi Rust-first. Yalnızca göreve açıkça daha uygun olduğunda başka dil seç.
 Kullanıcının denetimindeki yerel asistan çalışma alanı. Python istemcisi
 `src/eminhub/`, Rust ve WebView2 Studio `desktop/`, testler `tests/` ve `desktop/tests/`.
 
