@@ -57,6 +57,25 @@ window.receive=v=>{
    current.draft='Genel metin';
    updateScopeNotice();
    if($('scopeNotice').hidden)return verify(false);
+   const fixture={rows:[{path:'first.md',line:1,text:'Bir'},{path:'second.md',line:2,text:'İki'}]};
+   toolResult({value:fixture});
+   const hits=$('results').querySelectorAll('[data-search-hit]');
+   if(hits.length!==2||$(hits[1].getAttribute('aria-describedby'))?.textContent!=='İki')return verify(false);
+   const arrow=(node,key)=>node.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+   arrow($('term'),'ArrowDown');
+   if(document.activeElement!==hits[0])return verify(false);
+   arrow(hits[0],'ArrowDown');
+   if(document.activeElement!==hits[1])return verify(false);
+   arrow(hits[1],'ArrowUp');arrow(hits[0],'ArrowUp');
+   if(document.activeElement!==$('term'))return verify(false);
+   for(const id of ['term','searchMode','ranked']){
+    toolResult({value:fixture});
+    $(id).dispatchEvent(new Event('input',{bubbles:true}));
+    if($('results').childElementCount)return verify(false);
+   }
+   toolResult({value:fixture});
+   toolResult({error:'Arama yapılamadı'});
+   if($('results').childElementCount||$('toolInfo').textContent!=='Arama yapılamadı')return verify(false);
    toolResult({value:{rows:[{path:'note.md',line:1,text:'Alıntı'}],searchLimited:true}});
    if(!$('toolInfo').textContent.includes('sınırda durdu'))return verify(false);
    const quote=$('results').querySelector('button');

@@ -440,7 +440,13 @@ $('joinProject').onclick=()=>{
  updateScopeNotice();
  (page==='handoff'?$('goal'):$('term')).focus();
 };
+function clearSearchHits(){
+ if(!$('results').querySelector('[data-search-hit]'))return;
+ $('results').replaceChildren();
+ $('toolInfo').textContent='Arama değişti. Yeni sonuçlar için Ara düğmesini kullan.';
+}
 function setProject(v){
+ clearSearchHits();
  const fields=['paths','from','to','webTerm'];
  if(projectKey!==v.projectKey){
   if(projectKey&&fields.some(id=>$(id).value))editDrafts.set(projectKey,fields.map(id=>$(id).value));
@@ -467,6 +473,7 @@ function runTool(action){
  if(['handoffSave','handoffReview'].includes(action)&&(!chatKey||chatKey!==projectKey)){
   $('toolInfo').textContent='Dosyalarda ara bölümünde bir proje seç ve ilgili sohbet alanına geç.';return;
  }
+ clearSearchHits();
  working=true;
  $('tools').querySelectorAll('input,textarea,select,button').forEach(el=>el.disabled=true);
  $('toolInfo').textContent='İşleniyor…';
@@ -502,8 +509,9 @@ function toolResult({error,value:v}){
   return
  }
  $('tools').querySelectorAll('input,textarea,select,button').forEach(el=>el.disabled=false);
+ if(error)clearSearchHits();
  $('toolInfo').textContent=error||'';
- if(!v)return;
+ if(error||!v)return;
  if(v.index)$('indexName').textContent=v.index;
  if(v.info){$('toolInfo').textContent=v.info;return}
  if(v.saved){$('toolInfo').textContent='Not yedeği kaydedildi.';return}
@@ -570,6 +578,10 @@ function toolResult({error,value:v}){
   const label=row.path?row.path+(row.line?':'+row.line:''):'Not #'+row.id+' · '+row.created_at;
   const text=row.content??row.text;
   const b=document.createElement('button'),title=document.createElement('strong'),excerpt=document.createElement('span');
+  b.dataset.searchHit='';
+  b.setAttribute('aria-label',label+' · '+(text===undefined?'Arama alanına geç':'Alıntıyı taslağa ekle'));
+  excerpt.id='hitText'+$('results').childElementCount;
+  b.setAttribute('aria-describedby',excerpt.id);
   title.textContent=label;excerpt.textContent=text===undefined?row.bytes+' bayt':textPrefix(text,500);
   b.append(title,excerpt);
   if(text===undefined){
@@ -610,7 +622,24 @@ $('planPanel').oninput=event=>{
   $('toolInfo').textContent='Görev değişti. Yeni bir önizleme oluştur.';
  }
 };
-$('term').onkeydown=e=>{if(e.key==='Enter')$('lookup').click()};
+for(const id of ['term','searchMode','ranked','embed','webTerm','webPort']){
+ $(id).addEventListener('input',clearSearchHits);
+}
+$('term').onkeydown=e=>{
+ if(e.isComposing)return;
+ if(e.key==='Enter'){$('lookup').click();e.preventDefault()}
+ if(e.key==='ArrowDown'){
+  const first=$('results').querySelector('[data-search-hit]');
+  if(first){first.focus();e.preventDefault()}
+ }
+};
+$('results').addEventListener('keydown',e=>{
+ if(!e.target.matches('[data-search-hit]')||!['ArrowUp','ArrowDown'].includes(e.key))return;
+ const next=e.key==='ArrowUp'?e.target.previousElementSibling:e.target.nextElementSibling;
+ if(next?.matches('[data-search-hit]'))next.focus();
+ else if(e.key==='ArrowUp')$('term').focus();
+ e.preventDefault();
+});
 $('tools').oncancel=e=>{if(working)e.preventDefault()};
 $('dismiss').onclick=()=>$('tools').close();
 for(const [id,action] of Object.entries({useDefault:'default',backup:'backup',addNote:'add',labPlan:'labPlan',plan:'plan'}))$(id).onclick=()=>runTool(action);
