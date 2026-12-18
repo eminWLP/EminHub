@@ -363,6 +363,15 @@ impl Tools {
                 for r in map["references"].as_array().into_iter().flatten() {
                     rows.push(json!({"path":r["path"],"line":r["line"],"text":format!("Olası kullanım: {}",r["name"].as_str().unwrap_or(""))}));
                 }
+                for r in map["dependencies"].as_array().into_iter().flatten() {
+                    if query.is_empty()
+                        || r["text"]
+                            .as_str()
+                            .is_some_and(|s| s.to_lowercase().contains(&query.to_lowercase()))
+                    {
+                        rows.push(json!({"path":r["path"],"line":r["line"],"text":r["text"]}));
+                    }
+                }
                 Ok(json!({"rows":rows,"searchLimited":map["limited"],"folder":ws.label()}))
             }
             "folder" | "lookup" | "indexBuild" | "indexRefresh" | "indexOpen" | "semantic"

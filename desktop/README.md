@@ -254,3 +254,4 @@ CLI karşılığı
 Aynı başlıklı bir karar kaydedilirken Studio önce mevcut kararları gösterir.
 Başlık eşleşmesi içerik çelişkisini kanıtlamaz. Taslağı değiştirmek inceleme
 onayını geçersiz kılar.
+Kod haritası ayrıca use, import ve include satırlarını gösterir. Bunlar metin tabanlı adaylardır. Modüller arası kesin bağımlılık çözümlemesi yapılmaz.
