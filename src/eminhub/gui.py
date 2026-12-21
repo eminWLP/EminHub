@@ -1,19 +1,18 @@
 """Desktop interface for local chat and reviewed text changes."""
-import json
+from functools import partial
 from pathlib import Path
 import queue
 import sqlite3
 import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import messagebox, simpledialog, ttk
 from .chat import Chat, validate_context
-from .context import file_context, with_relevant_notes
-from . import gui_panels as panels
+from .context import with_relevant_notes
+from . import gui_files, gui_panels as panels
 from .locale import translator
 from .memory import Memory
 from .routing import Router
-from .session import SessionGuard, export_chat_markdown, load_session, save_session
-from .workspace import Workspace
+from .session import SessionGuard
 
 
 def flow_button(parent, **options):
@@ -68,6 +67,35 @@ def set_view_text(view, content, *, readonly=False):
         view.configure(state="disabled")
 
 
+def _background(root, work, done, on_event=None):
+    results = queue.Queue()
+
+    def run():
+        try:
+            value, error = (work(lambda event: results.put(("event", event, None)))
+                            if on_event else work()), None
+        except Exception as exc:
+            value, error = None, str(exc)
+        results.put(("done", value, error))
+
+    def poll():
+        for _ in range(100):
+            try:
+                kind, value, error = results.get_nowait()
+            except queue.Empty:
+                root.after(30, poll)
+                return
+            if kind == "event":
+                on_event(value)
+            else:
+                done(value, error)
+                return
+        root.after(10, poll)
+
+    threading.Thread(target=run, daemon=True).start()
+    root.after(30, poll)
+
+
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
            index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
            session=None, stream=False, language="en", profile_path=None):
@@ -116,39 +144,13 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         pending.set(tr("Pending attachment") + " · " + str(value.get("name") or
                     tr("Local notes" if "notes" in value else "Attach files")) if value else "")
 
-    def append(text):
+    def append(text, end="\n\n"):
         log.configure(state="normal")
-        log.insert("end", text + "\n\n")
+        log.insert("end", text + end)
         log.see("end")
         log.configure(state="disabled")
 
-    def background(work, done, on_event=None):
-        results = queue.Queue()
-
-        def run():
-            try:
-                value, error = (work(lambda event: results.put(("event", event, None)))
-                                if on_event else work()), None
-            except Exception as exc:
-                value, error = None, str(exc)
-            results.put(("done", value, error))
-
-        def poll():
-            for _ in range(100):
-                try:
-                    kind, value, error = results.get_nowait()
-                except queue.Empty:
-                    root.after(30, poll)
-                    return
-                if kind == "event":
-                    on_event(value)
-                else:
-                    done(value, error)
-                    return
-            root.after(10, poll)
-
-        threading.Thread(target=run, daemon=True).start()
-        root.after(30, poll)
+    background = partial(_background, root)
 
     def loaded(models, error):
         state["models"] = models or []
@@ -169,21 +171,6 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             return
         status.set(tr("Loading models"))
         background(provider.models, loaded)
-
-    def model_details():
-        if state["busy"] or not model.get():
-            return
-        selected = model.get()
-        state["busy"] = True
-
-        def finished(info, error):
-            state["busy"] = False
-            if error:
-                messagebox.showerror(tr("Model details"), error, parent=root)
-            else:
-                messagebox.showinfo(tr("Model details"), json.dumps(info, ensure_ascii=False, indent=2), parent=root)
-
-        background(lambda: provider.model_info(selected), finished)
 
     stop_button = None
 
@@ -260,15 +247,11 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             if not error and result[1]:
                 messagebox.showerror(tr("Session save failed"), result[1], parent=root)
 
-        def show_chunk(part):
-            log.configure(state="normal")
-            log.insert("end", part)
-            log.see("end")
-            log.configure(state="disabled")
-
         if stream:
             append("EminHub:")
-        background(work, done, show_chunk) if stream else background(work, done)
+            background(work, done, partial(append, end=""))
+        else:
+            background(work, done)
 
     def clear():
         if state["busy"]:
@@ -293,93 +276,6 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         log.delete("1.0", "end")
         log.configure(state="disabled")
 
-    def attach_file():
-        if state["busy"]:
-            return
-        filename = filedialog.askopenfilename(title=tr("Attach text file"))
-        if not filename:
-            return
-        path = Path(filename)
-        try:
-            content = Workspace(path.parent).read(path.name)
-            set_attachment(validate_context({"name": path.name, "content": content}))
-        except (OSError, ValueError, UnicodeError) as exc:
-            messagebox.showerror(tr("Attachment failed"), str(exc), parent=root)
-            return
-        status.set("Attached: " + path.name)
-
-    def attach_files():
-        if state["busy"]:
-            return
-        folder = filedialog.askdirectory(title=tr("Select workspace for attachments"))
-        if not folder:
-            return
-        names = filedialog.askopenfilenames(initialdir=folder, title=tr("Select up to 8 workspace files"))
-        if not names:
-            return
-        try:
-            workspace = Workspace(folder)
-            paths = [str(Path(name).relative_to(workspace.root)) for name in names]
-            set_attachment(file_context(workspace, paths))
-        except (OSError, ValueError, UnicodeError) as exc:
-            messagebox.showerror(tr("Attachment failed"), str(exc), parent=root)
-            return
-        status.set("Attached " + str(len(paths)) + " files")
-
-    def save_chat():
-        if state["busy"] or state["chat"] is None:
-            return
-        filename = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON", "*.json")])
-        if filename:
-            try:
-                if session_guard and Path(filename).resolve() == session_guard.path:
-                    session_guard.save(state["chat"])
-                else:
-                    save_session(filename, state["chat"])
-                state["dirty"] = False
-            except (OSError, ValueError) as exc:
-                messagebox.showerror("Save failed", str(exc))
-
-    def load_chat(filename=None):
-        if state["busy"]:
-            return
-        filename = filename or filedialog.askopenfilename(filetypes=[("JSON", "*.json")])
-        if not filename:
-            return
-        try:
-            restored_chat = load_session(filename, provider)
-            if state["dirty"] and not messagebox.askyesno(
-                    tr("Approve"), tr("Discard this unsaved chat?"), parent=root):
-                return
-            if session:
-                if not messagebox.askyesno(tr("Approve"), tr("Replace the autosaved session with this chat?"), parent=root):
-                    return
-                session_guard.save(restored_chat)
-        except (OSError, ValueError, UnicodeError) as exc:
-            messagebox.showerror("Load failed", str(exc))
-            return
-        set_attachment(None)
-        state["chat"], state["dirty"] = restored_chat, False
-        model.set(restored_chat.model)
-        log.configure(state="normal")
-        log.delete("1.0", "end")
-        log.configure(state="disabled")
-        for item in restored_chat.messages:
-            append(item["role"] + ": " + item["content"])
-
-    def export_chat():
-        if state["busy"] or state["chat"] is None:
-            return
-        filename = filedialog.asksaveasfilename(defaultextension=".md", filetypes=[("Markdown", "*.md")], parent=root)
-        if not filename:
-            return
-        try:
-            export_chat_markdown(state["chat"], filename)
-        except (OSError, ValueError) as exc:
-            messagebox.showerror(tr("Export failed"), str(exc), parent=root)
-        else:
-            status.set("Exported: " + filename)
-
     def save_note():
         content = simpledialog.askstring(tr("Save note"), tr("Note text"), parent=root)
         if content is None:
@@ -395,7 +291,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         "index_db": index_db, "embedding_model": embedding_model, "auto_memory": auto_memory,
         "searx_url": searx_url, "session": session, "stream": stream, "language": language,
         "tr": tr, "set_attachment": set_attachment, "append": append, "background": background,
-        "load_chat": load_chat,
+        "guard": session_guard, "log": log,
     }
 
     def open_digital_workspace():
@@ -415,14 +311,14 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
 
     menu = tk.Menu(root)
     backup_menu = tk.Menu(menu, tearoff=False)
-    backup_menu.add_command(label=tr("Create backup"), command=lambda: panels.export_backup(ctx))
-    backup_menu.add_command(label=tr("Restore backup"), command=lambda: panels.import_backup(ctx))
+    backup_menu.add_command(label=tr("Create backup"), command=partial(panels.export_backup, ctx))
+    backup_menu.add_command(label=tr("Restore backup"), command=partial(panels.import_backup, ctx))
     menu.add_cascade(label=tr("Backup"), menu=backup_menu)
     menu.add_command(label=tr("Digital workspace"), command=open_digital_workspace)
     from .handoff_ui import open_dialog as open_handoff
     menu.add_command(label="Görev devri" if language == "tr" else "Agent handoff",
                      command=lambda: open_handoff(root))
-    menu.add_command(label=tr("Find sessions"), command=lambda: panels.find_chats(ctx))
+    menu.add_command(label=tr("Find sessions"), command=partial(panels.find_chats, ctx))
     root.configure(menu=menu)
 
     if restored:
@@ -432,38 +328,38 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             append(item["role"] + ": " + item["content"])
 
     ttk.Button(bar, text=tr("Refresh models"), command=refresh_models).pack(side="left")
-    ttk.Button(bar, text=tr("Model details"), command=model_details).pack(side="left", padx=4)
+    ttk.Button(bar, text=tr("Model details"), command=partial(panels.model_details, ctx)).pack(side="left", padx=4)
     ttk.Button(controls, text=tr("Send"), command=send).pack(side="left")
-    ttk.Button(controls, text=tr("Drafts"), command=lambda: panels.recover_draft(ctx)).pack(side="left")
+    ttk.Button(controls, text=tr("Drafts"), command=partial(panels.recover_draft, ctx)).pack(side="left")
     if stream:
         stop_button = ttk.Button(controls, text=tr("Stop"), state="disabled", command=stop_stream.set)
         stop_button.pack(side="left", padx=8)
     ttk.Button(controls, text=tr("New chat"), command=clear).pack(side="left", padx=8)
     if notes:
         ttk.Button(controls, text=tr("Save note"), command=save_note).pack(side="left")
-        ttk.Button(controls, text=tr("Find notes"), command=lambda: panels.find_notes(ctx)).pack(side="left", padx=8)
-    ttk.Button(controls, text=tr("Export chat"), command=export_chat).pack(side="left", padx=8)
+        ttk.Button(controls, text=tr("Find notes"), command=partial(panels.find_notes, ctx)).pack(side="left", padx=8)
+    ttk.Button(controls, text=tr("Export chat"), command=partial(gui_files.export_chat, ctx)).pack(side="left", padx=8)
 
-    flow_button(tools, text=tr("Local research"), command=lambda: panels.run_research(ctx))
-    flow_button(tools, text=tr("Environment check"), command=lambda: panels.check_environment(ctx))
-    flow_button(tools, text=tr("Model verification"), command=lambda: panels.check_model(ctx))
+    flow_button(tools, text=tr("Local research"), command=partial(panels.run_research, ctx))
+    flow_button(tools, text=tr("Environment check"), command=partial(panels.check_environment, ctx))
+    flow_button(tools, text=tr("Model verification"), command=partial(panels.check_model, ctx))
     if index_db and embedding_model:
-        flow_button(tools, text=tr("Build index"), command=lambda: panels.build_index(ctx))
-        flow_button(tools, text=tr("Index status"), command=lambda: panels.index_status(ctx))
+        flow_button(tools, text=tr("Build index"), command=partial(panels.build_index, ctx))
+        flow_button(tools, text=tr("Index status"), command=partial(panels.index_status, ctx))
 
     flow_button(file_controls, text=tr("Remove attachment"), command=lambda: None if state["busy"] else set_attachment(None))
     flow_button(file_controls, text=tr("Workspace"), command=lambda: workspace_dialog(provider, model.get(), background, tr))
-    flow_button(file_controls, text=tr("Attach file"), command=attach_file)
-    flow_button(file_controls, text=tr("Attach files"), command=attach_files)
-    flow_button(file_controls, text=tr("Save chat"), command=save_chat)
-    flow_button(file_controls, text=tr("Load chat"), command=load_chat)
-    flow_button(file_controls, text=tr("Save profile"), command=lambda: panels.save_settings(ctx))
-    flow_button(file_controls, text=tr("Set startup profile"), command=lambda: panels.save_settings(ctx, True))
+    flow_button(file_controls, text=tr("Attach file"), command=partial(gui_files.attach_file, ctx))
+    flow_button(file_controls, text=tr("Attach files"), command=partial(gui_files.attach_files, ctx))
+    flow_button(file_controls, text=tr("Save chat"), command=partial(gui_files.save_chat, ctx))
+    flow_button(file_controls, text=tr("Load chat"), command=partial(gui_files.load_chat, ctx))
+    flow_button(file_controls, text=tr("Save profile"), command=partial(panels.save_settings, ctx))
+    flow_button(file_controls, text=tr("Set startup profile"), command=partial(panels.save_settings, ctx, True))
 
     ttk.Label(frame, textvariable=status).pack(anchor="w")
     entry.bind("<Return>", lambda event: send())
-    root.bind("<Control-s>", lambda event: save_chat())
-    root.bind("<Control-o>", lambda event: load_chat())
+    root.bind("<Control-s>", lambda event: gui_files.save_chat(ctx))
+    root.bind("<Control-o>", lambda event: gui_files.load_chat(ctx))
     root.bind("<Control-n>", lambda event: clear())
     root.bind("<Control-l>", lambda event: entry.focus_set())
     if stream:

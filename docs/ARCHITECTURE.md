@@ -2,9 +2,21 @@
 
 ## Windows Studio project journal
 
-board.js renders the home page, task filters, project editor and handoff.
-board.rs handles revision checks, canonical Markdown, the optional task block,
-and staged full-journal copies. project_draft.rs stores one optional DPAPI
+The Windows app embeds its interface in `main.rs`. The shared script loads
+`app.js`, `chat.js`, `tools.js` and `vault.js` in order. The journal keeps
+`tasks.js` and `bridge.js` inside the private scope of `board.js`.
+
+```mermaid
+flowchart LR
+    UI[WebView2] -->|command| IPC[ipc.rs]
+    IPC --> B[board.rs] --> BK[board/backup.rs]
+    IPC --> T[tools.rs] --> W[workspace.rs] --> S[workspace/search.rs]
+    IPC --> R[research_task/progress.rs]
+    IPC --> C[chat.rs]
+```
+
+`board.rs` validates revisions, Markdown and tasks. `board/backup.rs`
+handles backups and restores. project_draft.rs stores one optional DPAPI
 snapshot per Windows account. A draft permits missing evidence while a saved
 completed task requires it. free_ai.rs is isolated from the local chat adapter.
 The UI supplies a preview string and a per-request key. A background thread

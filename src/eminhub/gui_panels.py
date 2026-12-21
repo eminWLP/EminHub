@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 import zipfile
 from .assistant import ResearchAssistant, evidence_summary
 from .context import compact_notes
+from .gui_files import load_chat
 from .doctor import diagnose, format_report
 from .profile import default_profile, save_profile
 from .searx import Searx
@@ -176,6 +177,23 @@ def run_research(ctx):
         ttk.Button(preview, text=tr("Approve and answer"), command=approve).pack()
 
     ctx["background"](lambda: assistant.plan(question), planned)
+
+
+def model_details(ctx):
+    state, model, tr = ctx["state"], ctx["model"], ctx["tr"]
+    if state["busy"] or not model.get():
+        return
+    selected = model.get()
+    state["busy"] = True
+
+    def finished(info, error):
+        state["busy"] = False
+        if error:
+            messagebox.showerror(tr("Model details"), error, parent=ctx["root"])
+        else:
+            messagebox.showinfo(tr("Model details"), json.dumps(info, ensure_ascii=False, indent=2), parent=ctx["root"])
+
+    ctx["background"](lambda: ctx["provider"].model_info(selected), finished)
 
 
 def check_environment(ctx):
@@ -424,7 +442,7 @@ def find_chats(ctx):
             if selection:
                 filename = report["results"][selection[0]]["path"]
                 win.destroy()
-                ctx["load_chat"](filename)
+                load_chat(ctx, filename)
 
         ttk.Button(win, text=tr("Open selected"), command=open_selected).pack()
 

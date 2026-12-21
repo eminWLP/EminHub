@@ -204,8 +204,10 @@ For terminal chat, pass a model name from `ollama list`.
 
 ## Structure
 
-- `cli.py` provides command entry points.
-- `gui.py` contains the desktop interface.
+- `cli.py` starts the CLI. `cli_parser.py` defines options and `cli_commands.py` runs commands.
+- `gui.py` wires the Tk window to `gui_panels.py` and `gui_files.py`.
+- `workspace_ui.py` opens the editor. `workspace_ui_actions.py` handles review and recovery.
+- `clone.py` exposes the portable workspace API. `clone_audit.py` checks files and `clone_sync.py` handles transfers.
 - `chat.py` owns conversation state.
 - `ollama.py` communicates with the local model service.
 - `workspace.py` handles reviewed text changes.

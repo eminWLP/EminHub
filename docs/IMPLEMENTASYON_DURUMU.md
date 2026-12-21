@@ -1,6 +1,32 @@
 # Uzun vadeli planın uygulama durumu
 
-16 Aralık 2026 yerel çalışma ağacı. Bu kayıt
+## 21 Aralık 2026 · Kod düzeni
+
+[Studio bileşenleri](ARCHITECTURE.md) · [Python dosyaları](DEVELOPMENT.md#structure)
+
+`f8be7ec` sürümünden bu yana değişen başlıca giriş noktaları aşağıda.
+Sayılar ilgili dosyanın veya işlevin satır sayısını gösterir.
+
+| Bölüm | Önce | Sonra |
+|---|---:|---:|
+| Python komutları · `cli.main` | 599 | 34 |
+| Klasik pencere · `gui.launch` | 838 | 284 |
+| Dosya düzenleyici · `workspace_dialog` | 315 | 62 |
+| Anlamsal dizin · `SemanticIndex.build` | 132 | 70 |
+| Studio araçları · `Tools::handle` | 492 | 53 |
+| Araştırma · `progress::execute` | 135 | 62 |
+| Ana arayüz · `app.js` | 793 | 170 |
+| Proje panosu · `board.js` | 414 | 236 |
+
+İşlevler ayrı dosyalara taşındı. `src/eminhub` ve `desktop/src` altındaki
+Python, Rust ve JavaScript toplamı, dosya içi testler dahil 18.611 satırdan
+19.172 satıra çıktı. Yeni paket gerekmedi. Temiz derleme için
+`python scripts/verify_studio_source.py` çalıştır. Yeni kaynakları ve test
+dosyalarını aynı betiğin `INPUTS` listesine ekle.
+
+## 16 Aralık 2026 · Yerel çalışma ağacı
+
+Bu kayıt
 [teknik denetimdeki](EMINHUB_UZUN_VADE.md) maddelerle birlikte okunmalıdır.
 Henüz bir sürüm veya uzak depo doğrulaması değildir.
 
