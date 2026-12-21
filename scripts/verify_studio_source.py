@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INPUTS = (
     "desktop/Cargo.toml", "desktop/Cargo.lock", "desktop/build.rs", "desktop/README.md",
     "scripts/build-desktop.ps1", "scripts/package-studio.ps1", "scripts/studio-release.ps1",
-    "scripts/verify_studio_cancel.py",
+    "scripts/verify_studio_cancel.py", "scripts/orbit.html",
     "benchmarks/cases-validation-v2.json",
     *(f"desktop/src/{name}.rs" for name in (
         "archive assets board chat chat_archive checkpoint cli code_map decision delivery edit "
@@ -28,10 +28,13 @@ INPUTS = (
         "tools/workspace_ops workspace/search"
     ).split()),
     *(f"desktop/src/{name}" for name in (
-        "app.js board.css board.html board.js board_check.js check.js index.html "
-        "research_task.js style.css"
+        "app.js board.css board.html board.js board_check.js bridge.js chat.js check.js "
+        "index.html research_task.js style.css tasks.js tools.js vault.js"
     ).split()),
-    *(f"desktop/tests/{name}.rs" for name in ("python_contracts", "validation", "workspace_identity")),
+    *(f"desktop/tests/{name}.rs" for name in (
+        "allowance decision_holdout fixtures/jsonl_worker local_build product_routes "
+        "python_contracts validation workspace_identity"
+    ).split()),
     *(f"benchmarks/validation_workspace/{name}.md" for name in
       "archive audio design editor index logs network queue release render".split()),
 )

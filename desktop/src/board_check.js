@@ -5,6 +5,7 @@
  const check=ok=>{if(!ok)throw Error('check')};
  window.receive=v=>{
   try{
+   check(!compactTest||innerWidth<=800);
    receive(v);
    if(v?.type==='freeAI'){
     check(v.error==='Deneme · ağ kapalı'&&!$('bToken').value&&!$('bClose').disabled);

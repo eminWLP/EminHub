@@ -72,6 +72,15 @@ fn build_html(
     let renderer = format!(
         "async function studioClip(c){{const g=c.getContext('2d');function draw(x){draw} {render}"
     );
+    let board = include_str!("board.js")
+        .replace("/*TASKS*/", include_str!("tasks.js"))
+        .replace("/*BRIDGE*/", include_str!("bridge.js"));
+    let app = concat!(
+        include_str!("app.js"),
+        include_str!("chat.js"),
+        include_str!("tools.js"),
+        include_str!("vault.js"),
+    );
     let html = include_str!("index.html")
         .replace("/*RENDERER*/", &renderer)
         .replace("{{tasksHidden}}", if tasks_enabled { "" } else { "hidden" })
@@ -83,17 +92,18 @@ fn build_html(
         )
         .replace("{{start}}", if test && !board_test { "chat" } else { "board" })
         .replace("<!--BOARD-->", include_str!("board.html"))
-        .replace("/*BOARDJS*/", include_str!("board.js"))
+        .replace("/*BOARDJS*/", &board)
         .replace(
             "/*CSS*/",
             concat!(include_str!("style.css"), "\n", include_str!("board.css")),
         )
-        .replace("/*JS*/", include_str!("app.js"));
+        .replace("/*JS*/", app);
     if test {
         html.replace(
             "</script>",
             &format!(
-                "\nconst liveTest={live},cancelTest={cancel_test},realCancel={real_cancel},deviceCancel={device_cancel},expectedVersion='{}';\n{}\n</script>",
+                "\nconst liveTest={live},cancelTest={cancel_test},realCancel={real_cancel},deviceCancel={device_cancel},compactTest={},expectedVersion='{}';\n{}\n</script>",
+                std::env::args().any(|arg| arg == "--compact"),
                 env!("CARGO_PKG_VERSION"),
                 if board_test {
                     include_str!("board_check.js")
@@ -140,8 +150,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         64,
         64,
     )?;
-    let compact = std::env::args().any(|arg| arg == "--self-test")
-        && std::env::args().any(|arg| arg == "--compact");
+    let board_test = std::env::args().any(|arg| arg == "--board-test");
+    let test = board_test || std::env::args().any(|arg| arg == "--self-test");
+    let compact = test && std::env::args().any(|arg| arg == "--compact");
     let window = WindowBuilder::new()
         .with_window_icon(Some(small))
         .with_taskbar_icon(Some(large))
@@ -155,8 +166,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .build(&events)?;
     let tx = events.create_proxy();
     let ipc_proxy = tx.clone();
-    let board_test = std::env::args().any(|arg| arg == "--board-test");
-    let test = board_test || std::env::args().any(|arg| arg == "--self-test");
     let live = test && std::env::args().any(|arg| arg == "--live");
     let real_cancel = live && std::env::args().any(|arg| arg == "--live-cancel");
     let device_cancel =

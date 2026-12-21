@@ -89,67 +89,12 @@ pub(crate) fn dispatch(
     emit: impl Fn(Value) + Send + 'static,
 ) {
     match cmd["cmd"].as_str().unwrap_or_default() {
-        "freeAI" => {
-            if state.test {
-                emit(json!({"type":"freeAI","error":"Deneme · ağ kapalı"}));
-                return;
-            }
-            if state.cloud_busy.swap(true, Ordering::AcqRel) {
-                return;
-            }
-            let busy = state.cloud_busy.clone();
-            thread::spawn(move || {
-                let answer = free_ai::send(&cmd);
-                busy.store(false, Ordering::Release);
-                emit(match answer {
-                    Ok(text) => json!({"type":"freeAI","value":text}),
-                    Err(error) => json!({"type":"freeAI","error":error}),
-                });
-            });
-        }
-        "board" => {
-            let base = if state.test {
-                state
-                    .test_dir
-                    .as_ref()
-                    .map(|dir| dir.path().to_owned())
-                    .ok_or("Test alanı yok.")
-            } else {
-                recovery::home()
-            };
-            thread::spawn(move || {
-                let result = base.and_then(|root| {
-                    if cmd["action"] == "draft" {
-                        project_draft::handle(&root, &cmd)
-                    } else {
-                        board::handle(&root, &cmd)
-                    }
-                });
-                emit(match result {
-                    Ok(value) => json!({"type":"board","action":cmd["action"],"value":value}),
-                    Err(error) => json!({"type":"board","action":cmd["action"],"error":error}),
-                });
-            });
-        }
+        "freeAI" => handle_cloud(state, cmd, emit),
+        "board" => handle_board(state, cmd, emit),
         "resume" | "remember" if !state.test => {
             let _ = state.recovery_tx.send(cmd);
         }
-        "taskFixture" if state.test && state.tasks_enabled => {
-            if let Some(dir) = &state.test_dir {
-                let root = dir.path().join("Demo");
-                let _ = std::fs::create_dir_all(&root);
-                let _ = std::fs::write(root.join("sample.md"), "Başlık\nUmurlu");
-                let _ = std::fs::write(root.join("first.md"), "satır\n".repeat(50000));
-                let ws = eminhub_desktop::workspace::Workspace::new(&root).unwrap();
-                let info = state
-                    .tools
-                    .lock()
-                    .unwrap()
-                    .resume_project(&json!({"path":root,"key":ws.project_key().unwrap()}))
-                    .unwrap();
-                emit(json!({"type":"taskFixture","value":info}));
-            }
-        }
+        "taskFixture" if state.test && state.tasks_enabled => handle_fixture(state, emit),
         "taskPause" | "taskCancel" if state.tasks_enabled => {
             if let Some((id, cancel, pause)) = &state.active_task
                 && Some(*id) == cmd["id"].as_u64()
@@ -164,19 +109,7 @@ pub(crate) fn dispatch(
         }
         "deliver" if state.tasks_enabled => handle_deliver(state, cmd, emit),
         "researchTask" if state.tasks_enabled => handle_research_task(state, cmd, emit),
-        "tool" => {
-            let tools = state.tools.clone();
-            thread::spawn(move || {
-                let result = tools
-                    .lock()
-                    .map_err(|_| "Araç kilitli.")
-                    .and_then(|mut locked| locked.handle(&cmd));
-                emit(match result {
-                    Ok(value) => json!({"type":"tool","value":value}),
-                    Err(e) => json!({"type":"tool","error":e}),
-                });
-            });
-        }
+        "tool" => handle_tool(state, cmd, emit),
         "theme" => window.set_theme(Some(if cmd["dark"] == true {
             tao::window::Theme::Dark
         } else {
@@ -208,26 +141,7 @@ pub(crate) fn dispatch(
                 flag.store(true, Ordering::Relaxed);
             }
         }
-        "send" => {
-            let flag = Arc::new(AtomicBool::new(false));
-            if let Some(old) = state.active.replace(flag.clone()) {
-                old.store(true, Ordering::Relaxed);
-            }
-            thread::spawn(move || {
-                let id = &cmd["id"];
-                let result = eminhub_desktop::chat::prompt(&cmd).and_then(|request| {
-                    model::ask_with_progress(
-                        &request,
-                        &flag,
-                        |text| emit(json!({"type":"chunk","id":id,"text":text})),
-                        |ms| emit(json!({"type":"queue","id":id,"wait_ms":ms})),
-                    )
-                });
-                if !flag.load(Ordering::Relaxed) {
-                    emit(json!({"type":"done","id":id,"error":result.err()}));
-                }
-            });
-        }
+        "send" => handle_chat(state, cmd, emit),
         "save" | "export" | "open" | "attach" | "saveChats" | "loadChats" => {
             let handler = match cmd["cmd"].as_str() {
                 Some("saveChats" | "loadChats") => chat_archive::handle,
@@ -239,6 +153,102 @@ pub(crate) fn dispatch(
         }
         _ => {}
     }
+}
+
+fn handle_cloud(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
+    if state.test {
+        emit(json!({"type":"freeAI","error":"Deneme · ağ kapalı"}));
+        return;
+    }
+    if state.cloud_busy.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let busy = state.cloud_busy.clone();
+    thread::spawn(move || {
+        let answer = free_ai::send(&cmd);
+        busy.store(false, Ordering::Release);
+        emit(match answer {
+            Ok(text) => json!({"type":"freeAI","value":text}),
+            Err(error) => json!({"type":"freeAI","error":error}),
+        });
+    });
+}
+
+fn handle_board(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
+    let base = if state.test {
+        state
+            .test_dir
+            .as_ref()
+            .map(|dir| dir.path().to_owned())
+            .ok_or("Test alanı yok.")
+    } else {
+        recovery::home()
+    };
+    thread::spawn(move || {
+        let result = base.and_then(|root| {
+            if cmd["action"] == "draft" {
+                project_draft::handle(&root, &cmd)
+            } else {
+                board::handle(&root, &cmd)
+            }
+        });
+        emit(match result {
+            Ok(value) => json!({"type":"board","action":cmd["action"],"value":value}),
+            Err(error) => json!({"type":"board","action":cmd["action"],"error":error}),
+        });
+    });
+}
+
+fn handle_fixture(state: &IpcState, emit: impl Fn(Value) + Send + 'static) {
+    if let Some(dir) = &state.test_dir {
+        let root = dir.path().join("Demo");
+        let _ = std::fs::create_dir_all(&root);
+        let _ = std::fs::write(root.join("sample.md"), "Başlık\nUmurlu");
+        let _ = std::fs::write(root.join("first.md"), "satır\n".repeat(50000));
+        let ws = eminhub_desktop::workspace::Workspace::new(&root).unwrap();
+        let info = state
+            .tools
+            .lock()
+            .unwrap()
+            .resume_project(&json!({"path":root,"key":ws.project_key().unwrap()}))
+            .unwrap();
+        emit(json!({"type":"taskFixture","value":info}));
+    }
+}
+
+fn handle_tool(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
+    let tools = state.tools.clone();
+    thread::spawn(move || {
+        let result = tools
+            .lock()
+            .map_err(|_| "Araç kilitli.")
+            .and_then(|mut locked| locked.handle(&cmd));
+        emit(match result {
+            Ok(value) => json!({"type":"tool","value":value}),
+            Err(e) => json!({"type":"tool","error":e}),
+        });
+    });
+}
+
+fn handle_chat(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
+    let flag = Arc::new(AtomicBool::new(false));
+    if let Some(old) = state.active.replace(flag.clone()) {
+        old.store(true, Ordering::Relaxed);
+    }
+    thread::spawn(move || {
+        let id = &cmd["id"];
+        let result = eminhub_desktop::chat::prompt(&cmd).and_then(|request| {
+            model::ask_with_progress(
+                &request,
+                &flag,
+                |text| emit(json!({"type":"chunk","id":id,"text":text})),
+                |ms| emit(json!({"type":"queue","id":id,"wait_ms":ms})),
+            )
+        });
+        if !flag.load(Ordering::Relaxed) {
+            emit(json!({"type":"done","id":id,"error":result.err()}));
+        }
+    });
 }
 
 fn handle_deliver(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {

@@ -107,6 +107,9 @@ class StudioSourceTests(unittest.TestCase):
             source.mkdir()
             target.mkdir()
             expected = stage(ROOT, source)
+            # Required outside desktop/src by the renderer and the JSONL worker test.
+            self.assertIn("scripts/orbit.html", expected)
+            self.assertIn("desktop/tests/fixtures/jsonl_worker.rs", expected)
             for name in ("memory/private.md", "desktop/src/private.rs", "desktop/target/a.exe",
                          "dist/old.zip", "benchmarks/validation_workspace/private.md"):
                 path = source / name

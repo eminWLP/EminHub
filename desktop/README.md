@@ -88,8 +88,11 @@ Kurtarma taslağı, harici kaynak dosyaları, sohbetler ve kasa ayrı tutulur.
 
 ### Geliştirici kontrolleri
 
-Veri biçimi ve sürüm denetimi desktop/src/board.rs içinde. Arayüz board.html,
-board.css ve board.js dosyalarından derleme sırasında alınır. Proje yolunu
+Pano verisini ve sürümü `board.rs`, yedekleri `board/backup.rs` denetler.
+`main.rs`, görev ve taslak kodunu (`tasks.js`) ve AI devrini (`bridge.js`)
+`board.js` içine yerleştirir. Bu üçü aynı özel kapsamı paylaşır.
+Yeni kaynakları `scripts/verify_studio_source.py` içindeki `INPUTS` listesine de ekle.
+Proje yolunu
 Rust belirler. Arayüzün verdiği dosya yollarını kabul etme. Uygulamada
 --board-test ve --board-test --compact geçici dizinle WebView2 akışını
 çalıştırır. Normal sohbet testleri --self-test ile korunur.
