@@ -4,6 +4,10 @@ version = "0.3.0-preview.1"
 edition = "2024"
 publish = false
 
+[features]
+# Only disposable UI verification builds enable the loopback debugger.
+ui-automation = []
+
 [dependencies]
 rusqlite = {version="0.43", features=["bundled"]}
 unicode-normalization = "0.1"

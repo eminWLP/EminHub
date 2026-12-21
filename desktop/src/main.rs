@@ -23,7 +23,25 @@ use tao::{
     event_loop::{ControlFlow, EventLoopBuilder},
     window::WindowBuilder,
 };
+#[cfg(feature = "ui-automation")]
+use wry::WebViewBuilderExtWindows;
 use wry::{WebContext, WebViewBuilder};
+
+#[cfg(feature = "ui-automation")]
+fn automation_root() -> Result<Option<std::path::PathBuf>, &'static str> {
+    let mut args = std::env::args_os();
+    if !args.any(|arg| arg == "--ui-automation") {
+        return Ok(None);
+    }
+    let root = args
+        .next()
+        .map(std::path::PathBuf::from)
+        .ok_or("UI doğrulaması için geçici klasör gerekli.")?;
+    if !root.is_absolute() || !root.is_dir() {
+        return Err("UI doğrulama klasörü mutlak ve mevcut olmalı.");
+    }
+    Ok(Some(root))
+}
 
 enum Ui {
     Ingress(Result<(Value, &'static str), Value>, Option<u64>),
@@ -73,7 +91,8 @@ impl AppConfig {
             real_cancel,
             device_cancel,
             cancel_test: device_cancel || real_cancel || (live && has("--cancel-test")),
-            compact: test && has("--compact"),
+            compact: (test || cfg!(feature = "ui-automation") && has("--ui-automation"))
+                && has("--compact"),
             tasks_enabled: !has("--no-research-tasks"),
             timings: has("--timings"),
         }
@@ -214,7 +233,7 @@ fn build_html(config: AppConfig) -> Result<String, &'static str> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Err(error) = run() {
-        if !AppConfig::from_args().test {
+        if !AppConfig::from_args().test && !cfg!(feature = "ui-automation") {
             let message = if wry::webview_version().is_err() {
                 "Microsoft Edge WebView2 Runtime bulunamadı. Windows uygulama ayarlarından WebView2 kurulumunu denetle. Gerekirse Microsoft'un resmi WebView2 kurulum aracını kullan."
             } else {
@@ -284,14 +303,22 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let _ = timer.send_event(Ui::Timeout);
         });
     }
-    let mut context = WebContext::new(Some(
-        std::env::temp_dir()
-            .join("EminHub-WebView")
-            .join(std::process::id().to_string()),
-    ));
+    #[cfg(feature = "ui-automation")]
+    let automation = automation_root()?;
+    #[cfg(not(feature = "ui-automation"))]
+    let automation: Option<std::path::PathBuf> = None;
+    let profile = automation
+        .as_ref()
+        .map(|root| root.join("webview"))
+        .unwrap_or_else(|| {
+            std::env::temp_dir()
+                .join("EminHub-WebView")
+                .join(std::process::id().to_string())
+        });
+    let mut context = WebContext::new(Some(profile));
     let html = build_html(config)?;
     let first_navigation = AtomicBool::new(true);
-    let view = WebViewBuilder::new_with_web_context(&mut context)
+    let builder = WebViewBuilder::new_with_web_context(&mut context)
         .with_incognito(true)
         .with_devtools(false)
         .with_navigation_handler(move |s| {
@@ -315,8 +342,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let _ = reject_proxy.send_event(Ui::Ingress(Err(reply), ticket));
             });
         })
-        .with_html(html)
-        .build(&window)?;
+        .with_html(html);
+    #[cfg(feature = "ui-automation")]
+    let builder = if automation.is_some() {
+        // Runtime 150 can ignore environment overrides in elevated hosts.
+        builder.with_additional_browser_args(
+            "--remote-debugging-address=127.0.0.1 --remote-debugging-port=0",
+        )
+    } else {
+        builder
+    };
+    let view = builder.build(&window)?;
 
     let test_dir = if test {
         Some(tempfile::tempdir()?)

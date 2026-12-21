@@ -10,6 +10,17 @@ from scripts import verify_studio_recovery as recovery
 
 
 class RecoveryStartupTests(unittest.TestCase):
+    def test_automation_environment_discards_webview_overrides(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(
+            recovery.os.environ, {"WEBVIEW2_USER_DATA_FOLDER": "other",
+                                   "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "other"}
+        ):
+            base = Path(tmp)
+            env = recovery.automation_environment(base)
+            self.assertFalse(any(key.upper().startswith("WEBVIEW2_") for key in env))
+            self.assertEqual(env["LOCALAPPDATA"], str(base))
+            self.assertTrue(Path(env["TEMP"]).is_dir())
+
     def test_active_port_waits_for_complete_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             profile = Path(tmp)

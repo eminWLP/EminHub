@@ -115,10 +115,18 @@ def main():
         subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", "scripts/build-desktop.ps1",
                         "-Preview", "-Offline"], cwd=work, check=True, stdin=subprocess.DEVNULL,
                        timeout=1200)
+        print("Building disposable WebView automation host", flush=True)
+        subprocess.run(["cargo", "build", "--locked", "--offline", "--release", "--features", "ui-automation",
+                        "--bin", "EminHub", "--manifest-path", "desktop/Cargo.toml",
+                        "--target-dir", "desktop/target"], cwd=work, check=True, timeout=600)
+        automation = work / "desktop/target/release/EminHub.exe"
+        loader = work / "dist/EminHub-Studio/WebView2Loader.dll"
+        if loader.exists():
+            shutil.copy2(loader, automation.parent / loader.name)
         print("Checking stream and device cancellation in packaged Studio", flush=True)
         subprocess.run([sys.executable, "-I", "scripts/verify_studio_cancel.py"],
                        cwd=work, check=True, timeout=110)
-        subprocess.run([sys.executable, "-I", "scripts/verify_studio_recovery.py"],
+        subprocess.run([sys.executable, "-I", "scripts/verify_studio_recovery.py", str(automation)],
                        cwd=work, check=True, timeout=240)
         print("Checking packaged CLI and input hashes", flush=True)
         cli = work / "dist/EminHub-Studio/eminhub-cli.exe"

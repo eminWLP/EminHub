@@ -1,4 +1,4 @@
-"""Exercise corrupted recovery through the real WebView in disposable storage."""
+"""Exercise recovery using an EminHub binary built with --features ui-automation."""
 import base64
 import csv
 import hashlib
@@ -213,6 +213,16 @@ def stop_app(app):
             app.wait(timeout=10)
 
 
+def automation_environment(base):
+    # Avoid inherited WebView overrides. The test build configures its own profile
+    # and debugger through the WebView2 API, including on elevated CI hosts.
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("WEBVIEW2_")}
+    app_temp = base / "app-temp"
+    app_temp.mkdir()
+    env.update(LOCALAPPDATA=str(base), APPDATA=str(base), TEMP=str(app_temp), TMP=str(app_temp))
+    return env
+
+
 def verify(exe):
     with tempfile.TemporaryDirectory(prefix="eh-recovery-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -222,17 +232,13 @@ def verify(exe):
         record.write_bytes(b"original-corrupt-audit-record")
         original = hashlib.sha256(record.read_bytes()).digest()
         profile = base / "webview"
-        app_temp = base / "app-temp"
-        app_temp.mkdir()
-        env = dict(os.environ, LOCALAPPDATA=tmp, APPDATA=tmp, TEMP=str(app_temp), TMP=str(app_temp),
-                   WEBVIEW2_USER_DATA_FOLDER=str(profile),
-                   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-address=127.0.0.1 --remote-debugging-port=0")
-        env.pop("WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER", None)
+        env = automation_environment(base)
         before = process_snapshot()
         details = {}
         stdout, stderr = base / "stdout.log", base / "stderr.log"
         with stdout.open("wb") as out, stderr.open("wb") as err:
-            app = subprocess.Popen([str(exe.resolve())], env=env, stdout=out, stderr=err)
+            app = subprocess.Popen([str(exe.resolve()), "--ui-automation", str(base)],
+                                   env=env, stdout=out, stderr=err)
             try:
                 with wait_for_webview(app, profile, details) as sock:
                     evaluate(sock, "document.getElementById('theme').click(); send('remember',{dark:true,ticket:999}); true", 2)
@@ -272,4 +278,4 @@ def verify(exe):
 
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist/EminHub-Studio/EminHub.exe")
+    verify(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "desktop/target/release/EminHub.exe")
