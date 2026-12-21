@@ -238,4 +238,4 @@ const studioBoard=(()=>{
  return {reply,key,chat,cite,cloudReply,start:()=>{revision=null;loaded=false;dirty=false;send('board',{action:'draft'})},dirty:()=>dirty||!!$('bAnswer').value,pending:()=>!!pending||sending,protecting:()=>{if(timer)flush();return writing}}
 })();
 if(document.body.dataset.start==='board')studioBoard.start();
-else $('bCode').click();
+else studioBoard.chat();

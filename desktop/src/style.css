@@ -34,20 +34,22 @@ select{appearance:none;font-weight:600;font-size:15px;padding:8px 32px 8px 10px;
 #extras summary{cursor:pointer;color:var(--muted);padding:10px;font-weight:600}
 #extras[open]{max-height:40vh;overflow:auto}
 #extras summary:focus-visible{outline:2px solid var(--accent)}
-body.coding :is(#prompts,#resume,#attach,#chatHeading,#fast),body:not(.coding) #codeHeading{display:none}
+body.coding :is(#attach,#chatHeading,#fast),body:not(.coding) #codeHeading{display:none}
 #codeBar{display:flex;align-items:center;min-width:0;gap:4px}
-#codeBar button,#codeBar select,#mode{font-size:13px;min-width:0;padding:7px 10px;border-radius:9px}
+#codeBar button,#codeBar select{font-size:13px;min-width:0;padding:7px 10px;border-radius:9px}
 #codeBar button{color:var(--muted);white-space:nowrap;gap:6px}
-#mode,#codePath{appearance:auto;background:var(--tint);color:var(--purple);cursor:pointer}
-#mode{flex:none}
+#codePath{appearance:auto;background:var(--tint);color:var(--purple);cursor:pointer}
+#mode{display:flex;align-self:center;margin:12px auto 0;padding:4px;background:var(--side);border:1px solid var(--line);border-radius:14px}
+#mode button{padding:7px 25px;justify-content:center;font-weight:600;color:var(--muted)}
+#mode button[aria-pressed=true]{background:var(--panel);color:var(--purple);box-shadow:0 1px 5px #2423471c}
 #codePath{width:min(25vw,205px)}
 body.coding #send{margin-left:auto;flex-shrink:0}
 body.coding .hint{display:none}
-body.coding #center:has(#welcome:not([hidden])){flex:0 1 auto;margin-top:auto;background:none}
-body.coding #welcome{padding-bottom:24px}
+#center:has(#welcome:not([hidden])){flex:0 1 auto;margin-top:auto;background:none}
+#welcome{padding-bottom:24px}
 body.coding #welcome h1{margin:0;font-size:clamp(26px,3vw,36px);letter-spacing:-1px}
-body.coding main:has(#welcome:not([hidden])) footer{margin-bottom:auto}
-@media(max-height:600px){body.coding #art{display:none}}
+main:has(#welcome:not([hidden])) footer{margin-bottom:auto}
+@media(max-height:600px){#art{display:none}}
 #taskHistoryBox summary{cursor:pointer;padding:10px 0}
 #taskDialog{width:min(660px,94vw);max-height:90vh;overflow:auto;overflow-wrap:anywhere}
 #taskForm div{display:flex;flex-wrap:wrap;gap:6px}

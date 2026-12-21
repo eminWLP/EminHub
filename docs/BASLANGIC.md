@@ -8,12 +8,14 @@ Windows paketinin tamamını bir klasöre çıkar ve **EminHub.exe** dosyasını
 Studio için Python gerekmez. Kodlama ve sohbet için çalışan bir yerel Ollama
 modeli gerekir. Model olmadan **Projelerim** ile defterini kullanabilirsin.
 
-1. **Kodlama** ekranına ne istediğini yaz. Örneğin “Bir yapılacaklar listesi hazırla. Tek HTML dosyasında çalışsın.”
+1. **Work** ekranına ne istediğini yaz. Örneğin “Bir yapılacaklar listesi hazırla. Tek HTML dosyasında çalışsın.”
 2. Yanıttaki kodu incele. **Yeni dosyaya kaydet** ile boş bir hedef seç.
 3. Var olan bir dosya için önce **Klasör seç**, dosyayı seç ve istediğin değişikliği anlat. **Değişikliği incele** ile iki sürümü karşılaştır.
 
-Sohbet etmek için mesaj kutusunun altındaki **Kodlama** seçimini **Sohbet**
-olarak değiştir. Kayıt ve geri alma adımları [Studio rehberinde](../desktop/README.md#kodlama).
+Açılışta **Sohbet** gelir. **Oluştur**, **Öğren** veya **Keşfet** seç.
+Üstten **Work** bölümüne geçince **Oluştur**, **Hata ayıkla** ve **Yayınla**
+görünür. Yayınla, göndermeden önce düzenleyebileceğin bir hazırlık isteği
+oluşturur. Kendi başına yayın yapmaz. [Studio rehberi](../desktop/README.md#sohbet-ve-work)
 
 ## Klasik Python uygulaması · 0.5.0
 

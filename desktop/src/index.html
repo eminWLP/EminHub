@@ -19,6 +19,7 @@
 <button id="handoff"><i data-icon="export"></i>Görev devri</button>
 <button id="open"><i data-icon="folder"></i>Sohbet aç</button>
 <button id="gpu" title="GPU ölçümünü yenile" aria-label="Ekran kartı durumunu yenile"><span><strong id="gpuName">Ekran kartı</strong><small id="gpuLoad">Ölçülüyor…</small></span><progress id="vram" max="100" value="0" aria-label="VRAM kullanımı"></progress><small id="gpuBytes"></small></button>
+<div id="resume"><button data-resume="open">Açık görevler</button><button data-resume="decision">Son kararlar</button><button data-resume="session">Oturuma dön</button></div>
 </details>
 <button id="settings"><i data-icon="gear"></i>Ayarlar</button>
 <div class="account"><span class="avatar" id="initials">EH</span><div><span id="profile">EminHub</span><small>Yerel profil</small></div></div>
@@ -32,16 +33,21 @@
 <div id="menu" hidden><button id="save"><i data-icon="save"></i>Sohbeti kaydet</button><button id="export"><i data-icon="export"></i>Markdown olarak aktar</button><button id="saveChats" title="Sohbetler ve taslaklar bu Windows hesabıyla korunur. Ekler dahil edilmez."><i data-icon="lock"></i>Bu alanı arşivle</button><button id="loadChats"><i data-icon="folder"></i>Sohbet arşivini aç</button><button id="refresh"><i data-icon="refresh"></i>Modelleri yenile</button></div>
 </header>
 <div id="scopeBar" hidden><label>Proje <select id="scope" aria-label="Sohbet ve görev devri alanı"><option value="">Genel</option></select></label><button id="scopeVault">Kasa</button></div>
+<div id="mode" role="group" aria-label="Çalışma biçimi">
+<button id="chatMode">Sohbet</button><button id="workMode">Work</button>
+</div>
 <div id="center">
 <section id="welcome">
 <svg id="art" viewBox="0 0 540 148" aria-hidden="true"></svg>
 <h1 id="codeHeading">Ne geliştirelim?</h1><h1 id="chatHeading"><b id="greeting" style="font-weight:inherit">Merhaba</b><span>.</span></h1>
 <button id="start" class="primary" style="margin:16px auto 0" hidden>Ollama’yı başlat</button>
-<div id="resume"><button data-resume="open">Açık görevler</button><button data-resume="decision">Son kararlar</button><button data-resume="session">Oturuma dön</button></div>
 <div id="prompts">
-<button data-prompt="Şu konu için özgün fikirler üret: "><i data-icon="bulb"></i>Fikir üret<i data-icon="arrow"></i></button>
-<button data-prompt="Aşağıdaki metni ana fikirleriyle özetle: "><i data-icon="text"></i>Metni özetle<i data-icon="arrow"></i></button>
-<button data-prompt="Bu kodu incele, olası hataları ve iyileştirmeleri açıkla: "><i data-icon="code"></i>Kodu incele<i data-icon="arrow"></i></button>
+<button data-prompt="Şunu oluşturmama yardım et: " data-work="0"><i data-icon="bulb"></i>Oluştur<i data-icon="arrow"></i></button>
+<button data-prompt="Bu konuyu örneklerle adım adım öğret: " data-work="0"><i data-icon="text"></i>Öğren<i data-icon="arrow"></i></button>
+<button data-prompt="Bu konuyu farklı açılardan keşfetmeme yardım et: " data-work="0"><i data-icon="search"></i>Keşfet<i data-icon="arrow"></i></button>
+<button data-prompt="Şunu geliştir: " data-work="1"><i data-icon="code"></i>Oluştur<i data-icon="arrow"></i></button>
+<button data-prompt="Hatanın nedenini bul, düzeltme ve doğrulama adımları öner: " data-work="1"><i data-icon="search"></i>Hata ayıkla<i data-icon="arrow"></i></button>
+<button data-prompt="Yayın için gerekli kontrolleri ve adımları hazırla. Hiçbir şey gönderme veya yayınlama. Projem: " data-work="1"><i data-icon="export"></i>Yayınla<i data-icon="arrow"></i></button>
 </div></section>
 <section id="messages" hidden aria-live="polite"></section>
 </div>
@@ -51,7 +57,6 @@
 <button id="file" hidden></button>
 <textarea id="input" maxlength="8192" placeholder="EminHub’a bir mesaj yaz…" rows="1" aria-label="Mesaj"></textarea>
 <div class="actions">
-<select id="mode" aria-label="Çalışma biçimi"><option value="code">Kodlama</option><option value="chat">Sohbet</option></select>
 <div id="codeBar"><button id="codeFolder"><i data-icon="folder"></i>Klasör seç</button>
 <select id="codePath" hidden aria-label="Düzenlenecek dosya"></select></div>
 <button id="attach" title="Metin dosyası ekle"><i data-icon="clip"></i></button>

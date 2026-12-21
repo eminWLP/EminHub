@@ -167,10 +167,19 @@ window.receive=v=>{
   }
   if(v?.type==='models'&&!started){
    started=true;
-   if(!$('board').hidden||$('mode').value!=='code'||$('codeBar').hidden||$('extras').open)return verify(false);
-   if($('send').getBoundingClientRect().right>innerWidth+1)return verify(false);
-   $('mode').value='chat';$('mode').dispatchEvent(new Event('change'));
-   if(current.coding||!$('codeBar').hidden)return verify(false);
+   if(!$('board').hidden||current.coding||$('extras').open)return verify(false);
+   for(const [id,labels] of [['chatMode','Oluştur|Öğren|Keşfet'],['workMode','Oluştur|Hata ayıkla|Yayınla']]){
+    $(id).click();
+    const actions=[...$('prompts').querySelectorAll('button')].filter(b=>b.offsetWidth);
+    if(actions.map(b=>b.textContent).join('|')!==labels||$(id).ariaPressed!=='true')return verify(false);
+    for(const b of actions){
+     b.click();
+     if(!current.draft||job||document.activeElement!==$('input'))return verify(false);
+     $('input').value='';$('input').dispatchEvent(new Event('input'));
+    }
+    if($('send').getBoundingClientRect().right>innerWidth+1)return verify(false);
+   }
+   $('chatMode').click();
    if(!liveTest)timings.startup_ms=v.startup_ms;
    if($('studioVersion').textContent!==expectedVersion)return verify(false);
    for(const limit of [70,100,160,500,8192,16000]){

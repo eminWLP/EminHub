@@ -1,10 +1,14 @@
 # EminHub masaüstü
 
-## Kodlama
+## Sohbet ve Work
 
-Studio doğrudan **Kodlama** ekranında açılır. Yerel model seç ve
-ne istediğini yaz. Sadece konuşmak için kutunun altındaki listeden
-**Sohbet** seç. Klasör seçmek veya proje kartı oluşturmak zorunlu değildir.
+Studio **Sohbet** ile açılır. Üstten **Work** bölümüne geçebilirsin.
+Sohbet seçenekleri **Oluştur**, **Öğren** ve **Keşfet**.
+Work seçenekleri **Oluştur**, **Hata ayıkla** ve **Yayınla**.
+Her seçenek düzenleyebileceğin bir istek hazırlar. Yayınla bir kontrol
+listesi ister. Dosya göndermez veya yayın yapmaz.
+
+Work bölümünde yerel model seç ve ne istediğini yaz.
 Örneğin “Harcamalarımı toplayan tek sayfalık bir uygulama hazırla.”
 Kod bloğundan **Yeni dosyaya kaydet** ile yeni bir dosya adı seç.
 Otomatik çalıştırma yoktur.
@@ -17,7 +21,7 @@ proje dışında yeni bir işlem günlüğü seç. Geri almak için Dosyalarda a
 bölümünden günlüğü aç. Dosya değişmişse tekrar seç ve yeni öneri iste.
 
 Bu ilk sürüm yerel Ollama kullanır. Büyük dosyalarda ilgili kısmı mesaja
-yapıştırabilirsin. Kodlama modu ve uygulama yetkisi arşivden geri yüklenmez.
+yapıştırabilirsin. Work modu ve uygulama yetkisi arşivden geri yüklenmez.
 Bir yanıtta alıntılanan kod sohbeti kaydettiğinde kayda girebilir.
 
 ## Studio 0.3.0-preview.1 · Proje merkezi

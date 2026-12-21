@@ -160,7 +160,9 @@ $('file').onclick=()=>{current.file=null;render()};
 $('fast').onclick=()=>{$('fast').ariaPressed=String($('fast').ariaPressed!=='true')};
 $('model').onchange=()=>{current.model=$('model').value;note()};
 document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{
- $('input').value=textPrefix(current.draft+b.dataset.prompt,8192);$('input').dispatchEvent(new Event('input'));$('input').focus()
+ const input=$('input'),text=b.dataset.prompt+current.draft;
+ if(text.length>input.maxLength)return note('Taslak uzun. Önce biraz kısalt.');
+ input.value=text;input.dispatchEvent(new Event('input'));input.focus()
 });
 function load(){
  if(job)return;
