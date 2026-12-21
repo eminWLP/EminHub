@@ -1,6 +1,6 @@
 # EminHub | Teknik denetim ve uzun vadeli geliştirme
 
-[Sürekli geliştirme planı](STUDIO_PLAN.md) güncel öncelikleri belirler.
+[Sürekli geliştirme planı](../STUDIO_PLAN.md) güncel öncelikleri belirler.
 Buradaki ay aralıkları ilk tahminleri gösterir. Her değerlendirmede sonraki
 dönem yeniden planlanır. On ikinci aydan sonra da bakım, araştırma ve yeni
 özellik geliştirme aynı döngüyle sürer.

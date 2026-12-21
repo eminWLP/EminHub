@@ -37,8 +37,8 @@ Ollama çalışırken kurulu model adını kullan. Aşağıdaki komutlar model i
 python -m eminhub chat --model qwen3:8b --stream --no-think
 python -m eminhub gui --model qwen3:8b --stream --no-think --language tr
 python -m eminhub smoke --model qwen3:8b --no-think
-python scripts/benchmark_models.py --model qwen3:8b --runs 6 --think
-python scripts/benchmark_models.py --model qwen3:8b --runs 6 --no-think
+python scripts/arsiv/benchmark_models.py --model qwen3:8b --runs 6 --think
+python scripts/arsiv/benchmark_models.py --model qwen3:8b --runs 6 --no-think
 ```
 
 `--think` ve `--no-think` yalnızca o çalıştırmada geçerlidir. İkisini de
@@ -137,7 +137,7 @@ Paket doğrulaması ve temiz hesap testleri için [sürüm kontrol listesine](RE
 ## Yerel model ölçümü
 
 ```powershell
-python scripts/benchmark_models.py --model MODEL_ADI --runs 5
+python scripts/arsiv/benchmark_models.py --model MODEL_ADI --runs 5
 ```
 
 Komut kurulu yerel modeli sırayla çalıştırır. İlk gözlenen istek önceden

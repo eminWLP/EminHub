@@ -45,12 +45,12 @@ as line breaks and treats Greek final sigma like ordinary sigma.
 
 ## Review a local Studio durability run
 
-Run `pwsh -File scripts/test-studio-soak.ps1 -Seconds 3600` and confirm
+Run `pwsh -File scripts/arsiv/test-studio-soak.ps1 -Seconds 3600` and confirm
 the runner exited successfully. In the corresponding dist/studio-soak-*
 directory, pass both logs to the verifier from the repository root.
 
 ```powershell
-python scripts/summarize_soak.py "$run/studio-soak.jsonl" --studio --minimum-seconds 3600 --memory-csv "$run/memory.csv" --max-gap 20 --check-completion
+python scripts/arsiv/summarize_soak.py "$run/studio-soak.jsonl" --studio --minimum-seconds 3600 --memory-csv "$run/memory.csv" --max-gap 20 --check-completion
 ```
 
 Set $run to that directory first. Completion verification compares the exit
@@ -64,7 +64,7 @@ are the test process working set, not GPU memory or a live model.
 
 ## Measure offline project navigation
 
-Run `python scripts/benchmark_studio_windows.py --runs 20 --output dist/navigation.jsonl`
+Run `python scripts/arsiv/benchmark_studio_windows.py --runs 20 --output dist/navigation.jsonl`
 with a new output filename. Use --exe for a different local build. Startup
 ends at the offline model-list request handler. The two project timings
 measure synchronous JavaScript work for an in-memory switch and the shortcut
@@ -80,7 +80,7 @@ The minimum, median and maximum exclude cold startup and the cancellation
 retry. Prompt caching can improve these numbers. Measure varied prompts
 separately before estimating normal chat latency.
 
-Run `python scripts/verify_studio_live.py --compare --cancel`. The script
+Run `python scripts/arsiv/verify_studio_live.py --compare --cancel`. The script
 starts an isolated loopback server and checks model residency with /api/ps
 before the cold and warm requests and the subsequent cancellation trial.
 Use `--cancel` alone for a separate server without a warm-up request.
@@ -117,7 +117,7 @@ suite, test matrix, Clippy and clean Studio verification below. Omit
 For repeated Windows checks, use the exact extracted candidate and a new log file.
 
 ```powershell
-python scripts/benchmark_studio_windows.py --exe PATH_TO_EXE --runs 20 --keep-going --output dist/windows.jsonl
+python scripts/arsiv/benchmark_studio_windows.py --exe PATH_TO_EXE --runs 20 --keep-going --output dist/windows.jsonl
 ```
 
 The runner alternates normal and compact windows. A failed run records its
@@ -170,7 +170,7 @@ The installer does not automatically execute the installed application.
 
 ## Studio search performance
 
-After a preview build, run `python scripts/benchmark_studio_search.py`.
+After a preview build, run `python scripts/arsiv/benchmark_studio_search.py`.
 The script uses temporary Turkish text and validates the exact filename
 and line for each query. The default run has 1,000 documents and 100
 queries after one initial lookup. Times include starting the CLI for
@@ -180,12 +180,12 @@ binary hash and individual times. Existing reports are never overwritten.
 
 ## Windows desktop checks
 
-Run `python scripts/benchmark_studio_windows.py --output dist/window-run.jsonl`
+Run `python scripts/arsiv/benchmark_studio_windows.py --output dist/window-run.jsonl`
 to time 20 offline process launches with alternating window sizes. Each
 sample includes startup, synthetic interface actions and process shutdown.
 This does not measure the time to first visible content or model latency.
 
-For an optional live run, `python scripts/verify_studio_live.py` uses an
+For an optional live run, `python scripts/arsiv/verify_studio_live.py` uses an
 installed Ollama server and qwen3:8b on an ephemeral loopback port. It
 disables cloud access and downloads nothing. The runner stops its own
 server on completion. This test uses local compute and may occupy GPU memory.
@@ -196,7 +196,7 @@ cross-client checks including task checkpoints, quota handling, sensitive
 fields and a synthetic embedding server.
 
 For a long synthetic search benchmark, add `--samples-log` with a new file
-path to `scripts/benchmark_studio_search.py`. Each measurement is flushed to
+path to `scripts/arsiv/benchmark_studio_search.py`. Each measurement is flushed to
 JSONL. Use `--check-log PATH` to verify completion and reconstruct the timings.
 An interrupted log remains available for inspection and fails this check.
 The executable fingerprint identifies the measured CLI. The benchmark does
@@ -304,13 +304,13 @@ an empty result. File enumeration has its own 10,000-entry cutoff.
 
 ## Follow an active Studio run
 
-Use `python scripts/watch_studio.py RUN_DIRECTORY --status` for a read-only
+Use `python scripts/arsiv/watch_studio.py RUN_DIRECTORY --status` for a read-only
 snapshot. The state is waiting, running, stalled, failed or verified.
 Only `verified: true` confirms the final check. A successful status command
 can also mean that the process is still running. Remaining seconds refer
 to the requested minimum and do not predict when the runner will exit.
 
-Run `python scripts/watch_studio.py RUN_DIRECTORY` in a separate terminal.
+Run `python scripts/arsiv/watch_studio.py RUN_DIRECTORY` in a separate terminal.
 The watcher checks a two-hour minimum, exit receipt, hashes, memory coverage
 and a 20-second maximum gap. Only a successful check writes verified-summary.json.
 Repeated checks verify the logs again and preserve an identical summary.

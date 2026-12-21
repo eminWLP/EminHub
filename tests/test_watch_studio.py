@@ -7,7 +7,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.watch_studio import status, watch
+from scripts.arsiv.watch_studio import status, watch
 
 
 class WatchTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class WatchTests(unittest.TestCase):
             self.assertFalse(progress["verified"])
             self.assertEqual(progress["state"], "running")
             self.assertNotIn("ok", progress)
-            with patch("scripts.watch_studio.time.time", return_value=log.stat().st_mtime + 121):
+            with patch("scripts.arsiv.watch_studio.time.time", return_value=log.stat().st_mtime + 121):
                 self.assertEqual(status(root, 60)["state"], "stalled")
             self.assertFalse((root / "verified-summary.json").exists())
 
@@ -56,7 +56,7 @@ class WatchTests(unittest.TestCase):
             self.assertEqual(dest.read_bytes(), b"preserve")
 
     def test_short_deadline(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("scripts.watch_studio.time") as clock:
+        with tempfile.TemporaryDirectory() as tmp, patch("scripts.arsiv.watch_studio.time") as clock:
             clock.monotonic.side_effect = [0, 0, 1]
             with self.assertRaises(TimeoutError):
                 watch(Path(tmp), 60, 1)

@@ -1,4 +1,4 @@
-let page='',folder='',working=false;
+let page='',folder='';
 let projectKey=null,projectPath='',vaultKey=null;
 const vaultDrafts=new Map(),editDrafts=new Map();
 function updateScopeNotice(){
@@ -7,7 +7,7 @@ function updateScopeNotice(){
  $('scopeMessage').textContent=show?'Sohbetin farklı bir alanda. Seçili klasör: '+projectPath:'';
 }
 $('joinProject').onclick=()=>{
- if(working||busy||job||!projectKey||chatKey===projectKey)return;
+ if(state.working||state.busy||state.job||!projectKey||chatKey===projectKey)return;
  switchChatScope(projectKey);
  if(page==='handoff')$('results').replaceChildren();
  $('toolInfo').textContent='Proje sohbetine geçtin. Önceki taslağın kendi alanında kaldı.';
@@ -43,16 +43,16 @@ for(const key of ['codex','antigravity']){
  for(const [value,name] of Object.entries({unknown:'Bilinmiyor',available:'Uygun',low:'Düşük',exhausted:'Tükendi'}))$(key).add(new Option(name,value));
 }
 for(const id of ['profileRead','profileSave'])$(id).onclick=()=>{
- if(working||busy||job){$('prefState').textContent='Devam eden işlem var.';return}
- working=true;page='preferences';$('prefState').textContent='İşleniyor…';send('tool',{action:id,model:$('model').value})
+ if(state.working||state.busy||state.job){$('prefState').textContent='Devam eden işlem var.';return}
+ state.working=true;page='preferences';$('prefState').textContent='İşleniyor…';send('tool',{action:id,model:$('model').value})
 };
 function runTool(action){
- if(working)return;
+ if(state.working)return;
  if(['handoffSave','handoffReview'].includes(action)&&(!chatKey||chatKey!==projectKey)){
   $('toolInfo').textContent='Dosyalarda ara bölümünde bir proje seç ve ilgili sohbet alanına geç.';return;
  }
  clearSearchHits();
- working=true;
+ state.working=true;
  $('tools').querySelectorAll('input,textarea,select,button').forEach(el=>el.disabled=true);
  $('toolInfo').textContent='İşleniyor…';
  const opts={action,embed:$('embed').value};
@@ -75,7 +75,7 @@ function runTool(action){
  send('tool',opts);
 }
 function toolResult({error,value:v}){
- working=false;
+ state.working=false;
  if(page==='coding')return codeResult(v,error);
  if(page==='vault')return vaultResult(v,error);
  if(page==='preferences'){
@@ -83,7 +83,7 @@ function toolResult({error,value:v}){
   if(v?.selectModel){
    const option=[...$('model').options].find(o=>o.value===v.selectModel||o.value===v.selectModel+':latest');
    if(!option){$('prefState').textContent='Profildeki model şu anda kullanılamıyor.';return}
-   $('model').value=option.value;current.model=option.value;$('prefState').textContent='Model seçildi · '+option.value;
+   $('model').value=option.value;state.current.model=option.value;$('prefState').textContent='Model seçildi · '+option.value;
   }
   return
  }
@@ -139,17 +139,17 @@ function toolResult({error,value:v}){
   if(text===undefined){
    b.onclick=()=>{$('term').focus();$('toolInfo').textContent='Satır alıntısı seçmek için dosyalarda bir ifade ara.'}
   }else b.onclick=()=>{
-   if(!$('board').hidden&&page==='research')return studioBoard.cite(label+'\n'+textPrefix(text,500));
+   if(!$('board').hidden&&page==='research')return state.studioBoard.cite(label+'\n'+textPrefix(text,500));
    if(page==='research'&&projectKey&&chatKey!==projectKey){$('toolInfo').textContent='Alıntı eklemek için Proje sohbetine geç düğmesini kullan.';return}
    const quote=label+'\n'+textPrefix(text,500);
-   if(current.draft.length+quote.length+2>8192){$('toolInfo').textContent='Taslak sınırını aşan alıntı eklenmedi.';return}
-   $('tools').close();current.draft+='\n\n'+quote;render();if($('recoverDraft').checked)remember();$('input').focus()
+   if(state.current.draft.length+quote.length+2>8192){$('toolInfo').textContent='Taslak sınırını aşan alıntı eklenmedi.';return}
+   $('tools').close();state.current.draft+='\n\n'+quote;render();if($('recoverDraft').checked)remember();$('input').focus()
   };
   $('results').append(b);
  }
 }
 for(const key of ['research','memory','handoff'])$(key).onclick=()=>{
- if(job||busy||working)return note('Önce geçerli işlemi tamamla.');
+ if(state.job||state.busy||state.working)return note('Önce geçerli işlemi tamamla.');
  page=key;
  updateScopeNotice();
  $('projectPanel').hidden=page!=='research'||!projectKey;
@@ -193,7 +193,7 @@ $('results').addEventListener('keydown',e=>{
  else if(e.key==='ArrowUp')$('term').focus();
  e.preventDefault();
 });
-$('tools').oncancel=e=>{if(working)e.preventDefault()};
+$('tools').oncancel=e=>{if(state.working)e.preventDefault()};
 $('dismiss').onclick=()=>$('tools').close();
 for(const [id,action] of Object.entries({useDefault:'default',backup:'backup',addNote:'add',labPlan:'labPlan',plan:'plan'}))$(id).onclick=()=>runTool(action);
 

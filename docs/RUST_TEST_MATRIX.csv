@@ -238,9 +238,9 @@
 "tests/test_studio_source.py","StudioSourceTests","test_missing_lockfile_stops_staging","pass","","Studio packaging integration","scripts/verify_studio_source.py"
 "tests/test_studio_source.py","StudioSourceTests","test_nonempty_target_is_preserved","pass","","Studio packaging integration","scripts/verify_studio_source.py"
 "tests/test_studio_source.py","StudioSourceTests","test_only_listed_inputs_are_copied","pass","","Studio packaging integration","scripts/verify_studio_source.py"
-tests/test_studio_source.py,StudioSourceTests,test_benchmark_rejects_invalid_timings,pass,,Python benchmark validation,scripts/benchmark_studio_windows.py
-tests/test_studio_source.py,StudioSourceTests,test_search_benchmark_covers_non_coprime_counts,pass,,Python benchmark validation,scripts/benchmark_studio_search.py
-tests/test_studio_source.py,StudioSourceTests,test_search_benchmark_progress_log,pass,,Python benchmark validation,scripts/benchmark_studio_search.py
+tests/test_studio_source.py,StudioSourceTests,test_benchmark_rejects_invalid_timings,pass,,Python benchmark validation,scripts/arsiv/benchmark_studio_windows.py
+tests/test_studio_source.py,StudioSourceTests,test_search_benchmark_covers_non_coprime_counts,pass,,Python benchmark validation,scripts/arsiv/benchmark_studio_search.py
+tests/test_studio_source.py,StudioSourceTests,test_search_benchmark_progress_log,pass,,Python benchmark validation,scripts/arsiv/benchmark_studio_search.py
 "tests/test_documents.py","DocumentTests","test_local_docx_with_paragraph_provenance","pass","","Python document reader only",""
 "tests/test_documents.py","DocumentTests","test_rejects_unsafe_xml_and_invalid_zip","pass","","Python document reader only",""
 "tests/test_documents.py","DocumentTests","test_private_path_is_not_read","pass","","Python document reader only",""
@@ -248,9 +248,9 @@ tests/test_symbols.py,SymbolTests,test_alias_cache_and_scope,pass,,Python AST lo
 tests/test_symbols.py,SymbolTests,test_mcp_limits,pass,,Python AST lookup,src/eminhub/symbols.py
 tests/test_symbols.py,SymbolTests,test_large_scan_reuses_unchanged_sources,pass,,Python AST lookup,src/eminhub/symbols.py
 tests/test_studio_source.py,StudioSourceTests,test_inventory_matches_files,pass,,Windows installer verification,scripts/verify_studio_source.py
-tests/test_watch_studio.py,WatchTests,test_receipt_and_repeat,pass,,Studio watcher,scripts/watch_studio.py
-tests/test_watch_studio.py,WatchTests,test_short_deadline,pass,,Studio watcher,scripts/watch_studio.py
-tests/test_studio_source.py,StudioSourceTests,test_live_warm_summary,pass,,Local model timing,scripts/verify_studio_live.py
+tests/test_watch_studio.py,WatchTests,test_receipt_and_repeat,pass,,Studio watcher,scripts/arsiv/watch_studio.py
+tests/test_watch_studio.py,WatchTests,test_short_deadline,pass,,Studio watcher,scripts/arsiv/watch_studio.py
+tests/test_studio_source.py,StudioSourceTests,test_live_warm_summary,pass,,Local model timing,scripts/arsiv/verify_studio_live.py
 tests/test_ranked_search.py,RankedSearchTests,test_scan_coverage,pass,,Workspace search limits,src/eminhub/knowledge.py
 tests/test_ranked_search.py,RankedSearchTests,test_rank_before_clipping,pass,ranked_full_lines,Full token before excerpt,desktop/src/workspace.rs
 tests/test_text_format.py,TextFormatTests,test_preview_cr_endings,pass,,Python unified diff preview,src/eminhub/workspace.py
@@ -261,8 +261,8 @@ tests/test_semantic.py,SemanticTests,test_status_excludes_private_paths_before_r
 tests/test_semantic.py,SemanticTests,test_concurrent_update_survives_older_scan,pass,,Concurrent builders,src/eminhub/semantic.py
 tests/test_semantic.py,SemanticTests,test_disappearing_source_does_not_interrupt_scan,pass,,Source rename during indexing,src/eminhub/semantic.py
 tests/test_evaluate.py,EvaluationTests,test_incomplete_scans_are_separate_from_top_k,pass,,Search evaluation coverage,src/eminhub/evaluate.py
-tests/test_retrieval.py,RetrievalTests,test_ranking_probe_validates_order_and_limits,pass,,Ranking memory probe,scripts/benchmark_workspace.py
-tests/test_watch_studio.py,WatchTests,test_progress_never_certifies_an_unfinished_run,pass,,Read only soak status,scripts/watch_studio.py
+tests/test_retrieval.py,RetrievalTests,test_ranking_probe_validates_order_and_limits,pass,,Ranking memory probe,scripts/arsiv/benchmark_workspace.py
+tests/test_watch_studio.py,WatchTests,test_progress_never_certifies_an_unfinished_run,pass,,Read only soak status,scripts/arsiv/watch_studio.py
 tests/test_kontrol.py,ControlTests,test_denied_paths_stop_before_content_access,pass,,Python gate path exclusions,scripts/kontrol.py
 tests/test_kontrol.py,ControlTests,test_oversized_map_blocks_tests,pass,,Python gate size limits,scripts/kontrol.py
 tests/test_kontrol.py,ControlTests,test_staged_marker_is_blocked_without_echo,pass,,Python gate redaction,scripts/kontrol.py

@@ -6,8 +6,8 @@ function vMode(edit){
  (edit?$('vTitle'):$('vQuery')).focus();
 }
 function vaultCall(action,extra={}){
- if(working)return;
- working=true;
+ if(state.working)return;
+ state.working=true;
  $('vault').querySelectorAll('button,input,textarea,select').forEach(el=>el.disabled=true);
  $('vMsg').textContent='İşleniyor…';
  send('tool',{action,projectKey:vaultKey,query:$('vQuery').value,filter:$('vFilter').value,...extra});
@@ -33,14 +33,14 @@ function switchVaultScope(key){
  $('vPrev').hidden=$('vNextPage').hidden=true;
 }
 function openVault(key,filter){
- if(job||busy||working)return note('Önce geçerli işlemi tamamla.');
+ if(state.job||state.busy||state.working)return note('Önce geçerli işlemi tamamla.');
  switchVaultScope(key);
  if(filter){$('vQuery').value='';$('vFilter').value=filter}
  page='vault';$('vault').showModal();vMode(false);vaultCall('vault');
 }
 $('brain').onclick=()=>openVault(null);
-$('projectVault').onclick=()=>{if(projectKey&&!working){$('tools').close();openVault(projectKey)}};
-$('vault').oncancel=e=>{if(working)e.preventDefault()};
+$('projectVault').onclick=()=>{if(projectKey&&!state.working){$('tools').close();openVault(projectKey)}};
+$('vault').oncancel=e=>{if(state.working)e.preventDefault()};
 $('vaultClose').onclick=()=>$('vault').close();
 $('vNew').onclick=()=>vMode(true);
 $('vBack').onclick=()=>vMode(false);
@@ -63,13 +63,13 @@ $('vQuery').onkeydown=e=>{if(e.key==='Enter')vaultCall('vault')};
 for(const [id,action] of [['vChoose','chooseVault'],['vHome','homeVault']])$(id).onclick=()=>{
  $('vQuery').value='';$('vFilter').value='all';vaultCall(action)
 };
-$('vPull').onclick=()=>prepareRecord(current.messages.findLast(m=>m.role==='assistant'),'session');
+$('vPull').onclick=()=>prepareRecord(state.current.messages.findLast(m=>m.role==='assistant'),'session');
 function prepareRecord(last,kind){
  if(!last)return $('vMsg').textContent='Önce bir sohbet yanıtı oluştur.';
  if(['vBody','vTitle','vNext','vSource'].some(k=>$(k).value)){vMode(true);$('vMsg').textContent='Mevcut taslağın korundu.';return}
  $('vKind').value=kind;$('vBody').value=textPrefix(last.content,16000);
- $('vTitle').value=textPrefix(current.messages[0]?.content||'Oturum',100);
- $('vSource').value='EminHub · '+(current.model||'Yerel sohbet');vMode(true);
+ $('vTitle').value=textPrefix(state.current.messages[0]?.content||'Oturum',100);
+ $('vSource').value='EminHub · '+(state.current.model||'Yerel sohbet');vMode(true);
  $('vMsg').textContent=last.content.length>16000?'İlk 16.000 karakter alındı. Kaydetmeden önce incele.':'Yanıtı kontrol et ve sonraki adımı ekle.';
 };
 $('vEditor').onsubmit=e=>{
@@ -117,12 +117,12 @@ function vaultResult(v,error){
   child('summary',category+'   ·   '+row.title);
   child('small',row.path);child('pre',row.body);
   if(!$('board').hidden){
-   child('button','Proje kaynağına ilk 500 karakteri ekle').onclick=()=>studioBoard.cite(row.path+'\n'+textPrefix(row.body,500),'vault')
+   child('button','Proje kaynağına ilk 500 karakteri ekle').onclick=()=>state.studioBoard.cite(row.path+'\n'+textPrefix(row.body,500),'vault')
   }else child('button','Kaynağıyla taslağa ekle').onclick=()=>{
    if(vaultKey&&chatKey!==vaultKey){$('vMsg').textContent='Önce bu projenin sohbet alanına geç.';return}
-   const text=current.draft+'\n\nKaynak: '+row.path+'\n'+row.body;
+   const text=state.current.draft+'\n\nKaynak: '+row.path+'\n'+row.body;
    if(text.length>8192){$('vMsg').textContent='Taslak 8192 karakteri aşıyor. Gerekli bölümü kopyala.';return}
-   $('vault').close();current.draft=text;render();if($('recoverDraft').checked)remember();$('input').focus()
+   $('vault').close();state.current.draft=text;render();if($('recoverDraft').checked)remember();$('input').focus()
   };
   if(row.kind==='task'&&!row.done)child('button','Tamamlandı olarak işaretle').onclick=()=>vaultCall('complete',{path:row.path,hash:row.hash});
   rows.append(details)

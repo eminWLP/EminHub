@@ -1,6 +1,6 @@
 # Retrieval benchmark
 
-Run `python scripts/benchmark_workspace.py --ranking 1500` with `src` on
+Run `python scripts/arsiv/benchmark_workspace.py --ranking 1500` with `src` on
 PYTHONPATH for a reproducible BM25 allocation probe. The fixture uses
 161 words per document and checks the five winning IDs for equal scores.
 The peak covers traced Python allocations during ranking only. It excludes

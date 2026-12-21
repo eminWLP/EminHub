@@ -49,7 +49,7 @@ Süreler tek geliştirici için tahmini aktif iş günüdür. İlk ölçümden s
 
 - Temiz kurulumdan ve önceki sürümden geçişi ayrı dene. Oturum, profil ve notları önce yedekle. Uyumsuz dizini yeniden üret. Yükseltme başarısızsa eski pakete ve doğrulanmış veri kopyasına dön.
 - İki saatlik geçici dosya yük testini çalıştır. Ayrıca aynı dosyaya çakışan değişiklikler ve art arda sohbet iptalleri için ayrı test yap. Süre, tekrar sayısı, bellek kullanımı ve hataları kaydet. Sessiz veri kaybı ve izinsiz işlem kabul edilmez.
-- [Sürüm kontrol listesini](RELEASE_CHECKLIST.md) tamamla. Sürüm, paket özeti, kaynak commit'i, test ortamı, bilinen sorunlar ve geri dönüş adımlarını yayımla. İmzasız sağlama toplamının yayıncı kimliğini doğrulamadığını belirt.
+- [Sürüm kontrol listesini](../RELEASE_CHECKLIST.md) tamamla. Sürüm, paket özeti, kaynak commit'i, test ortamı, bilinen sorunlar ve geri dönüş adımlarını yayımla. İmzasız sağlama toplamının yayıncı kimliğini doğrulamadığını belirt.
 
 ## Mimari ve veri yönetimi
 

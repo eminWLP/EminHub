@@ -10,7 +10,7 @@ class RetrievalTests(unittest.TestCase):
     def test_ranking_probe_validates_order_and_limits(self):
         import tracemalloc
         from unittest.mock import patch
-        from scripts.benchmark_workspace import measure_ranking
+        from scripts.arsiv.benchmark_workspace import measure_ranking
         for value in (4, 10001, True):
             with self.assertRaises(ValueError):
                 measure_ranking(value)
@@ -21,7 +21,7 @@ class RetrievalTests(unittest.TestCase):
         result = measure_ranking(5)
         self.assertGreater(result["peak_python_bytes"], 0)
         self.assertEqual(result["top_ids"], [4, 3, 2, 1, 0])
-        with patch("scripts.benchmark_workspace.rank_notes", return_value=[]):
+        with patch("scripts.arsiv.benchmark_workspace.rank_notes", return_value=[]):
             with self.assertRaisesRegex(ValueError, "order"):
                 measure_ranking(5)
         self.assertFalse(tracemalloc.is_tracing())

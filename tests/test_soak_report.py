@@ -3,14 +3,14 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts.soak_workspace import run
-from scripts.summarize_soak import summarize, summarize_studio
+from scripts.arsiv.soak_workspace import run
+from scripts.arsiv.summarize_soak import summarize, summarize_studio
 
 
 class StudioReportTests(unittest.TestCase):
     def test_runner_receipt_and_changed_logs(self):
         import hashlib
-        from scripts.summarize_soak import verify_studio_completion
+        from scripts.arsiv.summarize_soak import verify_studio_completion
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             runner, report, memory = (base / name for name in ("runner.exe", "studio-soak.jsonl", "memory.csv"))
@@ -107,7 +107,7 @@ class SoakReportTests(unittest.TestCase):
 
 class RecoveryReportTests(unittest.TestCase):
     def summary(self, *rows, minimum=0):
-        from scripts.summarize_soak import summarize_recovery
+        from scripts.arsiv.summarize_soak import summarize_recovery
         return summarize_recovery(map(json.dumps, rows), minimum)
 
     def test_recovery_thresholds(self):
@@ -142,7 +142,7 @@ class RecoveryReportTests(unittest.TestCase):
             summarize(map(json.dumps, [start, end]))
 
     def test_interruption_matrix(self):
-        from scripts.summarize_soak import summarize_recovery
+        from scripts.arsiv.summarize_soak import summarize_recovery
         row = dict(seconds=70, target_seconds=70, cycles=30, restored_files=60,
                    manual_files=40, completed=True)
 

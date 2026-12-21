@@ -29,7 +29,7 @@
      $('bTaskName').value='Görev A';$('bAddTask').click();
      $('bWorkRows').querySelector('select').value='done';
      $('bWorkRows').querySelector('select').dispatchEvent(new Event('change'));
-     $('bSave').click();check(!studioBoard.pending());
+     $('bSave').click();check(!state.studioBoard.pending());
      const evidence=$('bWorkRows').querySelector('input[data-proof]');
      evidence.value='Kanıt';evidence.dispatchEvent(new Event('input',{bubbles:true}));
      $('bSave').click();break;
@@ -49,7 +49,7 @@
      $('bAnswer').value='[K99]';$('bAnswer').dispatchEvent(new Event('input'));
      check($('bCitations').textContent.includes('K99'));
      $('bAnswer').value='Yeni adım';$('bApply').click();
-     check($('bNext').value==='Yeni adım'&&studioBoard.dirty());
+     check($('bNext').value==='Yeni adım'&&state.studioBoard.dirty());
      $('bSave').click();break;
     case 3:
      check(v.value.tasks[0].name==='Düzenlendi');
@@ -73,11 +73,11 @@
      check(v.value.enabled);
      $('bNotes').value='Özel bilgi';$('bNotes').dispatchEvent(new Event('input',{bubbles:true}));break;
     case 8:
-     check(v.value.revision===2);$('bNotes').value='';studioBoard.start();break;
+     check(v.value.revision===2);$('bNotes').value='';state.studioBoard.start();break;
     case 9:
      check(v.value.draft.notes==='Özel bilgi');break;
     case 10:
-     check($('bNotes').value==='Özel bilgi'&&studioBoard.dirty()&&$('bRecover').checked);
+     check($('bNotes').value==='Özel bilgi'&&state.studioBoard.dirty()&&$('bRecover').checked);
      $('bRecover').click();break;
     case 11:
      check(!v.value.enabled);

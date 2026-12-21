@@ -7,7 +7,7 @@ from scripts.verify_studio_source import INPUTS, ROOT, digest, stage
 
 class StudioSourceTests(unittest.TestCase):
     def test_live_warm_summary(self):
-        from scripts.verify_studio_live import warm_summary, verify
+        from scripts.arsiv.verify_studio_live import warm_summary, verify
         rows = [dict(first_ms=12, complete_ms=31), dict(first_ms=9, complete_ms=55)]
         summary = warm_summary(rows)
         self.assertEqual(summary["samples"], 2)
@@ -42,7 +42,7 @@ class StudioSourceTests(unittest.TestCase):
     def test_search_benchmark_progress_log(self):
         import json
         from unittest.mock import patch
-        from scripts.benchmark_studio_search import measure, validate_destinations, verify_log
+        from scripts.arsiv.benchmark_studio_search import measure, validate_destinations, verify_log
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             cli = root / "cli.exe"
@@ -53,7 +53,7 @@ class StudioSourceTests(unittest.TestCase):
                 validate_destinations(log, root / "." / "progress.jsonl")
             with self.assertRaises(ValueError):
                 validate_destinations(cli, log)
-            with patch("scripts.benchmark_studio_search.sample", return_value=1.25):
+            with patch("scripts.arsiv.benchmark_studio_search.sample", return_value=1.25):
                 result = measure(cli, 3, 4, log)
             records = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
             self.assertEqual([r["event"] for r in records],
@@ -73,13 +73,13 @@ class StudioSourceTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 measure(cli, 1, 1, log)
             failed = root / "failed.jsonl"
-            with patch("scripts.benchmark_studio_search.sample", side_effect=ValueError("bad result")):
+            with patch("scripts.arsiv.benchmark_studio_search.sample", side_effect=ValueError("bad result")):
                 with self.assertRaises(ValueError):
                     measure(cli, 1, 1, failed)
             self.assertEqual(json.loads(failed.read_text(encoding="utf-8").splitlines()[-1])["event"], "failed")
 
     def test_benchmark_rejects_invalid_timings(self):
-        from scripts.benchmark_studio_windows import failure_info, parse_timings
+        from scripts.arsiv.benchmark_studio_windows import failure_info, parse_timings
         raw = b'Studio timings: {"stage":"codeRead","failure":"321:2","text":"private"}'
         self.assertEqual(failure_info(raw), {"stage": "codeRead", "failure": "321:2"})
         self.assertEqual(failure_info(b'Studio timings: {"stage":"private","failure":"file"}'), {})
@@ -94,7 +94,7 @@ class StudioSourceTests(unittest.TestCase):
                 parse_timings(raw, elapsed)
 
     def test_search_benchmark_covers_non_coprime_counts(self):
-        from scripts.benchmark_studio_search import query_indices
+        from scripts.arsiv.benchmark_studio_search import query_indices
         for count in (1, 2, 7919, 9000):
             indices = query_indices(count, 1000)
             self.assertEqual(len(set(indices)), min(count, 1000))

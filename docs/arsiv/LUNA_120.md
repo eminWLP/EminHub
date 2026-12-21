@@ -96,7 +96,7 @@ Memory.export şu anda satırları fetchall ile topluyor ve boyutu en son denetl
 
 - Tam testleri, git diff --check ve paket doğrulamasını tamamla. Yeni dosyaları ve özel içeriği ayrıca kontrol et.
 - GitHub'da her kod commit'inin Windows 3.11, 3.12 ve 3.13 sonuçlarını kontrol et. Kuyruktakini bekliyor olarak göster. Kırmızı koşu varsa önce hata günlüğünü incele.
-- docs/LUNA_STATUS.md içinde tarih, gerçek aktif süre, tamamlanan davranışlar, kalan kabul örnekleri, testler, commit bağlantıları ve ilk açık işi güncelle. Durum belgesinin kendi commit kimliği için yeni commit döngüsü oluşturma.
+- docs/arsiv/LUNA_STATUS.md içinde tarih, gerçek aktif süre, tamamlanan davranışlar, kalan kabul örnekleri, testler, commit bağlantıları ve ilk açık işi güncelle. Durum belgesinin kendi commit kimliği için yeni commit döngüsü oluşturma.
 - Son raporda gerçek Ollama, temiz Windows hesabı, hibrit arama ve iki saatlik yük koşusunun hangilerinin gerçekten çalıştığını ayrı yaz. İki saat kod geliştirmek iki saatlik yük testi kanıtı değildir.
 
 ## Erken biten dilimler için öncelikli ek işler

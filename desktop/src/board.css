@@ -49,8 +49,7 @@ body:has(#board:not([hidden]))>aside,body:has(#board:not([hidden]))>main{display
 #bCitations{overflow-wrap:anywhere}
 #bHome{overflow-wrap:anywhere}
 #bHome h1{margin:0 0 24px;letter-spacing:-1px;font-size:clamp(26px,4vw,37px)}
-#bHero{position:relative;isolation:isolate;overflow:hidden;background:var(--tint);border-radius:20px;padding:clamp(20px,4vw,36px)}
-#bLandscape{position:absolute;z-index:-1;bottom:-4px;right:-8%;width:82%;opacity:.74}
+#bHero{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,28px)}
 #bLead{font-size:12px;letter-spacing:1.6px;color:var(--purple)}
 #bHero h2{font-size:26px;margin:8px 0}
 #bSummary{max-width:75%;color:var(--text);font-size:16px;padding-bottom:30px}
@@ -60,7 +59,9 @@ body:has(#board:not([hidden]))>aside,body:has(#board:not([hidden]))>main{display
 #bOverview button:last-child{color:var(--purple)}
 #bOverview p{color:var(--text);line-height:1.6}
 #bHome .primary{background:#5144c4}
-body.dark #bLandscape{opacity:.25}
 #bHome .primary:hover{background:#4135a7}
 #board .bRail{min-width:180px}
-@media(max-width:850px){#bLandscape{opacity:.28}#bSummary{max-width:100%}}
+@media(max-width:850px){#bSummary{max-width:100%}}
+#bSummary{padding-bottom:14px}
+#bHome .primary{background:var(--accent)}
+#bLead{letter-spacing:.7px}

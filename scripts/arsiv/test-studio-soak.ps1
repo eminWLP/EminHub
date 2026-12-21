@@ -1,6 +1,6 @@
 param([ValidateRange(1,7200)][int]$Seconds=7200)
 $ErrorActionPreference='Stop'
-$Root=Split-Path -Parent $PSScriptRoot
+$Root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $Out=New-Item -ItemType Directory -Path (Join-Path $Root ("dist/studio-soak-"+[guid]::NewGuid()))
 Write-Host "Studio run: $($Out.FullName)"
 $Build = & cargo test --manifest-path "$Root/desktop/Cargo.toml" --locked --offline --lib --no-run --message-format=json

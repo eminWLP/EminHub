@@ -15,7 +15,7 @@ modeli gerekir. Model olmadan **Projelerim** ile defterini kullanabilirsin.
 Açılışta **Sohbet** gelir. **Oluştur**, **Öğren** veya **Keşfet** seç.
 Üstten **Work** bölümüne geçince **Oluştur**, **Hata ayıkla** ve **Yayınla**
 görünür. Yayınla, göndermeden önce düzenleyebileceğin bir hazırlık isteği
-oluşturur. Kendi başına yayın yapmaz. [Studio rehberi](../desktop/README.md#sohbet-ve-work)
+oluşturur. Kendi başına yayın yapmaz. [Studio rehberi](../../desktop/README.md#sohbet-ve-work)
 
 ## Klasik Python uygulaması · 0.5.0
 
@@ -41,7 +41,7 @@ Masaüstündeki **Workspace** düğmesi tek bir metin dosyasının değişikliğ
 
 Konuşmayı otomatik kaydetmek için `eminhub gui --session C:\Private\chat.json` kullan. Bu dosya konuşmayı düz metin halinde saklar; özel bir konum seç. Not ve semantik dizin veritabanlarını da depo dışında tut.
 
-Modelin önerdiği komutlar otomatik çalıştırılmaz. Semantik arama ayrıca yerel bir embedding modeli gerektirir. Tam şartname karşılaştırması, gerçek model çıkarımı ve temiz Windows kurulum testi henüz tamamlanmadı. Ayrıntılar [ana belgede](../README.md) ve [yol haritasında](ROADMAP.md).
+Modelin önerdiği komutlar otomatik çalıştırılmaz. Semantik arama ayrıca yerel bir embedding modeli gerektirir. Tam şartname karşılaştırması, gerçek model çıkarımı ve temiz Windows kurulum testi henüz tamamlanmadı. Ayrıntılar [ana belgede](../../README.md) ve [yol haritasında](ROADMAP.md).
 
 ## Masaüstü seçenekleri
 

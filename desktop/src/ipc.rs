@@ -1,4 +1,4 @@
-use crate::{Ui, chat_archive, files, free_ai, project_draft, recovery, tools};
+use crate::{AppConfig, Ui, chat_archive, files, free_ai, project_draft, recovery, tools};
 use eminhub_desktop::{board, model};
 use serde_json::{Value, json};
 use std::{
@@ -12,10 +12,85 @@ use std::{
 };
 use tao::{event_loop::ControlFlow, window::Window};
 
+type Job = Box<dyn FnOnce() + Send + 'static>;
+
+struct WorkerPool {
+    sender: mpsc::SyncSender<Job>,
+}
+
+impl WorkerPool {
+    fn new(name: &str, workers: usize, capacity: usize) -> std::io::Result<Self> {
+        let (sender, receiver) = mpsc::sync_channel::<Job>(capacity);
+        let receiver = Arc::new(Mutex::new(receiver));
+        for index in 0..workers {
+            let receiver = receiver.clone();
+            thread::Builder::new()
+                .name(format!("{name}-{index}"))
+                .spawn(move || {
+                    loop {
+                        // Release the receiver lock before executing the job.
+                        let job = receiver.lock().ok().and_then(|rx| rx.recv().ok());
+                        let Some(job) = job else { break };
+                        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+                    }
+                })?;
+        }
+        Ok(Self { sender })
+    }
+}
+
+pub(crate) struct WorkQueues {
+    normal: WorkerPool,
+    long: WorkerPool,
+}
+
+impl WorkQueues {
+    pub(crate) fn new() -> std::io::Result<Self> {
+        Ok(Self {
+            normal: WorkerPool::new("studio-ipc", 4, 32)?,
+            long: WorkerPool::new("studio-model", 2, 8)?,
+        })
+    }
+}
+
+fn enqueue<F>(
+    pool: &WorkerPool,
+    emit: F,
+    failure: Value,
+    work: impl FnOnce(F) + Send + 'static,
+) -> bool
+where
+    F: Fn(Value) + Send + Clone + 'static,
+{
+    let fallback = emit.clone();
+    if pool.sender.try_send(Box::new(move || work(emit))).is_err() {
+        fallback(failure);
+        false
+    } else {
+        true
+    }
+}
+
+fn busy_reply(cmd: &Value) -> Value {
+    let kind = match cmd["cmd"].as_str().unwrap_or_default() {
+        "send" => "done",
+        "researchTask" => "researchTask",
+        "deliver" => "delivery",
+        "freeAI" => "freeAI",
+        "board" => "board",
+        "tool" => "tool",
+        "models" | "start" => "models",
+        "hardware" => "hardware",
+        _ => "error",
+    };
+    json!({"type":kind,"error":"İş kuyruğu dolu. Biraz sonra yeniden dene.",
+        "id":cmd["id"],"action":cmd["action"],"job":cmd["job"],"name":cmd["name"],
+        "ok":false,"message":"İş kuyruğu dolu. Biraz sonra yeniden dene."})
+}
+
 pub(crate) struct IpcState {
-    pub test: bool,
-    pub live: bool,
-    pub tasks_enabled: bool,
+    pub config: AppConfig,
+    pub workers: WorkQueues,
     pub launch: std::time::Instant,
     pub cloud_busy: Arc<AtomicBool>,
     pub active: Option<Arc<AtomicBool>>,
@@ -23,7 +98,7 @@ pub(crate) struct IpcState {
     pub task_base: Option<PathBuf>,
     pub active_task: Option<(u64, Arc<AtomicBool>, Arc<AtomicBool>)>,
     pub tools: Arc<Mutex<tools::Tools>>,
-    pub recovery_tx: mpsc::Sender<Value>,
+    pub recovery_tx: mpsc::SyncSender<Value>,
     pub server: Option<std::process::Child>,
 }
 
@@ -45,8 +120,8 @@ pub(crate) fn start_local() -> std::io::Result<std::process::Child> {
 pub(crate) fn spawn_recovery(
     tools: Arc<Mutex<tools::Tools>>,
     reply: tao::event_loop::EventLoopProxy<Ui>,
-) -> mpsc::Sender<Value> {
-    let (recovery_tx, recovery_rx) = mpsc::channel::<Value>();
+) -> mpsc::SyncSender<Value> {
+    let (recovery_tx, recovery_rx) = mpsc::sync_channel::<Value>(32);
     thread::spawn(move || {
         for mut command in recovery_rx {
             let result = recovery::home().and_then(|root| {
@@ -81,21 +156,65 @@ pub(crate) fn spawn_recovery(
     recovery_tx
 }
 
+// Classify commands on the parsing worker. Window and state effects remain on the UI thread.
+pub(crate) fn route(cmd: &Value) -> Option<&'static str> {
+    const COMMANDS: &[&str] = &[
+        "freeAI",
+        "board",
+        "resume",
+        "remember",
+        "taskFixture",
+        "taskPause",
+        "taskCancel",
+        "deliver",
+        "researchTask",
+        "tool",
+        "theme",
+        "hardware",
+        "checked",
+        "exit",
+        "models",
+        "start",
+        "stop",
+        "send",
+        "save",
+        "saveCode",
+        "export",
+        "open",
+        "attach",
+        "saveChats",
+        "loadChats",
+    ];
+    let name = cmd["cmd"].as_str()?;
+    COMMANDS.iter().copied().find(|entry| *entry == name)
+}
+
 pub(crate) fn dispatch(
     state: &mut IpcState,
     window: &Window,
     control: &mut ControlFlow,
     cmd: Value,
-    emit: impl Fn(Value) + Send + 'static,
+    route: &'static str,
+    emit: impl Fn(Value) + Send + Clone + 'static,
 ) {
-    match cmd["cmd"].as_str().unwrap_or_default() {
+    match route {
         "freeAI" => handle_cloud(state, cmd, emit),
         "board" => handle_board(state, cmd, emit),
-        "resume" | "remember" if !state.test => {
-            let _ = state.recovery_tx.send(cmd);
+        "resume" | "remember" if !state.config.test => {
+            if let Err(error) = state.recovery_tx.try_send(cmd) {
+                let cmd = match error {
+                    mpsc::TrySendError::Full(cmd) | mpsc::TrySendError::Disconnected(cmd) => cmd,
+                };
+                emit(
+                    json!({"type":"recovery","cmd":cmd["cmd"],"ticket":cmd["ticket"],
+                    "error":"Kurtarma kuyruğu dolu. Yeniden dene."}),
+                );
+            }
         }
-        "taskFixture" if state.test && state.tasks_enabled => handle_fixture(state, emit),
-        "taskPause" | "taskCancel" if state.tasks_enabled => {
+        "taskFixture" if state.config.test && state.config.tasks_enabled => {
+            handle_fixture(state, emit)
+        }
+        "taskPause" | "taskCancel" if state.config.tasks_enabled => {
             if let Some((id, cancel, pause)) = &state.active_task
                 && Some(*id) == cmd["id"].as_u64()
             {
@@ -107,8 +226,8 @@ pub(crate) fn dispatch(
                 .store(true, Ordering::Release);
             }
         }
-        "deliver" if state.tasks_enabled => handle_deliver(state, cmd, emit),
-        "researchTask" if state.tasks_enabled => handle_research_task(state, cmd, emit),
+        "deliver" if state.config.tasks_enabled => handle_deliver(state, cmd, emit),
+        "researchTask" if state.config.tasks_enabled => handle_research_task(state, cmd, emit),
         "tool" => handle_tool(state, cmd, emit),
         "theme" => window.set_theme(Some(if cmd["dark"] == true {
             tao::window::Theme::Dark
@@ -116,12 +235,12 @@ pub(crate) fn dispatch(
             tao::window::Theme::Light
         })),
         "hardware" => {
-            thread::spawn(move || {
+            enqueue(&state.workers.normal, emit, busy_reply(&cmd), move |emit| {
                 emit(json!({"type":"hardware","gpu":eminhub_desktop::gpu::monitor().ok()}));
             });
         }
-        "checked" if state.test => {
-            if state.live || std::env::args().any(|arg| arg == "--timings") {
+        "checked" if state.config.test => {
+            if state.config.live || state.config.timings {
                 use std::io::Write;
                 let _ = writeln!(std::io::stdout(), "Studio timings: {}", cmd["timings"]);
             }
@@ -147,7 +266,7 @@ pub(crate) fn dispatch(
                 Some("saveChats" | "loadChats") => chat_archive::handle,
                 _ => files::handle,
             };
-            thread::spawn(move || {
+            enqueue(&state.workers.normal, emit, busy_reply(&cmd), move |emit| {
                 emit(handler(&cmd).unwrap_or_else(|e| json!({"type":"error","error":e})));
             });
         }
@@ -155,8 +274,8 @@ pub(crate) fn dispatch(
     }
 }
 
-fn handle_cloud(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
-    if state.test {
+fn handle_cloud(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + Clone + 'static) {
+    if state.config.test {
         emit(json!({"type":"freeAI","error":"Deneme · ağ kapalı"}));
         return;
     }
@@ -164,18 +283,20 @@ fn handle_cloud(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'sta
         return;
     }
     let busy = state.cloud_busy.clone();
-    thread::spawn(move || {
+    if !enqueue(&state.workers.long, emit, busy_reply(&cmd), move |emit| {
         let answer = free_ai::send(&cmd);
         busy.store(false, Ordering::Release);
         emit(match answer {
             Ok(text) => json!({"type":"freeAI","value":text}),
             Err(error) => json!({"type":"freeAI","error":error}),
         });
-    });
+    }) {
+        state.cloud_busy.store(false, Ordering::Release);
+    }
 }
 
-fn handle_board(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
-    let base = if state.test {
+fn handle_board(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + Clone + 'static) {
+    let base = if state.config.test {
         state
             .test_dir
             .as_ref()
@@ -184,7 +305,7 @@ fn handle_board(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'sta
     } else {
         recovery::home()
     };
-    thread::spawn(move || {
+    enqueue(&state.workers.normal, emit, busy_reply(&cmd), move |emit| {
         let result = base.and_then(|root| {
             if cmd["action"] == "draft" {
                 project_draft::handle(&root, &cmd)
@@ -199,26 +320,27 @@ fn handle_board(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'sta
     });
 }
 
-fn handle_fixture(state: &IpcState, emit: impl Fn(Value) + Send + 'static) {
+fn handle_fixture(state: &IpcState, emit: impl Fn(Value) + Send + Clone + 'static) {
     if let Some(dir) = &state.test_dir {
         let root = dir.path().join("Demo");
         let _ = std::fs::create_dir_all(&root);
         let _ = std::fs::write(root.join("sample.md"), "Başlık\nUmurlu");
         let _ = std::fs::write(root.join("first.md"), "satır\n".repeat(50000));
-        let ws = eminhub_desktop::workspace::Workspace::new(&root).unwrap();
+        let ws = eminhub_desktop::workspace::Workspace::new(&root)
+            .expect("Test çalışma alanı oluşturulamadı");
         let info = state
             .tools
             .lock()
-            .unwrap()
-            .resume_project(&json!({"path":root,"key":ws.project_key().unwrap()}))
-            .unwrap();
+            .expect("Test araç kilidi açılamadı")
+            .resume_project(&json!({"path":root,"key":ws.project_key().expect("Test proje anahtarı oluşturulamadı")}))
+            .expect("Test projesi açılamadı");
         emit(json!({"type":"taskFixture","value":info}));
     }
 }
 
-fn handle_tool(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
+fn handle_tool(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + Clone + 'static) {
     let tools = state.tools.clone();
-    thread::spawn(move || {
+    enqueue(&state.workers.normal, emit, busy_reply(&cmd), move |emit| {
         let result = tools
             .lock()
             .map_err(|_| "Araç kilitli.")
@@ -230,33 +352,34 @@ fn handle_tool(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'stat
     });
 }
 
-fn handle_chat(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
+fn handle_chat(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) + Send + Clone + 'static) {
     let flag = Arc::new(AtomicBool::new(false));
-    if let Some(old) = state.active.replace(flag.clone()) {
-        old.store(true, Ordering::Relaxed);
-    }
-    thread::spawn(move || {
+    let worker_flag = flag.clone();
+    let accepted = enqueue(&state.workers.long, emit, busy_reply(&cmd), move |emit| {
         let id = &cmd["id"];
         let result = eminhub_desktop::chat::prompt(&cmd).and_then(|request| {
             model::ask_with_progress(
                 &request,
-                &flag,
+                &worker_flag,
                 |text| emit(json!({"type":"chunk","id":id,"text":text})),
                 |ms| emit(json!({"type":"queue","id":id,"wait_ms":ms})),
             )
         });
-        if !flag.load(Ordering::Relaxed) {
+        if !worker_flag.load(Ordering::Relaxed) {
             emit(json!({"type":"done","id":id,"error":result.err()}));
         }
     });
+    if accepted && let Some(old) = state.active.replace(flag) {
+        old.store(true, Ordering::Relaxed);
+    }
 }
 
-fn handle_deliver(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
+fn handle_deliver(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + Clone + 'static) {
     let fixture_target = state.test_dir.as_ref().map(|d| d.path().to_path_buf());
     let tools = state.tools.clone();
     let base = state.task_base.clone();
-    let test = state.test;
-    thread::spawn(move || {
+    let test = state.config.test;
+    enqueue(&state.workers.normal, emit, busy_reply(&cmd), move |emit| {
         let save = || -> eminhub_desktop::Result<()> {
             let id = cmd["job"]
                 .as_str()
@@ -328,21 +451,21 @@ fn handle_deliver(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 's
     });
 }
 
-fn handle_research_task(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
+fn handle_research_task(
+    state: &mut IpcState,
+    cmd: Value,
+    emit: impl Fn(Value) + Send + Clone + 'static,
+) {
     let Some(id) = cmd["id"].as_u64() else {
         return;
     };
     let cancel = Arc::new(AtomicBool::new(false));
     let pause = Arc::new(AtomicBool::new(false));
-    if let Some((_, _, previous)) = state
-        .active_task
-        .replace((id, cancel.clone(), pause.clone()))
-    {
-        previous.store(true, Ordering::Release);
-    }
+    let worker_cancel = cancel.clone();
+    let worker_pause = pause.clone();
     let base = state.task_base.clone();
     let tools = state.tools.clone();
-    thread::spawn(move || {
+    let accepted = enqueue(&state.workers.long, emit, busy_reply(&cmd), move |emit| {
         let result = tools
             .lock()
             .map_err(|_| "Proje kilitli.")
@@ -352,8 +475,8 @@ fn handle_research_task(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) +
                 &ws,
                 base.as_deref().ok_or("Yerel dizin bulunamadı.")?,
                 &cmd,
-                &cancel,
-                &pause,
+                &worker_cancel,
+                &worker_pause,
                 &|progress| emit(json!({"type":"taskTick","id":id,"value":progress})),
             )
         });
@@ -362,10 +485,13 @@ fn handle_research_task(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) +
             Err(error) => json!({"type":"researchTask","id":id,"error":error}),
         });
     });
+    if accepted && let Some((_, _, previous)) = state.active_task.replace((id, cancel, pause)) {
+        previous.store(true, Ordering::Release);
+    }
 }
 
-fn handle_models(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
-    if state.test && !state.live {
+fn handle_models(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) + Send + Clone + 'static) {
+    if state.config.test && !state.config.live {
         emit(
             json!({"type":"models","names":[],"name":"","startup_ms":state.launch.elapsed().as_millis()}),
         );
@@ -378,9 +504,18 @@ fn handle_models(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) + Send +
             .as_mut()
             .is_some_and(|p| matches!(p.try_wait(), Ok(None)))
     {
+        let approval = rfd::MessageDialog::new()
+            .set_title("Yerel Ollama başlatma")
+            .set_description("Studio yerel Ollama sunucusunu başlatsın mı?")
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show();
+        if approval != rfd::MessageDialogResult::Yes {
+            emit(json!({"type":"models","error":"Ollama başlatma onaylanmadı."}));
+            return;
+        }
         state.server = start_local().ok();
     }
-    thread::spawn(move || {
+    enqueue(&state.workers.long, emit, busy_reply(&cmd), move |emit| {
         let name = std::env::var("EMINHUB_NAME").unwrap_or_default();
         let name: String = name
             .split_whitespace()
@@ -405,4 +540,112 @@ fn handle_models(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) + Send +
             Err(e) => json!({"type":"models","error":e,"name":name}),
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn saturated_state() -> (IpcState, mpsc::Sender<()>) {
+        let mut workers = WorkQueues::new().expect("İşçiler açılamadı");
+        workers.long = WorkerPool::new("test-full", 1, 1).expect("Test havuzu açılamadı");
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        assert!(
+            workers
+                .long
+                .sender
+                .send(Box::new(move || {
+                    let _ = started_tx.send(());
+                    let _ = release_rx.recv();
+                }))
+                .is_ok()
+        );
+        started_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("İşçi başlamadı");
+        assert!(workers.long.sender.try_send(Box::new(|| {})).is_ok());
+        let (recovery_tx, _) = mpsc::sync_channel(1);
+        (
+            IpcState {
+                config: AppConfig::from_args(),
+                workers,
+                launch: std::time::Instant::now(),
+                cloud_busy: Arc::new(AtomicBool::new(false)),
+                active: None,
+                test_dir: None,
+                task_base: None,
+                active_task: None,
+                tools: Arc::new(Mutex::new(tools::Tools::default())),
+                recovery_tx,
+                server: None,
+            },
+            release_tx,
+        )
+    }
+
+    #[test]
+    fn full_chat_queue_preserves_active_job() {
+        let (mut state, release) = saturated_state();
+        let active = Arc::new(AtomicBool::new(false));
+        state.active = Some(active.clone());
+        let (tx, rx) = mpsc::channel();
+        handle_chat(&mut state, json!({"cmd":"send","id":2}), move |v| {
+            let _ = tx.send(v);
+        });
+        assert!(!active.load(Ordering::Relaxed));
+        assert!(Arc::ptr_eq(
+            state.active.as_ref().expect("Aktif iş yok"),
+            &active
+        ));
+        assert_eq!(rx.recv().expect("Yanıt yok")["type"], "done");
+        let _ = release.send(());
+    }
+
+    #[test]
+    fn full_research_queue_preserves_active_task() {
+        let (mut state, release) = saturated_state();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let pause = Arc::new(AtomicBool::new(false));
+        state.active_task = Some((1, cancel.clone(), pause.clone()));
+        let (tx, rx) = mpsc::channel();
+        handle_research_task(&mut state, json!({"cmd":"researchTask","id":2}), move |v| {
+            let _ = tx.send(v);
+        });
+        assert_eq!(state.active_task.as_ref().map(|t| t.0), Some(1));
+        assert!(!cancel.load(Ordering::Relaxed) && !pause.load(Ordering::Relaxed));
+        assert_eq!(rx.recv().expect("Yanıt yok")["type"], "researchTask");
+        let _ = release.send(());
+    }
+
+    #[test]
+    fn full_queue_rejects_without_blocking() {
+        let pool = WorkerPool::new("test", 1, 1).unwrap();
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        assert!(
+            pool.sender
+                .send(Box::new(move || {
+                    started_tx.send(()).unwrap();
+                    release_rx.recv().unwrap();
+                }))
+                .is_ok()
+        );
+        started_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap();
+        assert!(pool.sender.try_send(Box::new(|| {})).is_ok());
+        let (reply_tx, reply_rx) = mpsc::channel();
+        let accepted = enqueue(
+            &pool,
+            move |v| {
+                let _ = reply_tx.send(v);
+            },
+            json!({"type":"busy"}),
+            |_| {},
+        );
+        assert!(!accepted);
+        assert_eq!(reply_rx.recv().unwrap()["type"], "busy");
+        release_tx.send(()).unwrap();
+    }
 }

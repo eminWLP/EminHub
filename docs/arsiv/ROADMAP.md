@@ -1,6 +1,6 @@
 # Roadmap
 
-Use the [continuous Studio roadmap](STUDIO_PLAN.md) for current priorities.
+Use the [continuous Studio roadmap](../STUDIO_PLAN.md) for current priorities.
 After each release, review the results and select the next measurable improvement.
 
 For the classic Python client, see the [development plan](LUNA_PLAN.md) and [handoff notes](LUNA_STATUS.md).

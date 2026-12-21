@@ -25,7 +25,12 @@ fn prepare(cmd: &Value) -> Result<(&str, Value)> {
     let text = cmd["text"]
         .as_str()
         .filter(|s| {
-            !s.trim().is_empty() && s.encode_utf16().count() <= 12000 && !s.contains("sk-or-")
+            !s.trim().is_empty()
+                && s.encode_utf16().count() <= 12000
+                && !s.contains("sk-or-")
+                && !s
+                    .chars()
+                    .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
         })
         .ok_or("Metin boş, çok uzun veya anahtar içeriyor.")?;
     Ok((
@@ -69,9 +74,25 @@ pub fn send(cmd: &Value) -> Result<String> {
         .ok_or(BAD)?
         .encode_utf16()
         .count();
-    let approval=rfd::MessageDialog::new().set_title("EminHub · Tek seferlik dış gönderim")
-        .set_description(format!("Önizlemedeki {count} karakter OpenRouter ve seçtiği ücretsiz modele iletilecek. Sağlayıcı verileri saklayabilir. Gizli içerik paylaşma.\n\nopenrouter/free ile bir kez gönderilsin mi?"))
-        .set_buttons(rfd::MessageButtons::YesNo).show();
+    let text = body["messages"][0]["content"].as_str().ok_or(BAD)?;
+    let chars: Vec<char> = text.chars().collect();
+    let pages = chars.len().div_ceil(600);
+    for (index, page) in chars.chunks(600).enumerate() {
+        let preview: String = page.iter().collect();
+        let answer = rfd::MessageDialog::new()
+            .set_title(format!("Gönderilecek metin · {}/{}", index + 1, pages))
+            .set_description(format!("OpenRouter önizlemesi\n\n{preview}"))
+            .set_buttons(rfd::MessageButtons::OkCancel)
+            .show();
+        if answer != rfd::MessageDialogResult::Ok {
+            return Err("Gönderim iptal edildi.");
+        }
+    }
+    let approval = rfd::MessageDialog::new()
+        .set_title("EminHub · Tek seferlik dış gönderim")
+        .set_description(format!("İncelediğin {count} UTF-16 birimi OpenRouter ve seçtiği modele iletilecek. Sağlayıcı verileri saklayabilir. Gönderilsin mi?"))
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show();
     if approval != rfd::MessageDialogResult::Yes {
         return Err("Gönderim iptal edildi.");
     }

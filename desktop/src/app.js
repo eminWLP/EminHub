@@ -1,4 +1,5 @@
 'use strict';
+const state={studioBoard:null,current:null,job:null,online:false,busy:false,working:false,closingTicket:0,recoveryReady:false,closePending:false};
 const $=id=>document.getElementById(id), send=(cmd,data={})=>window.ipc.postMessage(JSON.stringify({cmd,...data}));
 const paths={
 moon:'M20 14A9 9 0 0 1 10 4a9 9 0 1 0 10 10Z',sunlight:'M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
@@ -17,22 +18,6 @@ lock:'M5 10h14v11H5ZM8 10V7a4 4 0 1 1 8 0v3',x:'M5 5l14 14M19 5 5 19',
 chat:'M4 4h16q2 0 2 2v10q0 2-2 2h-9l-6 4v-4H4q-2 0-2-2V6q0-2 2-2Z',stop:'M6 6h12v12H6Z'};
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(k==='dots'?3.5:1.8)+'"><path d="'+paths[k]+'"/></svg>';
 document.querySelectorAll('i').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-function scenery(){
- let svg='<defs><linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffac71"/><stop offset="1" stop-color="#ffd7b4"/></linearGradient><linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".23" stop-color="white"/><stop offset=".77" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient><mask id="edge"><rect width="540" height="148" fill="url(#fade)"/></mask></defs><g mask="url(#edge)"><circle cx="301" cy="54" r="35" fill="url(#sun)"/>';
- for(let i=0;i<4;i++){
-  let path='M0 120';
-  for(let x=0;x<=540;x+=2){
-   const peak=(mid,w)=>Math.exp(-(((x-mid)/w)**2));
-   const y=105+i*9-[57*peak(196,93)+37*peak(400,98),44*peak(341,85)+36*peak(115,120),50*peak(205,94)+21*peak(470,100),37*peak(348,110)+18*peak(80,80)][i]+4*Math.sin(x/22+i*3)+1.8*Math.cos(x/9+i);
-   path+=' L'+x+' '+y.toFixed(1);
-  }
-  const fill=['#d9d5ff','#b4adfb','#867bee','#5e52d3'][i];
-  svg+='<path d="'+path+' Q270 165 0 120Z" fill="'+fill+'"/>';
-  for(let j=1;j<8;j++)svg+='<path d="'+path+'" transform="translate(0 '+(j*2)+')" fill="none" stroke="white" stroke-width=".7" opacity="'+(.34-j*.037)+'"/>';
- }
- $('art').innerHTML=svg+'<path d="M224 24q6 0 8 5 3-5 9-5M244 13q4 0 6 3 2-3 6-3M253 29q4 0 6 3 2-3 6-3" stroke="#7872ba" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>';
-}
-scenery();
 const narrow=matchMedia('(max-width:800px)');
 function resize(){document.body.classList.toggle('fold',narrow.matches)}
 resize();narrow.onchange=resize;
@@ -52,8 +37,8 @@ $('theme').onchange=()=>{
  $('palette').title=dark?'Açık temaya geç':'Koyu temaya geç';
 };
 window.receive=v=>{
- if(v?.type==='freeAI')return studioBoard.cloudReply(v);
- if(v?.type==='board')return studioBoard.reply(v);
+ if(v?.type==='freeAI')return state.studioBoard.cloudReply(v);
+ if(v?.type==='board')return state.studioBoard.reply(v);
  if(v?.type==='hardware'){
   $('gpu').disabled=false;
   const gpu=v.gpu;
@@ -78,35 +63,35 @@ window.receive=v=>{
    $('greeting').textContent='Merhaba, '+v.name.split(' ')[0];
    $('initials').textContent=v.name.split(' ').slice(0,2).map(w=>w[0]).join('').toLocaleUpperCase('tr')
   }
-  const names=v.names||[],prev=current.model||$('model').value;online=!!names.length;
+  const names=v.names||[],prev=state.current.model||$('model').value;state.online=!!names.length;
   $('model').replaceChildren(...names.map(n=>new Option(n==='qwen3:8b'?'Qwen3 8B':n,n)));
-  if(!online)$('model').add(new Option('Model yok',''));
+  if(!state.online)$('model').add(new Option('Model yok',''));
   else $('model').value=names.includes(prev)?prev:names.includes('qwen3:8b')?'qwen3:8b':names[0];
-  $('status').className=online?'online':'offline';$('status').textContent=online?'Yerel bağlantı':v.error?'Çevrimdışı':'Model yok';
-  note(v.error||(!online?'Ollama’da kurulu yerel model bulunamadı.':''));return
+  $('status').className=state.online?'online':'offline';$('status').textContent=state.online?'Yerel bağlantı':v.error?'Çevrimdışı':'Model yok';
+  note(v.error||(!state.online?'Ollama’da kurulu yerel model bulunamadı.':''));return
  }
  if(v?.type==='queue'){
-  if(!job||job.id!==v.id||job.text||job.waitMs!==undefined)return;
+  if(!state.job||state.job.id!==v.id||state.job.text||state.job.waitMs!==undefined)return;
   if(v.wait_ms===null){
-   job.el.textContent='Sırada. Önceki model işleminin bitmesi bekleniyor…';
+   state.job.el.textContent='Sırada. Önceki model işleminin bitmesi bekleniyor…';
   }else if(Number.isSafeInteger(v.wait_ms)&&v.wait_ms>=0){
-   job.waitMs=v.wait_ms;
-   job.el.textContent=v.wait_ms?'Yanıt hazırlanıyor… Sırada geçen süre '+v.wait_ms+' ms':'Yanıt hazırlanıyor…';
+   state.job.waitMs=v.wait_ms;
+   state.job.el.textContent=v.wait_ms?'Yanıt hazırlanıyor… Sırada geçen süre '+v.wait_ms+' ms':'Yanıt hazırlanıyor…';
   }
   return;
  }
  if(v?.type==='chunk'||v?.type==='done'){
-  if(!job||job.id!==v.id)return;
+  if(!state.job||state.job.id!==v.id)return;
   if(v.type==='done')return finish(v.error);
   const box=$('center'),tail=box.scrollHeight-box.scrollTop-box.clientHeight<55;
-  if(!job.text){job.el.textContent='';job.el.classList.remove('thinking')}
-  job.text+=v.text;job.el.append(v.text);if(tail)bottom();return
+  if(!state.job.text){state.job.el.textContent='';state.job.el.classList.remove('thinking')}
+  state.job.text+=v.text;state.job.el.append(v.text);if(tail)bottom();return
  }
- busy=false;if(!v)return;
+ state.busy=false;if(!v)return;
  if(v.type==='chatArchive')mergeSnapshot(v.data);
  if(v.type==='chatSaved')note(v.count+' sohbet ve taslak bu Windows hesabıyla korundu. Ekler arşive alınmadı.');
  if(v.type==='session')create(v.data);
- if(v.type==='attachment'){current.file=v;render();$('input').focus()}
+ if(v.type==='attachment'){state.current.file=v;render();$('input').focus()}
  if(v.type==='codeSaved')note('Kod yeni dosyaya kaydedildi.');
  if(v.type==='saved')note('Sohbet kaydedildi.');
  if(v.error)note(v.error)
@@ -115,16 +100,16 @@ $('gpu').onclick=()=>{$('gpu').disabled=true;send('hardware')};
 function restoreSession(v){
  if(v.cmd==='remember'&&v.ticket){
   if(!v.error)confirmedTicket=v.ticket;
-  if(v.ticket===closingTicket){
-   closingTicket=0;
+  if(v.ticket===state.closingTicket){
+   state.closingTicket=0;
    if(!v.error)return send('exit');
    $('exitStatus').textContent='Kayıt başarısız. '+v.error+' Tekrar denemek için Kapat düğmesini kullan.';
    $('discardExit').hidden=false;
    $('stay').disabled=$('leave').disabled=false;
-   $('archiveBeforeExit').disabled=!!job||!chats.some(c=>c.messages.length||c.draft);
+   $('archiveBeforeExit').disabled=!!state.job||!chats.some(c=>c.messages.length||c.draft);
   }
  }
- recoveryReady=true;
+ state.recoveryReady=true;
  $('prefState').textContent=v.error||'';
  if(v.error){note(v.error);return}
  if(v.cmd==='resume'&&v.value){
@@ -137,34 +122,41 @@ function restoreSession(v){
    registerScope(projectKey,projectPath);
   }
   $('theme').checked=s.dark;$('theme').onchange();$('fast').ariaPressed=String(s.fast);
-  if(s.enabled&&s.draft&&!current.draft&&!current.messages.length&&!job&&!busy&&!working){
+  if(s.enabled&&s.draft&&!state.current.draft&&!state.current.messages.length&&!state.job&&!state.busy&&!state.working){
    if(s.draftScope){
     if(s.draftScope!==projectKey)registerScope(s.draftScope,'Kurtarılan proje · '+s.draftScope.slice(0,8));
-    recoveryReady=false;switchChatScope(s.draftScope);recoveryReady=true;
+    state.recoveryReady=false;switchChatScope(s.draftScope);state.recoveryReady=true;
    }
-   current.draft=s.draft;render();note('Yerel taslak kurtarıldı.')
+   state.current.draft=s.draft;render();note('Yerel taslak kurtarıldı.')
   }
   const warning=[s.warning,s.projectWarning].filter(Boolean).join(' ');
   if(warning){$('prefState').textContent=warning;note(warning)}
  }
 }
 function requestClose(){
- if(closingTicket)return;
+ if(state.closingTicket)return;
  $('discardExit').hidden=true;$('exitStatus').textContent='';
- if(busy||working){
+ if(state.busy||state.working){
   const msg='İşlem sürüyor. Tamamlanınca pencereyi tekrar kapatabilirsin.';
   if($('vault').open)$('vMsg').textContent=msg;else if($('tools').open)$('toolInfo').textContent=msg;else note(msg);
   return;
  }
- if(studioBoard.pending())return;
- if(studioBoard.protecting()){
-  setTimeout(()=>window.receive({type:'close'}),100);return
+ if(state.studioBoard.pending())return;
+ if(state.closePending)return;
+ if(state.studioBoard.protecting()){
+  state.closePending=true;
+  state.studioBoard.flushDraft().then(ok=>{
+   state.closePending=false;
+   if(ok)requestClose();else note('Taslak korunamadı. Kapatmadan önce yeniden dene.')
+  });
+  return
  }
  const others=otherScopeCount();
- if(studioBoard.dirty())$('exitStatus').textContent='Proje taslağı veya AI yanıtı kaydedilmedi. Sohbet arşivine dahil edilmez.';
- if(!studioBoard.dirty()&&!others&&!chats.some(c=>c.draft||c.messages.length||c.file)&&!vaultDrafts.size&&!editDrafts.size&&!['paths','from','to','webTerm','vBody','vTitle','vNext','vSource','noteText','goal','done','remaining','check','taskPaths'].some(k=>$(k).value))return exitAfterSave();
+ if(state.studioBoard.dirty())$('exitStatus').textContent='Proje taslağı veya AI yanıtı kaydedilmedi. Sohbet arşivine dahil edilmez.';
+ const formDraft=[...document.querySelectorAll('[data-dirty-watch]')].some(el=>el.value);
+ if(!state.studioBoard.dirty()&&!others&&!chats.some(c=>c.draft||c.messages.length||c.file)&&!vaultDrafts.size&&!editDrafts.size&&!formDraft)return exitAfterSave();
  if(others)$('exitStatus').textContent=others+' diğer alanda açık çalışma var. Arşiv yalnızca seçili alanı kapsar.';
  if($('prefs').open)$('prefs').close();
- $('archiveBeforeExit').disabled=!!job||!chats.some(c=>c.messages.length||c.draft);
+ $('archiveBeforeExit').disabled=!!state.job||!chats.some(c=>c.messages.length||c.draft);
  if(!$('exit').open)$('exit').showModal();
 }

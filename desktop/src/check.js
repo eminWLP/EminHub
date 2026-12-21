@@ -53,10 +53,10 @@ window.receive=v=>{
    return;
   }
   if(v?.type==='tool'&&stage==='codeRead'){
-   if(current.file?.name!=='sample.md'||!current.file.text.includes('Umurlu'))return verify(false);
+   if(state.current.file?.name!=='sample.md'||!state.current.file.text.includes('Umurlu'))return verify(false);
    const fence=String.fromCharCode(96).repeat(3);
-   current.draft='Başlığı düzenle';
-   job={text:fence+'md\nYeni başlık\nUmurlu\n'+fence};
+   state.current.draft='Başlığı düzenle';
+   state.job={text:fence+'md\nYeni başlık\nUmurlu\n'+fence};
    finish();
    if(JSON.stringify(chatSnapshot()).includes(v.value.hash))return verify(false);
    stage='codeReview';
@@ -167,14 +167,19 @@ window.receive=v=>{
   }
   if(v?.type==='models'&&!started){
    started=true;
-   if(!$('board').hidden||current.coding||$('extras').open)return verify(false);
+   if(!$('board').hidden||state.current.coding||$('extras').open)return verify(false);
+   $('settings').click();if(!$('prefs').open)return verify(false);
+   $('close').click();if($('prefs').open)return verify(false);
+   $('vNext').value='Kapanış taslağı';requestClose();
+   if(!$('exit').open)return verify(false);
+   $('stay').click();$('vNext').value='';
    for(const [id,labels] of [['chatMode','Oluştur|Öğren|Keşfet'],['workMode','Oluştur|Hata ayıkla|Yayınla']]){
     $(id).click();
     const actions=[...$('prompts').querySelectorAll('button')].filter(b=>b.offsetWidth);
     if(actions.map(b=>b.textContent).join('|')!==labels||$(id).ariaPressed!=='true')return verify(false);
     for(const b of actions){
      b.click();
-     if(!current.draft||job||document.activeElement!==$('input'))return verify(false);
+     if(!state.current.draft||state.job||document.activeElement!==$('input'))return verify(false);
      $('input').value='';$('input').dispatchEvent(new Event('input'));
     }
     if($('send').getBoundingClientRect().right>innerWidth+1)return verify(false);
@@ -197,14 +202,14 @@ window.receive=v=>{
    $('vEditor').reset();switchVaultScope(null);
    if($('vBody').value!=='Genel taslak'||$('bundlePanel').hidden||vaultDrafts.size)return verify(false);
    $('vEditor').reset();
-   if($('input').offsetWidth<180||$('art').children.length<2||document.body.scrollWidth>innerWidth)return verify(false);
+   if($('input').offsetWidth<180||$('prompts').querySelectorAll('button:not([hidden])').length<3||document.body.scrollWidth>innerWidth)return verify(false);
    if($('more').getBoundingClientRect().right>innerWidth+1||$('send').getBoundingClientRect().bottom>innerHeight+1)return verify(false);
    $('palette').click();if(!document.body.classList.contains('dark'))return verify(false);
    $('palette').click();if(document.body.classList.contains('dark'))return verify(false);
    $('research').click();
    if($('searchModes').hidden||$('editBox').open||$('webBox').open)return verify(false);
    setProject({projectKey:'A',projectPath:'A'});$('paths').value='a.txt';
-   current.draft='A mesajı';current.file={name:'A.txt',text:'A içeriği'};
+   state.current.draft='A mesajı';state.current.file={name:'A.txt',text:'A içeriği'};
    const projectSnapshot=chatSnapshot();
    if(projectSnapshot.scope!=='A'||projectSnapshot.version!==2)return verify(false);
    switchVaultScope(null);
@@ -216,7 +221,7 @@ window.receive=v=>{
    $('withChats').checked=true;
    $('goal').value='A görevi';$('shareable').checked=true;
    setProject({projectKey:'B',projectPath:'B'});
-   if($('paths').value||current.draft||current.file||$('goal').value||$('shareable').checked||chatSnapshot().chats.length)return verify(false);
+   if($('paths').value||state.current.draft||state.current.file||$('goal').value||$('shareable').checked||chatSnapshot().chats.length)return verify(false);
    if(otherScopeCount()!==1||$('withChats').checked){
     timings.scope=[otherScopeCount(),$('withChats').checked,...[...chatScopes.values()].map(s=>[s.chats.length,!!s.current.draft,!!s.current.file,...handoffFields.slice(0,5).map(k=>!!s.handoff[k])])];
     return verify(false)
@@ -225,10 +230,10 @@ window.receive=v=>{
    setProject({projectKey:'A',projectPath:'A'});
    timings.project_switch_ms=Math.round((performance.now()-returnStart)*100)/100;
    if($('paths').value!=='a.txt'||editDrafts.size)return verify(false);
-   if(current.draft!=='A mesajı'||current.file?.name!=='A.txt'||$('goal').value!=='A görevi'||$('shareable').checked)return verify(false);
+   if(state.current.draft!=='A mesajı'||state.current.file?.name!=='A.txt'||$('goal').value!=='A görevi'||$('shareable').checked)return verify(false);
    switchChatScope('');
-   if(current.draft||current.file||$('goal').value||document.body.scrollWidth>innerWidth)return verify(false);
-   current.draft='Genel metin';
+   if(state.current.draft||state.current.file||$('goal').value||document.body.scrollWidth>innerWidth)return verify(false);
+   state.current.draft='Genel metin';
    updateScopeNotice();
    if($('scopeNotice').hidden)return verify(false);
    const fixture={rows:[{path:'first.md',line:1,text:'Bir'},{path:'second.md',line:2,text:'İki'}]};
@@ -254,16 +259,16 @@ window.receive=v=>{
    if(!$('toolInfo').textContent.includes('sınırda durdu'))return verify(false);
    const quote=$('results').querySelector('button');
    quote.click();
-   if(current.draft!=='Genel metin'||!$('tools').open)return verify(false);
+   if(state.current.draft!=='Genel metin'||!$('tools').open)return verify(false);
    const joinStart=performance.now();
    $('joinProject').click();
    timings.join_project_ms=Math.round((performance.now()-joinStart)*100)/100;
-   if(chatKey!=='A'||!$('scopeNotice').hidden||!quote.isConnected||current.file?.name!=='A.txt')return verify(false);
+   if(chatKey!=='A'||!$('scopeNotice').hidden||!quote.isConnected||state.current.file?.name!=='A.txt')return verify(false);
    switchChatScope('');
-   if(current.draft!=='Genel metin'||current.file)return verify(false);
-   current.draft='';
+   if(state.current.draft!=='Genel metin'||state.current.file)return verify(false);
+   state.current.draft='';
    handle({type:'chatArchive',data:projectSnapshot});
-   if(chatKey!=='A'||current.draft!=='A mesajı'||current.file)return verify(false);
+   if(chatKey!=='A'||state.current.draft!=='A mesajı'||state.current.file)return verify(false);
    switchChatScope('');
    $('paths').value='';projectKey=null;projectPath='';
    toolResult({value:{recoveryFiles:[{path:'rapor.md',copy:'1.txt',status:'Farklı',before:'<img src=x>'}]}});
@@ -275,25 +280,25 @@ window.receive=v=>{
    document.querySelector('[data-prompt]').click();
    if(!$('input').value)return verify(false);
    $('new').click();
-   if(chats.length!==2||current.draft)return verify(false);
-   recoveryReady=true;
+   if(chats.length!==2||state.current.draft)return verify(false);
+   state.recoveryReady=true;
    $('recoverDraft').checked=true;
    $('input').value='Kapanış taslağı';$('input').dispatchEvent(new Event('input'));
    handle({type:'close'});$('leave').click();
-   if(!closingTicket||pendingSave||!$('leave').disabled)return verify(false);
-   handle({type:'recovery',cmd:'remember',ticket:closingTicket,error:'Disk dolu'});
-   if(!$('exit').open||$('discardExit').hidden||$('stay').disabled||closingTicket)return verify(false);
-   $('stay').click();$('recoverDraft').checked=false;recoveryReady=false;
-   const previous=current;
-   current.draft='İkinci taslak';current.file={name:'özel.txt',text:'private'};
+   if(!state.closingTicket||pendingSave||!$('leave').disabled)return verify(false);
+   handle({type:'recovery',cmd:'remember',ticket:state.closingTicket,error:'Disk dolu'});
+   if(!$('exit').open||$('discardExit').hidden||$('stay').disabled||state.closingTicket)return verify(false);
+   $('stay').click();$('recoverDraft').checked=false;state.recoveryReady=false;
+   const previous=state.current;
+   state.current.draft='İkinci taslak';state.current.file={name:'özel.txt',text:'private'};
    const snapshot=chatSnapshot();
    if(snapshot.chats.length!==2||JSON.stringify(snapshot).includes('private'))return verify(false);
-   current.file=null;current.draft='Yerel düzenleme';
+   state.current.file=null;state.current.draft='Yerel düzenleme';
    handle({type:'chatArchive',data:snapshot});
-   if(chats.length!==3||current.draft!=='İkinci taslak'||current.file||previous.draft!=='Yerel düzenleme')return verify(false);
+   if(chats.length!==3||state.current.draft!=='İkinci taslak'||state.current.file||previous.draft!=='Yerel düzenleme')return verify(false);
    handle({type:'chatArchive',data:snapshot});
    if(chats.length!==3)return verify(false);
-   current.messages=[{role:'user',content:'Başlangıç'},{role:'assistant',content:'Uzun bir konuşmanın sonunda İstanbul'}];
+   state.current.messages=[{role:'user',content:'Başlangıç'},{role:'assistant',content:'Uzun bir konuşmanın sonunda İstanbul'}];
    $('search').value='istanbul';list();
    if($('history').children.length!==1||!$('history').textContent.includes('İstanbul'))return verify(false);
    $('search').value='ikinci';list();
@@ -344,31 +349,31 @@ window.receive=v=>{
     if($('openTask').hidden)return verify(true);
     stage=7;send('taskFixture');return;
    }
-   if(!online||![...$('model').options].some(o=>o.value==='qwen3:8b'))return verify(false);
+   if(!state.online||![...$('model').options].some(o=>o.value==='qwen3:8b'))return verify(false);
    $('model').value='qwen3:8b';
    $('input').value='Sadece Merhaba yaz.';
    $('input').dispatchEvent(new Event('input'));
    sentAt=performance.now();
    $('send').click();
-   attempt=job.id;
-  }else if(v?.type==='queue'&&v.id===attempt&&job&&v.wait_ms===null){
-   if(!job.el.textContent.includes('bekleniyor'))return verify(false);
+   attempt=state.job.id;
+  }else if(v?.type==='queue'&&v.id===attempt&&state.job&&v.wait_ms===null){
+   if(!state.job.el.textContent.includes('bekleniyor'))return verify(false);
    if(cancelled)sawQueue=true;
-  }else if(v?.type==='queue'&&v.id===attempt&&job&&Number.isSafeInteger(v.wait_ms)){
-   if(job.waitMs!==v.wait_ms)return verify(false);
+  }else if(v?.type==='queue'&&v.id===attempt&&state.job&&Number.isSafeInteger(v.wait_ms)){
+   if(state.job.waitMs!==v.wait_ms)return verify(false);
    timings[cancelled?'retry_queue_ms':'queue_ms']=v.wait_ms;
    if(deviceCancel&&!cancelled){
     cancelled=true;
     const start=performance.now();
     $('send').click();
     timings.cancel_ui_ms=Math.round(performance.now()-start);
-    if(job||current.partial||current.messages.length||current.draft!=='Sadece Merhaba yaz.')return verify(false);
+    if(state.job||state.current.partial||state.current.messages.length||state.current.draft!=='Sadece Merhaba yaz.')return verify(false);
     sentAt=performance.now();
     $('send').click();
-    if(!job||job.id===v.id)return verify(false);
-    attempt=job.id;
+    if(!state.job||state.job.id===v.id)return verify(false);
+    attempt=state.job.id;
    }
-  }else if(v?.type==='chunk'&&v.id===attempt&&job?.text.trim()){
+  }else if(v?.type==='chunk'&&v.id===attempt&&state.job?.text.trim()){
    const key=cancelled?'retry_first_ms':'first_ms';
    timings[key]??=Math.round(performance.now()-sentAt);
    if(!cancelTest||cancelled)return;
@@ -376,30 +381,30 @@ window.receive=v=>{
    const start=performance.now();
    $('send').click();
    timings.cancel_ui_ms=Math.round(performance.now()-start);
-   if(job||current.messages.length||!current.partial||!$('messages').querySelector('.partial')||
-      current.draft!=='Sadece Merhaba yaz.'||performance.now()-start>1000)return verify(false);
+   if(state.job||state.current.messages.length||!state.current.partial||!$('messages').querySelector('.partial')||
+      state.current.draft!=='Sadece Merhaba yaz.'||performance.now()-start>1000)return verify(false);
    const snapshot=chatSnapshot();
    const archived=snapshot.chats[snapshot.active];
-   if(archived.draft!==current.draft||archived.messages.length||'partial' in archived)return verify(false);
-   if(!realCancel&&JSON.stringify(snapshot).includes(current.partial))return verify(false);
+   if(archived.draft!==state.current.draft||archived.messages.length||'partial' in archived)return verify(false);
+   if(!realCancel&&JSON.stringify(snapshot).includes(state.current.partial))return verify(false);
    sentAt=performance.now();
    $('send').click();
-   if(!job||job.id===v.id)return verify(false);
-   attempt=job.id;
-   const beforeQueue=job.el.textContent;
+   if(!state.job||state.job.id===v.id)return verify(false);
+   attempt=state.job.id;
+   const beforeQueue=state.job.el.textContent;
    handle({type:'queue',id:v.id,wait_ms:null});
    handle({type:'queue',id:v.id,wait_ms:900});
-   if(job.el.textContent!==beforeQueue||job.waitMs!==undefined)return verify(false);
+   if(state.job.el.textContent!==beforeQueue||state.job.waitMs!==undefined)return verify(false);
    handle({type:'chunk',id:v.id,text:'stale'});
-   if(job.text)return verify(false);
+   if(state.job.text)return verify(false);
   }else if(v?.type==='done'&&v.id===attempt){
    timings.complete_ms=Math.round(performance.now()-sentAt);
    if(cancelTest&&!realCancel&&(!sawQueue||!(timings.retry_queue_ms>0)))return verify(false);
    if(timings.queue_ms==null||(!deviceCancel&&timings.first_ms==null)||
       (cancelTest&&(timings.retry_first_ms==null||timings.retry_queue_ms==null)))return verify(false);
-   if(cancelTest&&(!cancelled||current.partial||!current.messages[1]?.content.trim()))return verify(false);
-   if(cancelTest&&!realCancel&&current.messages[1].content!=='Tekrar başarılı')return verify(false);
-   verify(!v.error&&current.messages.length===2&&!!$('messages').querySelector('.assistant')?.textContent.trim());
+   if(cancelTest&&(!cancelled||state.current.partial||!state.current.messages[1]?.content.trim()))return verify(false);
+   if(cancelTest&&!realCancel&&state.current.messages[1].content!=='Tekrar başarılı')return verify(false);
+   verify(!v.error&&state.current.messages.length===2&&!!$('messages').querySelector('.assistant')?.textContent.trim());
   }
  }catch{verify(false)}
 };

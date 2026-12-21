@@ -4,7 +4,7 @@ function textPrefix(text,limit){
  const end=text.charCodeAt(limit-1);
  return text.slice(0,end>=0xd800&&end<=0xdbff?limit-1:limit);
 }
-let chats=[],current,job=null,seq=0,online=false,busy=false;
+let chats=[],seq=0;
 const chatScopes=new Map(),handoffFields=['goal','done','remaining','check','taskPaths','kind','preferred','labId'];
 let chatKey='';
 function registerScope(key,label){
@@ -13,10 +13,10 @@ function registerScope(key,label){
  $('scopeBar').hidden=false;
 }
 function switchChatScope(key){
- if(job||busy||working){$('scope').value=chatKey;note('Önce geçerli işlemi tamamla.');return}
+ if(state.job||state.busy||state.working){$('scope').value=chatKey;note('Önce geçerli işlemi tamamla.');return}
  if(key===chatKey)return;
  const handoff=Object.fromEntries(handoffFields.map(id=>[id,$(id).value]));
- chatScopes.set(chatKey,{chats,current,handoff});
+ chatScopes.set(chatKey,{chats,current:state.current,handoff});
  const restored=chatScopes.get(key);
  chatScopes.delete(key);chatKey=key;$('scope').value=key;
  $('withChats').checked=false;
@@ -49,7 +49,7 @@ function list(){
   }
   const b=document.createElement('button');b.innerHTML=icon('chat')+'<span></span>';
   b.firstChild.setAttribute('width','17');b.firstChild.style.flexShrink=0;
-  b.lastChild.textContent=textPrefix(preview,70);b.title=textPrefix(title,160);b.classList.toggle('active',chat===current);
+  b.lastChild.textContent=textPrefix(preview,70);b.title=textPrefix(title,160);b.classList.toggle('active',chat===state.current);
   b.onclick=()=>switchTo(chat);$('history').append(b);
  }
  if(!$('history').children.length)$('history').textContent='Sohbet bulunamadı.';
@@ -60,7 +60,7 @@ function copyAction(text,label){
   try{
    if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);
    else {
-    const area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.left='-9999px';
+    const area=document.createElement('textarea');area.value=text;area.className='clipboard-fallback';
     document.body.append(area);area.select();let ok;
     try{ok=document.execCommand('copy')}finally{area.remove()}
     if(!ok)throw Error()
@@ -106,11 +106,11 @@ function article(role,text,complete=false,message){
  const el=document.createElement('article');el.className=role;
  if(role==='assistant'&&complete){
   formatted(el,text);
-  if(current.coding)codeActions(el,message);
+  if(state.current.coding)codeActions(el,message);
   const bar=document.createElement('div'),save=document.createElement('button');bar.className='responseTools';
   save.textContent='Not taslağı oluştur';
   save.onclick=()=>{
-   if(job||working||busy)return note('İşlem bitince tekrar dene.');
+   if(state.job||state.working||state.busy)return note('İşlem bitince tekrar dene.');
    if(chatKey&&chatKey!==projectKey)return note('Kaydetmek için bu projenin klasörünü yeniden seç.');
    openVault(chatKey||null);prepareRecord({content:text},'note')
   };
@@ -121,62 +121,62 @@ function article(role,text,complete=false,message){
 function bottom(){$('center').scrollTop=$('center').scrollHeight}
 function render(){
  const m=$('messages');m.replaceChildren();
- const empty=!current.messages.length&&!job&&!current.partial;
+ const empty=!state.current.messages.length&&!state.job&&!state.current.partial;
  $('welcome').hidden=!empty;m.hidden=empty;
  codeView();
- current.messages.forEach(x=>article(x.role,x.content,true,x));
- if(!job&&current.partial){
-  const box=article('partial',current.partial),bar=document.createElement('div');
+ state.current.messages.forEach(x=>article(x.role,x.content,true,x));
+ if(!state.job&&state.current.partial){
+  const box=article('partial',state.current.partial),bar=document.createElement('div');
   const dismiss=document.createElement('button');
   bar.className='responseTools';dismiss.textContent='Kapat';
-  dismiss.onclick=()=>{current.partial='';render()};
-  bar.append(copyAction(current.partial,'Yarım yanıtı kopyala'),dismiss);box.append(bar);
+  dismiss.onclick=()=>{state.current.partial='';render()};
+  bar.append(copyAction(state.current.partial,'Yarım yanıtı kopyala'),dismiss);box.append(bar);
  }
- $('input').value=current.draft;size();
- $('file').hidden=!current.file;$('file').textContent=current.file?current.file.name+'  ×':'';
- $('send').innerHTML=icon(job?'stop':'up');$('send').title=job?'Durdur':'Gönder';
- for(const name of ['input','model','attach','fast','open','new','file','refresh','save','export','retry','saveChats','loadChats'])$(name).disabled=!!job;
+ $('input').value=state.current.draft;size();
+ $('file').hidden=!state.current.file;$('file').textContent=state.current.file?state.current.file.name+'  ×':'';
+ $('send').innerHTML=icon(state.job?'stop':'up');$('send').title=state.job?'Durdur':'Gönder';
+ for(const name of ['input','model','attach','fast','open','new','file','refresh','save','export','retry','saveChats','loadChats'])$(name).disabled=!!state.job;
  list();bottom();
 }
 function switchTo(chat){
- if(job||busy)return note('Önce geçerli işlemi tamamla.');
- current=chat;note();if(narrow.matches)document.body.classList.add('fold');
- if(current.model){
-  if([...$('model').options].some(o=>o.value===current.model))$('model').value=current.model;
+ if(state.job||state.busy)return note('Önce geçerli işlemi tamamla.');
+ state.current=chat;note();if(narrow.matches)document.body.classList.add('fold');
+ if(state.current.model){
+  if([...$('model').options].some(o=>o.value===state.current.model))$('model').value=state.current.model;
   else note('Önceki model mevcut değil. Göndermeden önce seçili modeli kontrol et.');
  }
  render();$('input').focus();
  if($('recoverDraft').checked)remember();
 }
 function create(data={}){
- if(job||busy)return;
- const chat={coding:!!current?.coding,messages:data.messages||[],model:data.model,draft:'',file:null};
+ if(state.job||state.busy)return;
+ const chat={coding:!!state.current?.coding,messages:data.messages||[],model:data.model,draft:'',file:null};
  chats.unshift(chat);$('search').value='';switchTo(chat);
 }
-$('new').onclick=()=>{if(current.messages.length||current.draft||current.file)create();else $('input').focus()};
+$('new').onclick=()=>{if(state.current.messages.length||state.current.draft||state.current.file)create();else $('input').focus()};
 $('search').oninput=list;
-$('input').oninput=()=>{current.draft=$('input').value;size();if(!current.messages.length||$('search').value)list()};
-$('file').onclick=()=>{current.file=null;render()};
+$('input').oninput=()=>{state.current.draft=$('input').value;size();if(!state.current.messages.length||$('search').value)list()};
+$('file').onclick=()=>{state.current.file=null;render()};
 $('fast').onclick=()=>{$('fast').ariaPressed=String($('fast').ariaPressed!=='true')};
-$('model').onchange=()=>{current.model=$('model').value;note()};
+$('model').onchange=()=>{state.current.model=$('model').value;note()};
 document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{
- const input=$('input'),text=b.dataset.prompt+current.draft;
+ const input=$('input'),text=b.dataset.prompt+state.current.draft;
  if(text.length>input.maxLength)return note('Taslak uzun. Önce biraz kısalt.');
  input.value=text;input.dispatchEvent(new Event('input'));input.focus()
 });
 function load(){
- if(job)return;
- $('status').textContent='Bağlanıyor…';$('status').className='';online=false;send('models');
+ if(state.job)return;
+ $('status').textContent='Bağlanıyor…';$('status').className='';state.online=false;send('models');
 }
 $('retry').onclick=()=>{$('prefs').close();load()};$('refresh').onclick=load;
 $('start').onclick=()=>{$('start').disabled=true;note('Yerel Ollama bekleniyor…');send('start')};
 $('stay').onclick=()=>$('exit').close();
 $('leave').onclick=exitAfterSave;
 $('discardExit').onclick=()=>send('exit');
-$('exit').oncancel=e=>{if(closingTicket)e.preventDefault()};
+$('exit').oncancel=e=>{if(state.closingTicket)e.preventDefault()};
 function chatSnapshot(){
  const rows=chats.filter(c=>c.messages.length||c.draft);
- return {...(chatKey?{version:2,scope:chatKey}:{version:1}),active:Math.max(0,rows.indexOf(current)),
+ return {...(chatKey?{version:2,scope:chatKey}:{version:1}),active:Math.max(0,rows.indexOf(state.current)),
   chats:rows.map(({messages,model,draft})=>({messages,model:model||'',draft}))};
 }
 function mergeSnapshot(data){
@@ -198,78 +198,78 @@ function mergeSnapshot(data){
   }
   if(i===data.active)selected=known.get(id);
  });
- if(chats.length===1&&!current.messages.length&&!current.draft&&!current.file)chats=[];
+ if(chats.length===1&&!state.current.messages.length&&!state.current.draft&&!state.current.file)chats=[];
  chats.unshift(...added);$('search').value='';switchTo(selected);
  note(added.length+' sohbet eklendi. '+(data.chats.length-added.length)+' aynı kayıt atlandı. '+$('notice').textContent);
 }
 $('saveChats').onclick=()=>{
- if(job||busy)return;
+ if(state.job||state.busy)return;
  const data=chatSnapshot();
  if(!data.chats.length)return note('Kaydedilecek sohbet veya taslak yok. Dosya ekleri arşive alınmaz.');
- busy=true;send('saveChats',{data});
+ state.busy=true;send('saveChats',{data});
 };
 $('loadChats').onclick=()=>{
- if(job||busy)return;
- busy=true;send('loadChats');
+ if(state.job||state.busy)return;
+ state.busy=true;send('loadChats');
 };
 $('archiveBeforeExit').onclick=()=>{
  $('exit').close();$('saveChats').click();
 };
 for(const cmd of ['open','attach','save','export'])$(cmd).onclick=()=>{
- if(busy||job)return;
+ if(state.busy||state.job)return;
  const writing=cmd==='save'||cmd==='export';
- if(writing&&!current.messages.length)return note('Önce bir sohbet başlat.');
- busy=true;send(cmd,writing?{session:{version:1,model:current.model||$('model').value,messages:current.messages}}:{});
+ if(writing&&!state.current.messages.length)return note('Önce bir sohbet başlat.');
+ state.busy=true;send(cmd,writing?{session:{version:1,model:state.current.model||$('model').value,messages:state.current.messages}}:{});
 };
 function finish(err){
- if(!job)return;
+ if(!state.job)return;
  if(!err){
-  const reply={role:'assistant',content:job.text};
-  current.messages.push({role:'user',content:current.draft},reply);
-  if(current.coding&&current.file?.hash){
-   const {name:path,hash,projectKey}=current.file;
+  const reply={role:'assistant',content:state.job.text};
+  state.current.messages.push({role:'user',content:state.current.draft},reply);
+  if(state.current.coding&&state.current.file?.hash){
+   const {name:path,hash,projectKey}=state.current.file;
    proposals.set(reply,{path,hash,projectKey})
   }
-  current.draft='';current.file=null;current.partial='';
- }else if(job.text.trim())current.partial=job.text;
- job=null;render();if($('recoverDraft').checked)remember();note(err);$('input').focus();
+  state.current.draft='';state.current.file=null;state.current.partial='';
+ }else if(state.job.text.trim())state.current.partial=state.job.text;
+ state.job=null;render();if($('recoverDraft').checked)remember();note(err);$('input').focus();
 }
 function submit(){
- if(job){send('stop');finish('Yanıt durduruldu. Taslağın korundu.');return}
- if(busy||working)return;
- if(!online)return note('Yerel model seçmek için modelleri yenile.');
- if(!current.draft.trim())return $('input').focus();
- if(current.file?.hash&&(current.file.projectKey!==projectKey||chatKey!==projectKey))return note('Kaynak klasörünü yeniden seç.');
- const model=$('model').value;current.model=model;note();
- job={id:++seq,text:''};render();article('user',current.draft+(current.file?'\nEk: '+current.file.name:''));
- job.el=article('assistant','Yanıt hazırlanıyor…');job.el.classList.add('thinking');bottom();
- send('send',{id:job.id,model,coding:!!current.coding,fast:$('fast').ariaPressed==='true',history:current.messages,draft:current.draft,file:current.file});
+ if(state.job){send('stop');finish('Yanıt durduruldu. Taslağın korundu.');return}
+ if(state.busy||state.working)return;
+ if(!state.online)return note('Yerel model seçmek için modelleri yenile.');
+ if(!state.current.draft.trim())return $('input').focus();
+ if(state.current.file?.hash&&(state.current.file.projectKey!==projectKey||chatKey!==projectKey))return note('Kaynak klasörünü yeniden seç.');
+ const model=$('model').value;state.current.model=model;note();
+ state.job={id:++seq,text:''};render();article('user',state.current.draft+(state.current.file?'\nEk: '+state.current.file.name:''));
+ state.job.el=article('assistant','Yanıt hazırlanıyor…');state.job.el.classList.add('thinking');bottom();
+ send('send',{id:state.job.id,model,coding:!!state.current.coding,fast:$('fast').ariaPressed==='true',history:state.current.messages,draft:state.current.draft,file:state.current.file});
 }
 $('send').onclick=submit;
 $('input').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey&&($('enter').checked||e.ctrlKey)){e.preventDefault();submit()}};
 document.onkeydown=e=>{
  if($('taskDialog').open||$('bDialog').open)return;
  if($('prefs').open||$('tools').open||$('vault').open||$('exit').open)return;
- if(studioBoard.key(e))return;
+ if(state.studioBoard.key(e))return;
  if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();$('brain').click()}
  if(e.ctrlKey&&e.key.toLowerCase()==='n'){e.preventDefault();$('new').click()}
  if(e.ctrlKey&&e.key.toLowerCase()==='s'){e.preventDefault();$(e.shiftKey?'saveChats':'save').click()}
- if(e.key==='Escape'){if(job)submit();$('menu').hidden=true}
+ if(e.key==='Escape'){if(state.job)submit();$('menu').hidden=true}
 };
-let pendingSave,recoveryReady=false,saveTicket=0,confirmedTicket=0,closingTicket=0;
+let pendingSave,saveTicket=0,confirmedTicket=0;
 function exitAfterSave(){
- if(closingTicket)return;
- if(!recoveryReady||(!pendingSave&&confirmedTicket===saveTicket))return send('exit');
+ if(state.closingTicket)return;
+ if(!state.recoveryReady||(!pendingSave&&confirmedTicket===saveTicket))return send('exit');
  if(!$('exit').open)$('exit').showModal();
  $('exitStatus').textContent='Yerel kayıt tamamlanıyor…';
  $('discardExit').hidden=true;
  for(const id of ['stay','leave','archiveBeforeExit'])$(id).disabled=true;
- remember();closingTicket=saveTicket;
+ remember();state.closingTicket=saveTicket;
 }
 function remember(){
- if(!recoveryReady)return;
+ if(!state.recoveryReady)return;
  clearTimeout(pendingSave);pendingSave=null;
- send('remember',{ticket:++saveTicket,enabled:$('recoverDraft').checked,remember:$('rememberVault').checked,rememberProject:$('rememberProject').checked,draftScope:chatKey,draft:$('recoverDraft').checked?current.draft:'',dark:$('theme').checked,fast:$('fast').ariaPressed==='true'})
+ send('remember',{ticket:++saveTicket,enabled:$('recoverDraft').checked,remember:$('rememberVault').checked,rememberProject:$('rememberProject').checked,draftScope:chatKey,draft:$('recoverDraft').checked?state.current.draft:'',dark:$('theme').checked,fast:$('fast').ariaPressed==='true'})
 }
 for(const id of ['recoverDraft','rememberVault','rememberProject','theme'])$(id).addEventListener('change',remember);
 $('fast').addEventListener('click',remember);

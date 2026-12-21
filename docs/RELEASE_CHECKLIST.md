@@ -45,8 +45,8 @@ for each run. Existing reports are never overwritten or appended to.
 
 ```powershell
 python scripts/check_process_writes.py --rounds 50
-python scripts/soak_workspace.py --seconds 7200 --workers 4 --report "$env:TEMP/eminhub-soak.jsonl"
-python scripts/summarize_soak.py "$env:TEMP/eminhub-soak.jsonl" --minimum-seconds 7200 --minimum-workers 4
+python scripts/arsiv/soak_workspace.py --seconds 7200 --workers 4 --report "$env:TEMP/eminhub-soak.jsonl"
+python scripts/arsiv/summarize_soak.py "$env:TEMP/eminhub-soak.jsonl" --minimum-seconds 7200 --minimum-workers 4
 ```
 
 The summary exits with 0 for a completed run meeting the requested duration,
@@ -59,7 +59,7 @@ between samples may be missed. A positive delta alone does not prove a leak.
 
 ### Selected edit and recovery exercise
 
-Run `python scripts/soak_recovery.py --seconds 600 --report "$env:TEMP/eminhub-recovery.jsonl"`
+Run `python scripts/arsiv/soak_recovery.py --seconds 600 --report "$env:TEMP/eminhub-recovery.jsonl"`
 with the same environment and a fresh report path. The exercise rotates two
 selected files out of five in temporary directories. Each cycle checks either
 an external edit before approval or a byte-exact restore across mixed UTF-8
@@ -70,14 +70,14 @@ Validate the duration, expected conflict count and largest sampling gap.
 The example allows 15 seconds of scheduling overhead per minute.
 
 ```powershell
-python scripts/summarize_soak.py "$env:TEMP/eminhub-recovery.jsonl" --recovery --minimum-seconds 600 --max-gap 75
+python scripts/arsiv/summarize_soak.py "$env:TEMP/eminhub-recovery.jsonl" --recovery --minimum-seconds 600 --max-gap 75
 ```
 
 ### Interrupted batches
 
 ```powershell
-python scripts/soak_interruptions.py --seconds 600 --report "$env:TEMP/eminhub-interruptions.jsonl"
-python scripts/summarize_soak.py "$env:TEMP/eminhub-interruptions.jsonl" --interruptions --minimum-seconds 600 --max-gap 75
+python scripts/arsiv/soak_interruptions.py --seconds 600 --report "$env:TEMP/eminhub-interruptions.jsonl"
+python scripts/arsiv/summarize_soak.py "$env:TEMP/eminhub-interruptions.jsonl" --interruptions --minimum-seconds 600 --max-gap 75
 ```
 
 The test interrupts a batch after each of five writes. It combines those

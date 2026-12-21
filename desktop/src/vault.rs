@@ -217,7 +217,7 @@ mod tests {
         assert!(related_decisions(d.path(), "other").unwrap().is_empty());
     }
     fn sample() -> Value {
-        json!({"title":"İş planı","body":"Önce doğrula","kind":"task","next":"Test et","source":"docs/PLAN.md"})
+        json!({"title":"İş planı","body":"Önce doğrula","kind":"task","next":"Test et","source":"docs/arsiv/PLAN.md"})
     }
     #[test]
     fn reopen() {
@@ -231,7 +231,7 @@ mod tests {
             v["rows"][0]["body"]
                 .as_str()
                 .unwrap()
-                .contains("docs/PLAN.md")
+                .contains("docs/arsiv/PLAN.md")
         )
     }
     #[test]

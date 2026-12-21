@@ -53,6 +53,12 @@
  $('bTaskName').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('bAddTask').click()}};
  const recover=$('bRecover'),protection=$('bProtection');
  let revision=null,writing=false,queued=false,timer=null,resume=null;
+ const draftWaiters=[];
+ function flushDraft(){
+  if(timer)flush();
+  if(!writing)return Promise.resolve(true);
+  return new Promise(resolve=>draftWaiters.push(resolve))
+ }
  function flush(){
   clearTimeout(timer);timer=null;
   if(revision===null)return;
@@ -76,6 +82,7 @@
    protection.textContent=v.value.enabled?'Windows hesabıyla korunuyor':'Kapalı';
    if(queued){queued=false;flush()}
   }
+  if(!writing)for(const resolve of draftWaiters.splice(0))resolve(!v.error);
   if(initial)request('list')
  }
  function restoreDraft(){

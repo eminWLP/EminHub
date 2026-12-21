@@ -1,5 +1,5 @@
 // The project journal is independent of local chat, selected research folders and vaults.
-const studioBoard=(()=>{
+state.studioBoard=(()=>{
  const fields={title:'Proje',goal:'Hedef',result:'Son doğrulanmış sonuç',source:'Kaynak',next:'Sıradaki adım',notes:'Özel notlar'};
  const box=k=>$('b'+k[0].toUpperCase()+k.slice(1));
  const entries=()=>Object.keys(fields).map(k=>[k,box(k).value.trim()]);
@@ -26,7 +26,6 @@ const studioBoard=(()=>{
   }
   if(!projects.childElementCount)projects.append(element('p',q?'Sonuç yok.':'İlk projeni oluştur.'))
  }
- $('bLandscape').innerHTML=$('art').innerHTML.replaceAll('sun','boardSun');
  function pageView(id){
   for(const panel of ['bHome','bTaskList','bForm'])$(panel).hidden=panel!==id;
   $('bToday').setAttribute('aria-current',String(id==='bHome'));
@@ -217,7 +216,7 @@ const studioBoard=(()=>{
  $('bChat').onclick=()=>{chat();codingMode(false)};
  $('boardHome').onclick=()=>{
   $('board').hidden=false;
-  if(!loaded&&!pending&&!writing)studioBoard.start();
+  if(!loaded&&!pending&&!writing)state.studioBoard.start();
   $('bToday').focus()
  };
  function key(e){
@@ -235,7 +234,9 @@ const studioBoard=(()=>{
   if(text.length>1500){$(origin==='tools'?'toolInfo':'vMsg').textContent='Kaynak alanında yeterli yer yok. Önce metni kısalt.';return}
   $(origin).close();showForm();box('source').value=text;changed();box('source').focus()
  }
- return {reply,key,chat,cite,cloudReply,start:()=>{revision=null;loaded=false;dirty=false;send('board',{action:'draft'})},dirty:()=>dirty||!!$('bAnswer').value,pending:()=>!!pending||sending,protecting:()=>{if(timer)flush();return writing}}
+ return {reply,key,chat,cite,cloudReply,start:()=>{revision=null;loaded=false;dirty=false;send('board',{action:'draft'})},dirty:()=>dirty||!!$('bAnswer').value,pending:()=>!!pending||sending,protecting:()=>!!timer||writing,flushDraft}
 })();
-if(document.body.dataset.start==='board')studioBoard.start();
-else studioBoard.chat();
+document.addEventListener('DOMContentLoaded',()=>{
+ if(document.body.dataset.start==='board')state.studioBoard.start();
+ else state.studioBoard.chat();
+},{once:true});

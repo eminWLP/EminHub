@@ -96,7 +96,7 @@ class CheckpointTests(unittest.TestCase):
 
 class InterruptedBatchTests(unittest.TestCase):
     def test_review_after_interruption(self):
-        from scripts.soak_interruptions import cycle
+        from scripts.arsiv.soak_interruptions import cycle
         for index, expected in ((0, (0, 1)), (4, (3, 2)), (14, (4, 1)),
                                 (21, (2, 1)), (25, (1, 0)), (29, (4, 1))):
             with self.subTest(index=index):

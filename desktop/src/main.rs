@@ -26,59 +26,140 @@ use tao::{
 use wry::{WebContext, WebViewBuilder};
 
 enum Ui {
-    Request(String),
+    Request(Value, &'static str),
     Reply(Value),
     Timeout,
 }
 
+const NORMAL_IPC_LIMIT: usize = 1024 * 1024;
+const CHAT_IPC_LIMIT: usize = 4 * 1024 * 1024 + 65536;
+const ARCHIVE_IPC_LIMIT: usize = 20 * 1024 * 1024;
+const VIDEO_IPC_LIMIT: usize = 9 * 1024 * 1024;
+
 fn trusted_ipc_source(uri: &str, bytes: usize) -> bool {
-    // NavigateToString uses about:blank. Keep native commands restricted to
-    // the embedded document and bound JSON parsing to the archive limit.
-    uri == "about:blank" && bytes <= 128 * 1024 * 1024
+    uri == "about:blank" && bytes <= ARCHIVE_IPC_LIMIT
 }
 
-#[test]
-fn ipc_source_is_restricted() {
-    assert!(trusted_ipc_source("about:blank", 1024));
-    assert!(!trusted_ipc_source("https://example.com", 1));
-    assert!(!trusted_ipc_source("about:blank#other", 1));
-    assert!(!trusted_ipc_source("about:blank", 128 * 1024 * 1024 + 1));
+fn allowed_request(cmd: &Value, bytes: usize) -> bool {
+    let limit = match cmd["cmd"].as_str() {
+        Some("saveChats") => ARCHIVE_IPC_LIMIT,
+        Some("deliver") => VIDEO_IPC_LIMIT,
+        Some("send" | "save" | "export") => CHAT_IPC_LIMIT,
+        _ => NORMAL_IPC_LIMIT,
+    };
+    bytes <= limit
 }
 
-fn test_renderer() -> String {
-    let orbit = eminhub_desktop::delivery::GAME
-        .split_once("<script>")
-        .unwrap()
-        .1
-        .split_once("</script>")
-        .unwrap()
-        .0;
-    let draw = orbit
-        .split_once("function draw(x)")
-        .unwrap()
-        .1
-        .split_once("function move")
-        .unwrap()
-        .0;
-    let render = orbit.split_once("async function renderClip(){").unwrap().1;
-    format!(
-        "async function studioClip(c){{const g=c.getContext('2d');function draw(x){draw} {render}"
-    )
+// JSON.parse preserves JSON object semantics, including keys such as __proto__.
+fn receive_script(value: &Value) -> Result<String, serde_json::Error> {
+    let json = serde_json::to_string(value)?;
+    let literal = serde_json::to_string(&json)?
+        .replace('<', "\\u003c")
+        .replace('>', "\\u003e")
+        .replace('&', "\\u0026")
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029");
+    Ok(format!("window.receive(JSON.parse({literal}))"))
 }
 
-fn build_html(
-    tasks_enabled: bool,
+#[derive(Clone, Copy)]
+pub(crate) struct AppConfig {
     test: bool,
     board_test: bool,
     live: bool,
     cancel_test: bool,
     real_cancel: bool,
     device_cancel: bool,
-) -> String {
-    let renderer = if test { test_renderer() } else { String::new() };
-    let board = include_str!("board.js")
-        .replace("/*TASKS*/", include_str!("tasks.js"))
-        .replace("/*BRIDGE*/", include_str!("bridge.js"));
+    compact: bool,
+    tasks_enabled: bool,
+    timings: bool,
+}
+
+impl AppConfig {
+    fn from_args() -> Self {
+        let args: Vec<_> = std::env::args().collect();
+        let has = |arg: &str| args.iter().any(|a| a == arg);
+        let board_test = has("--board-test");
+        let test = board_test || has("--self-test");
+        let live = test && has("--live");
+        let real_cancel = live && has("--live-cancel");
+        let device_cancel = live && !real_cancel && has("--device-cancel-test");
+        Self {
+            test,
+            board_test,
+            live,
+            real_cancel,
+            device_cancel,
+            cancel_test: device_cancel || real_cancel || (live && has("--cancel-test")),
+            compact: test && has("--compact"),
+            tasks_enabled: !has("--no-research-tasks"),
+            timings: has("--timings"),
+        }
+    }
+}
+
+// Insert each template slot once, without interpreting markers inside assets.
+fn fill_template(template: &str, slots: &[(&str, &str)]) -> Result<String, &'static str> {
+    if slots
+        .iter()
+        .any(|(marker, _)| template.matches(marker).count() != 1)
+    {
+        return Err("HTML şablon alanları geçersiz.");
+    }
+    let mut rest = template;
+    let mut output =
+        String::with_capacity(template.len() + slots.iter().map(|(_, s)| s.len()).sum::<usize>());
+    while let Some((offset, marker, value)) = slots
+        .iter()
+        .filter_map(|(marker, value)| rest.find(marker).map(|offset| (offset, *marker, *value)))
+        .min_by_key(|(offset, _, _)| *offset)
+    {
+        output.push_str(&rest[..offset]);
+        output.push_str(value);
+        rest = &rest[offset + marker.len()..];
+    }
+    output.push_str(rest);
+    Ok(output)
+}
+
+// CSP hashes cover the exact text the HTML parser sees after newline normalization.
+fn csp_hash(text: &str) -> String {
+    use sha2::{Digest, Sha256};
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let digest = Sha256::digest(text.as_bytes());
+    let mut encoded = String::new();
+    for chunk in digest.chunks(3) {
+        let n = (u32::from(chunk[0]) << 16)
+            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*chunk.get(2).unwrap_or(&0));
+        encoded.push(ALPHABET[((n >> 18) & 63) as usize] as char);
+        encoded.push(ALPHABET[((n >> 12) & 63) as usize] as char);
+        encoded.push(if chunk.len() > 1 {
+            ALPHABET[((n >> 6) & 63) as usize] as char
+        } else {
+            '='
+        });
+        encoded.push(if chunk.len() > 2 {
+            ALPHABET[(n & 63) as usize] as char
+        } else {
+            '='
+        });
+    }
+    format!("'sha256-{encoded}'")
+}
+
+fn normalized_hash(source: &str) -> String {
+    csp_hash(&source.replace("\r\n", "\n").replace('\r', "\n"))
+}
+
+fn build_html(config: AppConfig) -> Result<String, &'static str> {
+    let board = fill_template(
+        include_str!("board.js"),
+        &[
+            ("/*TASKS*/", include_str!("tasks.js")),
+            ("/*BRIDGE*/", include_str!("bridge.js")),
+        ],
+    )?;
     let app = concat!(
         include_str!("app.js"),
         include_str!("chat.js"),
@@ -86,45 +167,98 @@ fn build_html(
         include_str!("tools.js"),
         include_str!("vault.js"),
     );
-    let html = include_str!("index.html")
-        .replace("/*RENDERER*/", &renderer)
-        .replace("{{tasksHidden}}", if tasks_enabled { "" } else { "hidden" })
-        .replace("/*TASKJS*/", include_str!("research_task.js"))
-        .replace("{{studioVersion}}", env!("CARGO_PKG_VERSION"))
-        .replace(
-            "127.0.0.1:11434",
-            &model::local_address().unwrap_or_default(),
-        )
-        .replace("{{start}}", if board_test { "board" } else { "chat" })
-        .replace("<!--BOARD-->", include_str!("board.html"))
-        .replace("/*BOARDJS*/", &board)
-        .replace(
-            "/*CSS*/",
-            concat!(include_str!("style.css"), "\n", include_str!("board.css")),
-        )
-        .replace("/*JS*/", app);
-    if test {
-        html.replace(
-            "</script>",
-            &format!(
-                "\nconst liveTest={live},cancelTest={cancel_test},realCancel={real_cancel},deviceCancel={device_cancel},compactTest={},expectedVersion='{}';\n{}\n</script>",
-                std::env::args().any(|arg| arg == "--compact"),
-                env!("CARGO_PKG_VERSION"),
-                if board_test {
-                    include_str!("board_check.js")
-                } else {
-                    include_str!("check.js")
-                }
-            ),
-        )
+    // Test scripts are a separate script element and never enter production HTML.
+    let mut script_hashes = Vec::new();
+    let test_assets = if config.test {
+        let checks = if config.board_test {
+            include_str!("board_check.js")
+        } else {
+            include_str!("check.js")
+        };
+        let flags = format!(
+            "const liveTest={},cancelTest={},realCancel={},deviceCancel={},compactTest={},expectedVersion='{}';",
+            config.live,
+            config.cancel_test,
+            config.real_cancel,
+            config.device_cancel,
+            config.compact,
+            env!("CARGO_PKG_VERSION"),
+        );
+        let source = format!(
+            "\n{flags}\n{}\n{checks}\nconst testReceive=window.receive;\nwindow.receive=v=>{{lastTestEvent=v?.type;return testReceive(v)}};\n",
+            include_str!("test_renderer.js")
+        );
+        script_hashes.push(normalized_hash(&source));
+        format!("<script>{source}</script>")
     } else {
-        html
-    }
+        String::new()
+    };
+    let bootstrap = if config.test {
+        let source = r#"
+        let lastTestEvent='none';
+        const reportTestFailure = reason => {
+            window.ipc.postMessage(JSON.stringify({cmd:'checked',ok:false,
+                timings:{reason,stage:typeof stage==='number'?stage:null,
+                    started:typeof started==='boolean'?started:null,lastTestEvent}}));
+        };
+        window.addEventListener('error', e => reportTestFailure(String(e.message).slice(0,160)));
+        window.addEventListener('unhandledrejection', () => reportTestFailure('unhandled rejection'));
+        setTimeout(() => {
+            if (typeof liveTest === 'undefined' || !liveTest) reportTestFailure('test watchdog');
+        }, 22000);
+        "#;
+        script_hashes.push(normalized_hash(source));
+        format!("<script>{source}</script>")
+    } else {
+        String::new()
+    };
+    let address = model::local_address()?;
+    let html = fill_template(
+        include_str!("index.html"),
+        &[
+            (
+                "{{tasksHidden}}",
+                if config.tasks_enabled { "" } else { "hidden" },
+            ),
+            ("{{studioVersion}}", env!("CARGO_PKG_VERSION")),
+            ("127.0.0.1:11434", &address),
+            (
+                "{{start}}",
+                if config.board_test { "board" } else { "chat" },
+            ),
+            ("<!--BOARD-->", include_str!("board.html")),
+            ("/*BOARDJS*/", &board),
+            (
+                "/*CSS*/",
+                concat!(include_str!("style.css"), "\n", include_str!("board.css")),
+            ),
+            ("/*JS*/", app),
+            ("/*TASKJS*/", include_str!("research_task.js")),
+            ("<!--TEST_BOOTSTRAP-->", &bootstrap),
+            ("<!--TEST_ASSETS-->", &test_assets),
+        ],
+    )?
+    .replace("\r\n", "\n");
+    let studio = format!(
+        "{app}\r\n{}\r\ndocument.addEventListener('DOMContentLoaded',()=>{{create();send('resume')}},{{once:true}});\r\n{board}",
+        include_str!("research_task.js")
+    );
+    script_hashes.push(normalized_hash(&studio));
+    let scripts = script_hashes.join(" ");
+    let styles = normalized_hash(concat!(
+        include_str!("style.css"),
+        "\n",
+        include_str!("board.css")
+    ));
+    let policy = format!(
+        "default-src 'none'; script-src {scripts}; script-src-attr 'none'; style-src {styles}; style-src-attr 'none'; media-src blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+    );
+    fill_template(&html, &[("{{CSP}}", &policy)])
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Err(error) = run() {
-        if !std::env::args().any(|arg| arg == "--self-test") {
+        if !AppConfig::from_args().test {
             let message = if wry::webview_version().is_err() {
                 "Microsoft Edge WebView2 Runtime bulunamadı. Windows uygulama ayarlarından WebView2 kurulumunu denetle. Gerekirse Microsoft'un resmi WebView2 kurulum aracını kullan."
             } else {
@@ -155,9 +289,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         64,
         64,
     )?;
-    let board_test = std::env::args().any(|arg| arg == "--board-test");
-    let test = board_test || std::env::args().any(|arg| arg == "--self-test");
-    let compact = test && std::env::args().any(|arg| arg == "--compact");
+    let config = AppConfig::from_args();
+    let compact = config.compact;
+    let test = config.test;
     let window = WindowBuilder::new()
         .with_window_icon(Some(small))
         .with_taskbar_icon(Some(large))
@@ -171,17 +305,29 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .build(&events)?;
     let tx = events.create_proxy();
     let ipc_proxy = tx.clone();
-    let live = test && std::env::args().any(|arg| arg == "--live");
-    let real_cancel = live && std::env::args().any(|arg| arg == "--live-cancel");
-    let device_cancel =
-        live && !real_cancel && std::env::args().any(|arg| arg == "--device-cancel-test");
-    let cancel_test = device_cancel
-        || real_cancel
-        || (live && std::env::args().any(|arg| arg == "--cancel-test"));
+    let (raw_tx, raw_rx) = std::sync::mpsc::sync_channel::<String>(16);
+    thread::Builder::new()
+        .name("studio-ipc-parser".into())
+        .spawn(move || {
+            for raw in raw_rx {
+                let Ok(cmd) = serde_json::from_str::<Value>(&raw) else {
+                    continue;
+                };
+                if allowed_request(&cmd, raw.len())
+                    && let Some(route) = ipc::route(&cmd)
+                {
+                    let _ = ipc_proxy.send_event(Ui::Request(cmd, route));
+                }
+            }
+        })?;
     if test {
         let timer = tx.clone();
         thread::spawn(move || {
-            thread::sleep(std::time::Duration::from_secs(if live { 270 } else { 25 }));
+            thread::sleep(std::time::Duration::from_secs(if config.live {
+                270
+            } else {
+                25
+            }));
             let _ = timer.send_event(Ui::Timeout);
         });
     }
@@ -190,16 +336,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .join("EminHub-WebView")
             .join(std::process::id().to_string()),
     ));
-    let tasks_enabled = !std::env::args().any(|arg| arg == "--no-research-tasks");
-    let html = build_html(
-        tasks_enabled,
-        test,
-        board_test,
-        live,
-        cancel_test,
-        real_cancel,
-        device_cancel,
-    );
+    let html = build_html(config)?;
     let first_navigation = AtomicBool::new(true);
     let view = WebViewBuilder::new_with_web_context(&mut context)
         .with_incognito(true)
@@ -213,7 +350,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if !trusted_ipc_source(&req.uri().to_string(), req.body().len()) {
                 return;
             }
-            let _ = ipc_proxy.send_event(Ui::Request(req.into_body()));
+            let _ = raw_tx.try_send(req.into_body());
         })
         .with_html(html)
         .build(&window)?;
@@ -233,13 +370,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let recovery_tx = if !test {
         ipc::spawn_recovery(tools.clone(), tx.clone())
     } else {
-        let (sender, _) = std::sync::mpsc::channel();
+        let (sender, _) = std::sync::mpsc::sync_channel(1);
         sender
     };
     let mut state = ipc::IpcState {
-        test,
-        live,
-        tasks_enabled,
+        config,
+        workers: ipc::WorkQueues::new()?,
         launch,
         cloud_busy: Arc::new(AtomicBool::new(false)),
         active: None,
@@ -262,20 +398,100 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             } => {
                 let _ = view.evaluate_script("window.receive({type:'close'})");
             }
-            Event::UserEvent(Ui::Reply(v)) => {
-                let _ = view.evaluate_script(&format!("window.receive({v})"));
-            }
-            Event::UserEvent(Ui::Request(raw)) => {
-                let Ok(cmd) = serde_json::from_str::<Value>(&raw) else {
-                    return;
-                };
+            Event::UserEvent(Ui::Reply(v)) => match receive_script(&v) {
+                Ok(script) => {
+                    let _ = view.evaluate_script(&script);
+                }
+                Err(_) => eprintln!("IPC yanıtı serileştirilemedi."),
+            },
+            Event::UserEvent(Ui::Request(cmd, route)) => {
                 let proxy = tx.clone();
                 let emit = move |v| {
                     let _ = proxy.send_event(Ui::Reply(v));
                 };
-                ipc::dispatch(&mut state, &window, control, cmd, emit);
+                ipc::dispatch(&mut state, &window, control, cmd, route, emit);
             }
             _ => {}
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn template_inserts_assets_without_reinterpreting_them() {
+        assert_eq!(
+            fill_template(
+                "A/*one*/B/*two*/",
+                &[("/*one*/", "/*two*/"), ("/*two*/", "C")]
+            ),
+            Ok("A/*two*/BC".to_owned())
+        );
+        assert!(fill_template("xx", &[("missing", "")]).is_err());
+        assert!(fill_template("xx", &[("x", "")]).is_err());
+    }
+
+    #[test]
+    fn production_html_excludes_test_assets() {
+        let mut config = AppConfig::from_args();
+        config.test = false;
+        let production = build_html(config).unwrap();
+        assert!(!production.contains("function studioClip("));
+        assert!(!production.contains("const timings={}"));
+        assert!(!production.contains("'unsafe-inline'"));
+        assert!(production.contains("script-src 'sha256-"));
+        assert!(production.contains("style-src-attr 'none'"));
+        config.test = true;
+        config.board_test = false;
+        let test = build_html(config).unwrap();
+        assert!(test.contains("function studioClip("));
+        assert!(test.contains("const timings={}"));
+    }
+
+    #[test]
+    fn csp_hash_matches_sha256_base64() {
+        assert_eq!(
+            csp_hash("abc"),
+            "'sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0='"
+        );
+        assert_eq!(normalized_hash("a\r\nb"), normalized_hash("a\nb"));
+    }
+
+    #[test]
+    fn reply_is_a_json_string_literal_and_round_trips() {
+        let value = json!({"__proto__": "</script><script>alert('x')</script>\u{2028}&"});
+        let script = receive_script(&value).unwrap();
+        assert!(!script.contains('<'));
+        assert!(!script.contains('\u{2028}'));
+        let literal = script
+            .strip_prefix("window.receive(JSON.parse(")
+            .unwrap()
+            .strip_suffix("))")
+            .unwrap();
+        let json: String = serde_json::from_str(literal).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&json).unwrap(), value);
+    }
+
+    #[test]
+    fn ipc_limits_depend_on_command_and_source() {
+        assert!(trusted_ipc_source("about:blank", ARCHIVE_IPC_LIMIT));
+        assert!(!trusted_ipc_source("https://example.com", 1));
+        assert!(!trusted_ipc_source("about:blank", ARCHIVE_IPC_LIMIT + 1));
+        assert!(!allowed_request(
+            &json!({"cmd":"tool"}),
+            NORMAL_IPC_LIMIT + 1
+        ));
+        assert!(allowed_request(
+            &json!({"cmd":"saveChats"}),
+            ARCHIVE_IPC_LIMIT
+        ));
+        assert!(allowed_request(&json!({"cmd":"deliver"}), VIDEO_IPC_LIMIT));
+        assert!(!allowed_request(
+            &json!({"cmd":"deliver"}),
+            VIDEO_IPC_LIMIT + 1
+        ));
+    }
 }

@@ -15,7 +15,7 @@ function showDelivery(value){
   const details=document.createElement('details'),title=document.createElement('summary'),pre=document.createElement('pre');
   title.textContent=file.name+' · Önizle';
   pre.textContent=file.text;
-  pre.style.cssText='white-space:pre-wrap;max-height:180px;overflow:auto';
+  pre.className='delivery-preview';
   details.append(title,pre);panel.append(details);
   button(file.name+' kaydet',()=>send('deliver',{projectKey,job,name:file.name,hash:file.hash}));
  }
@@ -116,7 +116,7 @@ function taskReply({id,value,error}){
   if(row.status==='current')li.append('\n'+row.excerpt);
   hash.textContent='SHA-256 · '+row.sha256;
   if(row.status==='current'&&p.state==='completed'&&!value.kind){
-   const pick=document.createElement('input');pick.type='checkbox';pick.checked=true;pick.value=String(value.rows.indexOf(row));pick.setAttribute('aria-label',row.path+' satır '+row.line);pick.style.width='auto';li.prepend(pick);
+   const pick=document.createElement('input');pick.type='checkbox';pick.checked=true;pick.value=String(value.rows.indexOf(row));pick.setAttribute('aria-label',row.path+' satır '+row.line);pick.className='row-choice';li.prepend(pick);
    $('makePanel').hidden=false;
   }
   li.append(hash);
@@ -134,7 +134,7 @@ function taskTick({id,value:p}){
   ' · son kesinleşen ilerleme '+p.files+(p.plan?' kaynak satırı':' dosya')+(p.line?' · satır '+p.line:'');
 }
 $('openTask').onclick=()=>{
- if(!projectKey||working||$('openTask').hidden)return;
+ if(!projectKey||state.working||$('openTask').hidden)return;
  if(taskScope!==projectKey)$('taskQuery').value='';
  taskBefore=taskNext=undefined;$('taskFilter').value='';$('taskFirst').hidden=$('taskOlder').hidden=true;
  taskScope=projectKey;taskId='';$('taskHistory').replaceChildren();$('taskRoute').textContent='';$('taskActive').textContent='';

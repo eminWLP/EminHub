@@ -237,7 +237,7 @@ Fark incelemesi aynı oturumda başlangıç kopyasına göre yapıldı. **Sonrak
 
 ## 19 Aralık 2026 — Yerel araştırma görevi
 
-[Denetim raporu bölüm 10](EMINHUB_DENETIM_2026-12-19.md) için ilk yerel uygulama. Kaynak ve debug derlemesi güncellendi. Kurulu Studio ve dağıtım paketi değiştirilmedi. Yayın kapısı kapalı.
+[Denetim raporu bölüm 10](arsiv/EMINHUB_DENETIM_2026-12-19.md) için ilk yerel uygulama. Kaynak ve debug derlemesi güncellendi. Kurulu Studio ve dağıtım paketi değiştirilmedi. Yayın kapısı kapalı.
 
 ### Kullanım ve davranış
 
@@ -263,7 +263,7 @@ Geri dönüşte önce özelliği kapat. Kaynak geri dönüşü gerekirse arşivi
 | Çakışma ve kesinti | İki yazıcı 40 ek tekrarda tek kazanan. Alt süreç 5 kez COMMIT öncesi, 5 kez hemen sonrası sonlandırıldı. 10/10 son kesinleşmiş kayıt ve olay sayısı tutarlı. Fiziksel elektrik kesintisi denenmedi |
 | WebView2 debug ve Node | Normal 380 ms, dar 400 ms, özellik kapalı 371 ms. Çıkışlar 0. İlk ikisinde gerçek geçici projede odak, form gönderimi, dialog yeniden açma ve iptal doğrulandı. JS sözdizimi geçti |
 
-Son debug ikilileriyle `scripts/benchmark_studio_search.py --documents 200 --queries 20` eşlenmiş karşılaştırması. Bu deney süreç başlatma dahil mevcut sıralı CLI aramasının regresyonunu ölçer. Görev kaydı yazma süresini ölçmez.
+Son debug ikilileriyle `scripts/arsiv/benchmark_studio_search.py --documents 200 --queries 20` eşlenmiş karşılaştırması. Bu deney süreç başlatma dahil mevcut sıralı CLI aramasının regresyonunu ölçer. Görev kaydı yazma süresini ölçmez.
 
 | Tur | Önce p95 ms | Sonra p95 ms | Fark | Doğru önce / sonra |
 |---|---:|---:|---:|---|
@@ -531,7 +531,7 @@ EminHub-Studio-Windows-x64.zip.sha256 dosyasını esas al.
 - Temiz Windows, güncellemeden geri dönüş, uzak CI, ekran okuyucu,
   gerçek gömme modeli, büyük kasa karşılaştırması ve iki saatlik kesintisiz
   kabul testi tamamlanmadan genel sürüm doğrulanmış sayılmamalı.
-  scripts/test-studio-soak.ps1 sentetik çekirdek döngüsünü çalıştırır.
+  scripts/arsiv/test-studio-soak.ps1 sentetik çekirdek döngüsünü çalıştırır.
   İlk koşu 164 turdan sonra kesildi. Her koşunun ayrı sonuç dizini var.
 
 ## Hedef
@@ -555,7 +555,7 @@ maddeleri henüz doğrulanmadı. Bu plan bir yayın onayı değildir.
 | dist/studio-build.log ve dist/studio-final.log | 49 Rust başarılı, 228 Python başarılı, 2 atlandı | Atlanan Windows dosya testleri açık kalıyor |
 | desktop/src/app.js ve desktop/README.md | Kapanışta kontrol var, işlem sürerken kapatma isteği yanıtsız kalıyor. Açık sohbetler ve tema bellekte | Kullanıcıya durum ve kurtarma seçenekleri gerekli |
 | desktop/src/cli.rs, desktop/src/tools.rs ve desktop/README.md | Komut satırı, Studio ve klasik uygulamanın yetenekleri farklı | Bir komutun varlığı masaüstü akışının tamamlandığını göstermiyor |
-| docs/LUNA_STATUS.md ve Studio denemeleri | Önceki uzun test yarıda kalmış. Qwen3 sohbeti geçti, vektör testi sentetik | Dayanıklılık ve arama kalitesi ayrı ölçülecek |
+| docs/arsiv/LUNA_STATUS.md ve Studio denemeleri | Önceki uzun test yarıda kalmış. Qwen3 sohbeti geçti, vektör testi sentetik | Dayanıklılık ve arama kalitesi ayrı ölçülecek |
 
 İncelenen yerel EminHub-Studio-Windows-x64.zip için SHA-256
 `804C8F9FF394554160B1A12D39D35D8BEE70AAD0F3561F01B232DC84C837D0D0`.

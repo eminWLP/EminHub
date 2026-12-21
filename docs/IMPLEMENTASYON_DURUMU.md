@@ -34,7 +34,7 @@ dosyalarını aynı betiğin `INPUTS` listesine ekle.
 ## 16 Aralık 2026 · Yerel çalışma ağacı
 
 Bu kayıt
-[teknik denetimdeki](EMINHUB_UZUN_VADE.md) maddelerle birlikte okunmalıdır.
+[teknik denetimdeki](arsiv/EMINHUB_UZUN_VADE.md) maddelerle birlikte okunmalıdır.
 Henüz bir sürüm veya uzak depo doğrulaması değildir.
 
 | Alan | Durum |

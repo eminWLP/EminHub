@@ -214,7 +214,7 @@ girdisi ile kayıt oluşturmak için `eminhub-cli.exe capture KLASÖR --approve`
 kullan. Örnek girdi aşağıdadır.
 
 ```json
-{"kind":"decision","title":"Arama yöntemi","body":"Çevrimdışı kullanım için BM25 seçildi.","source":"docs/PLAN.md","next":"Türkçe sorguları doğrula."}
+{"kind":"decision","title":"Arama yöntemi","body":"Çevrimdışı kullanım için BM25 seçildi.","source":"docs/arsiv/PLAN.md","next":"Türkçe sorguları doğrula."}
 ```
 
 Depodaki `skills/vault-continuity/SKILL.md` bir ajanla kaldığın yerden
@@ -332,6 +332,23 @@ taşınabilir yedekleme için Python uygulamasını kullan. Rust uygulaması
 Python kaynaklarını değiştirmez veya çalıştırmaz.
 
 ## Derleme ve doğrulama
+
+### HTML ve IPC sınırları
+
+`main.rs` şablon alanlarını tek geçişte doldurur. Test betikleri yalnızca
+öz test modunda ayrı bir script olarak eklenir. Arayüz başlangıcı
+`DOMContentLoaded` sonrasında gerçekleşir.
+
+`ipc.rs` normal işler için dört işçi ve 32 bekleme yeri, uzun işler için
+iki işçi ve sekiz bekleme yeri kullanır. Kuyruk dolunca arayüz yeniden
+deneme bildirimi alır. Kurtarma kayıtları sıralı, sınırlı bir kuyruktan geçer.
+Gelen JSON sınırı normal komutlarda 1 MiB, sohbet komutlarında 4 MiB + 64 KiB,
+sohbet arşivinde 20 MiB ve video tesliminde 9 MiB'dir.
+
+Arayüzün ortak durumu `app.js` içindeki `state` nesnesindedir. Kapanışta
+formlar `data-dirty-watch` ile izlenir ve proje taslağı yazımı tamamlanır.
+HTML üreticisi yalnızca gömülü script ve stil bloklarının SHA-256 özetlerine
+izin veren CSP oluşturur. Satır içi olaylar ve stil öznitelikleri kapalıdır.
 
 Rust çekirdeği pencereyi, yerel HTTP bağlantısını, yanıt akışını ve
 dosya seçimlerini yönetir. WebView2 içindeki HTML, CSS ve JavaScript

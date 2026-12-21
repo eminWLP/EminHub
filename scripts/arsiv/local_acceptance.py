@@ -101,7 +101,7 @@ def native():
 
 
 def browser():
-    game = Path(__file__).with_name("orbit.html").read_text(encoding="utf8")
+    game = (Path(__file__).parent.parent / "orbit.html").read_text(encoding="utf8")
     (OUT / "orbit.html").write_text(game, encoding="utf8")
     process = subprocess.run([CLI.parent / "examples/orbit_check.exe"],
                              cwd=CLI.parent, timeout=22, capture_output=True, check=True)
