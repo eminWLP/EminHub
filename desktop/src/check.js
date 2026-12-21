@@ -19,7 +19,7 @@ async function checkClip(){
 }
 let sentAt,attempt;
 const handle=window.receive;
-let started=false,stage=0,cancelled=false,sawQueue=false;
+let started=false,stage=0,cancelled=false,sawQueue=false,creditChecked=false;
 window.receive=v=>{
  try {
   handle(v);
@@ -166,6 +166,20 @@ window.receive=v=>{
    return;
   }
   if(v?.type==='models'&&!started){
+   if(!creditChecked){
+    creditChecked=true;
+    const receive=window.receive,replies=[],credits=Array.from({length:24},(_,i)=>-i-1);
+    credits.forEach(id=>ipcPending.add(id));
+    window.receive=reply=>replies.push(reply);
+    for(let id=1;id<=1000;id++)send('send',{id});
+    credits.forEach(id=>ipcPending.delete(id));
+    queueMicrotask(()=>{
+     window.receive=receive;
+     if(replies.length!==1000||replies.some((r,i)=>r.id!==i+1||r.code!=='busy'||r.type!=='done'))return verify(false);
+     timings.ipc_burst=true;receive(v);
+    });
+    return;
+   }
    started=true;
    if(!$('board').hidden||state.current.coding||$('extras').open)return verify(false);
    $('settings').click();if(!$('prefs').open)return verify(false);

@@ -60,6 +60,7 @@ where
 {
     let fallback = emit.clone();
     let mut panicked = failure.clone();
+    panicked["code"] = json!("worker_panic");
     panicked["error"] = json!("İş beklenmeyen bir hatayla durdu. Yeniden dene.");
     panicked["message"] = panicked["error"].clone();
     let on_panic = emit.clone();
@@ -92,8 +93,28 @@ pub(crate) fn busy_reply(cmd: &Value) -> Value {
         "remember" | "resume" => "recovery",
         _ => "error",
     };
-    json!({"type":kind,"code":"busy","cmd":cmd["cmd"],"ticket":cmd["ticket"],"error":"İş kuyruğu dolu. Biraz sonra yeniden dene.",
-        "id":cmd["id"],"action":cmd["action"],"job":cmd["job"],"name":cmd["name"],
+    // Error replies must not echo arbitrary WebView payloads back to the UI.
+    let text = |key: &str, max: usize| {
+        cmd[key]
+            .as_str()
+            .filter(|s| s.len() <= max)
+            .map(Value::from)
+            .unwrap_or(Value::Null)
+    };
+    let number = |key: &str| {
+        cmd[key]
+            .as_u64()
+            .filter(|n| *n <= 9_007_199_254_740_991)
+            .map(Value::from)
+            .unwrap_or(Value::Null)
+    };
+    let job = if cmd["job"].is_string() {
+        text("job", 64)
+    } else {
+        number("job")
+    };
+    json!({"type":kind,"code":"busy","cmd":text("cmd",32),"ticket":number("ticket"),"error":"İş kuyruğu dolu. Biraz sonra yeniden dene.",
+        "id":number("id"),"action":text("action",64),"job":job,"name":text("name",256),
         "ok":false,"message":"İş kuyruğu dolu. Biraz sonra yeniden dene."})
 }
 
@@ -112,11 +133,7 @@ pub(crate) struct RateLimiter {
 
 impl RateLimiter {
     // Only names returned by the IPC router enter this map.
-    pub(crate) fn allow(&mut self, route: &'static str) -> bool {
-        self.allow_at(route, Instant::now())
-    }
-
-    fn allow_at(&mut self, route: &'static str, now: Instant) -> bool {
+    pub(super) fn allow_at(&mut self, route: &'static str, now: Instant) -> bool {
         let limit = match route {
             "send" | "freeAI" => 6,
             "deliver" => 12,
@@ -203,5 +220,15 @@ mod tests {
             wakes.fetch_add(1, Ordering::Relaxed);
         });
         assert_eq!(wakes.load(Ordering::Relaxed), 3);
+    }
+
+    #[test]
+    fn rejection_does_not_echo_unbounded_or_structured_input() {
+        let reply = busy_reply(&json!({"cmd":"send","id":{"payload":"private"},
+            "ticket":1,"action":"x".repeat(1000),"job":"a".repeat(32)}));
+        assert!(reply["id"].is_null());
+        assert!(reply["action"].is_null());
+        assert_eq!(reply["ticket"], 1);
+        assert_eq!(reply["job"], "a".repeat(32));
     }
 }

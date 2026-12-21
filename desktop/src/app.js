@@ -1,10 +1,23 @@
 'use strict';
 const state={studioBoard:null,current:null,job:null,online:false,busy:false,working:false,closingTicket:0,recoveryReady:false,closePending:false};
 const $=id=>document.getElementById(id);
+const ipcPending=new Set();
+let ipcSequence=0;
+window.ipcAck=ticket=>ipcPending.delete(ticket);
 function send(cmd,data={}){
  const number=n=>Number.isSafeInteger(n)&&n>=0?String(n):'', word=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,32}$/.test(s)?s:'';
- const header=['EH1',word(cmd),number(data.id),number(data.ticket),word(data.action),word(data.job)||number(data.job)].join('|');
- window.ipc.postMessage(header+'\n'+JSON.stringify({cmd,...data}))
+ const reject=()=>{
+  const type=({send:'done',researchTask:'researchTask',deliver:'delivery',freeAI:'freeAI',board:'board',tool:'tool',models:'models',start:'models',hardware:'hardware',remember:'recovery',resume:'recovery'})[cmd]||'error';
+  const message='IPC kuyruğu dolu. Biraz sonra yeniden dene.';
+  queueMicrotask(()=>window.receive({type,cmd,code:'busy',id:data.id,ticket:data.ticket,action:data.action,job:data.job,name:data.name,ok:false,error:message,message}))
+ };
+ const control=['stop','taskPause','taskCancel','exit','checked'].includes(cmd);
+ if(ipcPending.size>=(control?32:24))return reject();
+ const ticket=++ipcSequence;
+ const header=['EH1',word(cmd),number(data.id),number(data.ticket),word(data.action),word(data.job)||number(data.job),number(ticket)].join('|');
+ ipcPending.add(ticket);
+ try{window.ipc.postMessage(header+'\n'+JSON.stringify({...data,cmd}))}
+ catch{ipcPending.delete(ticket);reject()}
 }
 const paths={
 moon:'M20 14A9 9 0 0 1 10 4a9 9 0 1 0 10 10Z',sunlight:'M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',

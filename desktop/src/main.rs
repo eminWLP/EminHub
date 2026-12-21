@@ -26,70 +26,10 @@ use tao::{
 use wry::{WebContext, WebViewBuilder};
 
 enum Ui {
-    Request(Value, &'static str),
+    Ingress(Result<(Value, &'static str), Value>, Option<u64>),
     Reply(Value),
     Progress(u64),
     Timeout,
-}
-
-const NORMAL_IPC_LIMIT: usize = 1024 * 1024;
-const CHAT_IPC_LIMIT: usize = 4 * 1024 * 1024 + 65536;
-const ARCHIVE_IPC_LIMIT: usize = 20 * 1024 * 1024;
-const VIDEO_IPC_LIMIT: usize = 9 * 1024 * 1024;
-
-fn trusted_ipc_source(uri: &str, bytes: usize) -> bool {
-    uri == "about:blank" && bytes <= ARCHIVE_IPC_LIMIT
-}
-
-// The small ASCII header is used only to correlate a rejection. The worker
-// still parses and validates the JSON payload before dispatching any command.
-fn split_envelope(raw: &str) -> (&str, Option<&str>) {
-    if raw.starts_with("EH1|") {
-        let end = raw.as_bytes()[..raw.len().min(128)]
-            .iter()
-            .position(|b| *b == b'\n');
-        if let Some(end) = end {
-            return (&raw[end + 1..], Some(&raw[..end]));
-        }
-    }
-    (raw, None)
-}
-
-fn queue_raw(
-    sender: &std::sync::mpsc::SyncSender<String>,
-    raw: String,
-    reject: impl FnOnce(Value),
-) {
-    if let Err(error) = sender.try_send(raw) {
-        let raw = match error {
-            std::sync::mpsc::TrySendError::Full(raw)
-            | std::sync::mpsc::TrySendError::Disconnected(raw) => raw,
-        };
-        let (_, header) = split_envelope(&raw);
-        let fields: Vec<_> = header.unwrap_or_default().split('|').collect();
-        let field = |i: usize| fields.get(i).copied().unwrap_or_default();
-        let number = |i: usize| field(i).parse::<u64>().ok();
-        let job = number(5)
-            .map(Value::from)
-            .unwrap_or_else(|| Value::from(field(5)));
-        let cmd = serde_json::json!({"cmd":field(1),"id":number(2),"ticket":number(3),
-            "action":field(4),"job":job});
-        reject(if header.is_some() {
-            ipc::busy_reply(&cmd)
-        } else {
-            serde_json::json!({"type":"error","error":"IPC kuyruğu dolu. Yeniden dene."})
-        });
-    }
-}
-
-fn allowed_request(cmd: &Value, bytes: usize) -> bool {
-    let limit = match cmd["cmd"].as_str() {
-        Some("saveChats") => ARCHIVE_IPC_LIMIT,
-        Some("deliver") => VIDEO_IPC_LIMIT,
-        Some("send" | "save" | "export") => CHAT_IPC_LIMIT,
-        _ => NORMAL_IPC_LIMIT,
-    };
-    bytes <= limit
 }
 
 // JSON.parse preserves JSON object semantics, including keys such as __proto__.
@@ -328,23 +268,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .spawn(move || {
             let mut limiter = ipc::RateLimiter::default();
             for raw in raw_rx {
-                let (payload, _) = split_envelope(&raw);
-                let Ok(cmd) = serde_json::from_str::<Value>(payload) else {
-                    continue;
-                };
-                if let Some(route) = ipc::route(&cmd) {
-                    if !allowed_request(&cmd, payload.len()) {
-                        let mut reply = ipc::busy_reply(&cmd);
-                        reply["code"] = Value::from("too_large");
-                        reply["error"] = Value::from("IPC mesajı çok büyük.");
-                        reply["message"] = reply["error"].clone();
-                        let _ = ipc_proxy.send_event(Ui::Reply(reply));
-                    } else if limiter.allow(route) {
-                        let _ = ipc_proxy.send_event(Ui::Request(cmd, route));
-                    } else {
-                        let _ = ipc_proxy.send_event(Ui::Reply(ipc::rate_limited_reply(&cmd)));
-                    }
-                }
+                let ticket = ipc::transport_ticket(&raw);
+                let result = ipc::parse_request(&raw, &mut limiter);
+                let _ = ipc_proxy.send_event(Ui::Ingress(result, ticket));
             }
         })?;
     if test {
@@ -374,12 +300,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
         .with_ipc_handler(move |req| {
-            let (payload, _) = split_envelope(req.body());
-            if !trusted_ipc_source(&req.uri().to_string(), payload.len()) {
+            let uri = req.uri().to_string();
+            if uri != "about:blank" {
                 return;
             }
-            queue_raw(&raw_tx, req.into_body(), |reply| {
-                let _ = reject_proxy.send_event(Ui::Reply(reply));
+            let (payload, _) = ipc::split_envelope(req.body());
+            if !ipc::trusted_ipc_source(&uri, payload.len()) {
+                let reply = ipc::reject_raw(req.body(), "too_large", "IPC mesajı çok büyük.");
+                let _ = reject_proxy
+                    .send_event(Ui::Ingress(Err(reply), ipc::transport_ticket(req.body())));
+                return;
+            }
+            ipc::queue_raw(&raw_tx, req.into_body(), |reply, ticket| {
+                let _ = reject_proxy.send_event(Ui::Ingress(Err(reply), ticket));
             });
         })
         .with_html(html)
@@ -442,21 +375,33 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = view.evaluate_script(&script);
                 }
             }
-            Event::UserEvent(Ui::Request(cmd, route)) => {
-                let proxy = tx.clone();
-                let progress = progress.clone();
-                let emit = move |v: Value| {
-                    if v["type"] == "taskTick"
-                        && let Some(id) = v["id"].as_u64()
-                    {
-                        progress.publish(id, v, |id| {
-                            let _ = proxy.send_event(Ui::Progress(id));
-                        });
-                    } else {
-                        let _ = proxy.send_event(Ui::Reply(v));
+            Event::UserEvent(Ui::Ingress(result, ticket)) => {
+                match result {
+                    Ok((cmd, route)) => {
+                        let proxy = tx.clone();
+                        let progress = progress.clone();
+                        let emit = move |v: Value| {
+                            if v["type"] == "taskTick"
+                                && let Some(id) = v["id"].as_u64()
+                            {
+                                progress.publish(id, v, |id| {
+                                    let _ = proxy.send_event(Ui::Progress(id));
+                                });
+                            } else {
+                                let _ = proxy.send_event(Ui::Reply(v));
+                            }
+                        };
+                        ipc::dispatch(&mut state, &window, control, cmd, route, emit);
                     }
-                };
-                ipc::dispatch(&mut state, &window, control, cmd, route, emit);
+                    Err(reply) => {
+                        if let Ok(script) = receive_script(&reply) {
+                            let _ = view.evaluate_script(&script);
+                        }
+                    }
+                }
+                if let Some(ticket) = ticket {
+                    let _ = view.evaluate_script(&format!("window.ipcAck?.({ticket})"));
+                }
             }
             _ => {}
         }

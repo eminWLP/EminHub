@@ -32,4 +32,4 @@ Rust işleyiciler aksi belirtilmedikçe `desktop/src/ipc/handlers.rs`, JS çağ�
 | `saveChats` | Sohbet arşivi kaydet | `chat_archive::handle` | `chat.js` | `protected_roundtrip_and_collision` | 20 MiB; arşiv verisi en çok 16 MiB, dosya seçimi |
 | `loadChats` | Sohbet arşivi aç | `chat_archive::handle` | `chat.js` | `rejects_invalid_archives` | 1 MiB; dosya en çok 16 MiB + 65.536 bayt ve başlık, dosya seçimi |
 
-Komut yönlendirmesi ve boyut sınırları değişirse tabloyu aynı değişiklikte güncelle. `tool` alt eylemleri `desktop/src/tools.rs` içinde yönlendirilir. Komut başına kayan pencere sınırı aşılırsa kimlikli `rate_limited`, dolu kuyrukta `busy` yanıtı döner.
+Komut yönlendirmesi ve boyut sınırları değişirse tabloyu aynı değişiklikte güncelle. `tool` alt eylemleri `desktop/src/tools.rs` içinde yönlendirilir. Komut başına kayan pencere sınırı aşılırsa kimlikli `rate_limited`, dolu kuyrukta `busy` yanıtı döner. `EH1` başlığındaki taşıma bileti, arayüzün uçuş halindeki isteklerini sınırlar. Komut JSON sözleşmesi korunur.
