@@ -4,11 +4,11 @@
 
 [Proje merkezi ve kullanım rehberi](desktop/README.md) · [Ürün tasarımı](docs/EMINHUB_TASARIM.html)
 
-**[Kodlama](desktop/README.md#kodlama)** ekranında isteğini yaz. Mevcut kodu
+EminHub doğrudan **[Kodlama](desktop/README.md#kodlama)** ekranında açılır. İsteğini yaz. Mevcut kodu
 değiştireceksen önce klasörü ve dosyayı seç. Yerel modelin önerisini
 inceledikten sonra kaydedebilirsin.
 
-Windows Studio opens a local project journal. Save a verified result, a source
+Choose **Projelerim** to open the local project journal. Save a verified result, a source
 and the next action, then resume after restarting. The manual AI handoff only
 prepares selected text. Studio 0.3 also supports an optional one-shot
 OpenRouter request with a user-provided key and native confirmation.

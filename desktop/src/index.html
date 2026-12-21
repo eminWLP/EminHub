@@ -6,19 +6,21 @@
 <!--BOARD-->
 <aside>
 <div class="brand"><svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true"><defs><linearGradient id="brandInk" x2="1" y2="1"><stop stop-color="#8b72ff"/><stop offset="1" stop-color="#422fcc"/></linearGradient></defs><rect x="1" y="1" width="62" height="62" rx="16" fill="url(#brandInk)"/><path fill="white" d="M15 15h36l-6 8H15zm0 13h28l-6 8H15zm0 13h36l-6 8H15z"/></svg>EminHub<small>Studio</small></div>
-<button id="codeMode"><i data-icon="code"></i>Kodlama</button>
+<button id="new" class="primary"><i data-icon="plus"></i>Yeni çalışma<kbd>Ctrl N</kbd></button>
 <button id="boardHome"><i data-icon="folder"></i>Projelerim</button>
-<button id="new" class="primary"><i data-icon="plus"></i>Yeni sohbet<kbd>Ctrl N</kbd></button>
-<button id="brain"><i data-icon="folder"></i>İkinci beyin<kbd>Ctrl K</kbd></button>
 <label class="search"><i data-icon="search"></i><input id="search" placeholder="Sohbetlerde ara" aria-label="Sohbetlerde ara"></label>
 <div class="caption">SOHBETLER</div><div id="history"></div>
 <div class="bottom">
+<details id="extras"><summary>Diğer araçlar</summary>
+<button id="brain"><i data-icon="folder"></i>İkinci beyin<kbd>Ctrl K</kbd></button>
+
 <button id="research"><i data-icon="search"></i>Dosyalarda ara</button>
 <button id="memory"><i data-icon="text"></i>Kalıcı notlar</button>
 <button id="handoff"><i data-icon="export"></i>Görev devri</button>
 <button id="open"><i data-icon="folder"></i>Sohbet aç</button>
-<button id="settings"><i data-icon="gear"></i>Ayarlar</button>
 <button id="gpu" title="GPU ölçümünü yenile" aria-label="Ekran kartı durumunu yenile"><span><strong id="gpuName">Ekran kartı</strong><small id="gpuLoad">Ölçülüyor…</small></span><progress id="vram" max="100" value="0" aria-label="VRAM kullanımı"></progress><small id="gpuBytes"></small></button>
+</details>
+<button id="settings"><i data-icon="gear"></i>Ayarlar</button>
 <div class="account"><span class="avatar" id="initials">EH</span><div><span id="profile">EminHub</span><small>Yerel profil</small></div></div>
 </div>
 </aside>
@@ -29,16 +31,11 @@
 <button id="palette" aria-label="Temayı değiştir" title="Temayı değiştir"><i data-icon="moon"></i></button><button id="more" title="Sohbet seçenekleri"><i data-icon="dots"></i></button>
 <div id="menu" hidden><button id="save"><i data-icon="save"></i>Sohbeti kaydet</button><button id="export"><i data-icon="export"></i>Markdown olarak aktar</button><button id="saveChats" title="Sohbetler ve taslaklar bu Windows hesabıyla korunur. Ekler dahil edilmez."><i data-icon="lock"></i>Bu alanı arşivle</button><button id="loadChats"><i data-icon="folder"></i>Sohbet arşivini aç</button><button id="refresh"><i data-icon="refresh"></i>Modelleri yenile</button></div>
 </header>
-<div id="scopeBar" hidden><label>Sohbet ve görev devri <select id="scope" aria-label="Sohbet ve görev devri alanı"><option value="">Genel</option></select></label><button id="scopeVault">Kasa</button></div>
-<div id="codeBar" hidden>
- <strong>Kodlama</strong><button id="codeFolder">Klasör seç</button>
- <select id="codePath" hidden aria-label="Düzenlenecek dosya"></select>
- <button id="endCode">Sohbete dön</button>
-</div>
+<div id="scopeBar" hidden><label>Proje <select id="scope" aria-label="Sohbet ve görev devri alanı"><option value="">Genel</option></select></label><button id="scopeVault">Kasa</button></div>
 <div id="center">
 <section id="welcome">
 <svg id="art" viewBox="0 0 540 148" aria-hidden="true"></svg>
-<div id="today"></div><h1><b id="greeting" style="font-weight:inherit">Merhaba</b><span>.</span></h1><p id="welcomeText">Bugün ne üzerinde çalışalım?</p>
+<h1 id="codeHeading">Ne geliştirelim?</h1><h1 id="chatHeading"><b id="greeting" style="font-weight:inherit">Merhaba</b><span>.</span></h1>
 <button id="start" class="primary" style="margin:16px auto 0" hidden>Ollama’yı başlat</button>
 <div id="resume"><button data-resume="open">Açık görevler</button><button data-resume="decision">Son kararlar</button><button data-resume="session">Oturuma dön</button></div>
 <div id="prompts">
@@ -53,11 +50,15 @@
 <div class="box">
 <button id="file" hidden></button>
 <textarea id="input" maxlength="8192" placeholder="EminHub’a bir mesaj yaz…" rows="1" aria-label="Mesaj"></textarea>
-<div class="actions"><button id="attach" title="Metin dosyası ekle"><i data-icon="clip"></i></button>
+<div class="actions">
+<select id="mode" aria-label="Çalışma biçimi"><option value="code">Kodlama</option><option value="chat">Sohbet</option></select>
+<div id="codeBar"><button id="codeFolder"><i data-icon="folder"></i>Klasör seç</button>
+<select id="codePath" hidden aria-label="Düzenlenecek dosya"></select></div>
+<button id="attach" title="Metin dosyası ekle"><i data-icon="clip"></i></button>
 <button id="fast" aria-pressed="true" title="Düşünme modunu kapatır"><i data-icon="bolt"></i>Hızlı mod</button>
 <span id="hint" class="hint">Enter ile gönder</span><button id="send" title="Gönder"><i data-icon="up"></i></button></div>
 </div>
-<div class="privacy"><i data-icon="lock"></i> Sohbetlerin bu cihazda kalır.</div>
+<div class="privacy"><i data-icon="lock"></i> Yerel model · Dosyaları yalnız onayınla değiştirir.</div>
 </footer>
 </main>
 <dialog id="prefs"><div class="dialog-title">Ayarlar<button id="close" title="Kapat"><i data-icon="x"></i></button></div>

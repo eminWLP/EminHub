@@ -2,7 +2,9 @@
 
 ## Kodlama
 
-**Kodlama** seçeneğini aç, bir yerel model seç ve ne istediğini yaz.
+Studio doğrudan **Kodlama** ekranında açılır. Yerel model seç ve
+ne istediğini yaz. Sadece konuşmak için kutunun altındaki listeden
+**Sohbet** seç. Klasör seçmek veya proje kartı oluşturmak zorunlu değildir.
 Örneğin “Harcamalarımı toplayan tek sayfalık bir uygulama hazırla.”
 Kod bloğundan **Yeni dosyaya kaydet** ile yeni bir dosya adı seç.
 Otomatik çalıştırma yoktur.
@@ -20,13 +22,15 @@ Bir yanıtta alıntılanan kod sohbeti kaydettiğinde kayda girebilir.
 
 ## Studio 0.3.0-preview.1 · Proje merkezi
 
-Studio açılışında proje defteri gelir. Hesap, ağ bağlantısı ve model gerekmez.
-Yerel sohbeti seçince kurulu modeller ve donanım sorgulanır. Sohbetin sol
-menüsündeki **Projelerim** ile deftere geri dön.
+Defter için **Projelerim** seç. Dar pencerede önce sol üstteki menüyü aç.
+Defter hesap, ağ veya model gerektirmez. Notlar, dosya arama, görev devri,
+sohbet açma ve donanım bilgileri ana ekranın **Diğer araçlar** menüsündedir.
+Açılışta Studio yalnızca yerel model listesini sorgular. Ollama sunucusunu
+başlatmak için ayrıca düğmeye basman gerekir.
 
 1. **Yeni proje** ile adı ve hedefi gir. Son doğrulanmış sonuç, kaynak,
    sıradaki adım ve özel notları ekle. **Projeyi kaydet** veya Ctrl+S kullan.
-2. Uygulama açılışta en son güncellenen projeyi gösterir. Ctrl+K ile proje
+2. Defter açıldığında en son güncellenen projeyi gösterir. Ctrl+K ile proje
    alanlarında ara. **Görevler** projelerin sıradaki adımlarını ve görevlerini listeler.
    Biten işin sonucunu kaydet ve sıradaki adımı güncelle veya temizle.
 3. **Dosyalarda ara** ile seçtiğin klasörde bir satırı bul. Metin sonucuna

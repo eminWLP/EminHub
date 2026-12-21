@@ -44,7 +44,6 @@ document.addEventListener('click',e=>{
 });
 $('settings').onclick=()=>$('prefs').showModal();
 $('close').onclick=()=>$('prefs').close();
-$('today').textContent=new Intl.DateTimeFormat('tr-TR',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
 $('palette').onclick=()=>$('theme').click();
 $('theme').onchange=()=>{
  const dark=$('theme').checked;document.body.classList.toggle('dark',dark);

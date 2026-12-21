@@ -24,7 +24,7 @@ window.receive=v=>{
  try {
   handle(v);
   if(v?.type==='delivery'){
-   if(!v.ok||v.job!==taskId)return verify(false);
+   if(!v.ok||v.job!==taskId){timings.output=productIndex;timings.match=v.job===taskId;return verify(false)}
    if(stage===951){
     if(v.name!==['kanit.csv','summary.rs','orbit.html','taslak.txt','orbit.vtt'][productIndex])return verify(false);
     timings[products[productIndex]]=true;
@@ -45,7 +45,7 @@ window.receive=v=>{
   }
   if(v?.type==='taskFixture'){
    setProject({...v.value,rows:[{path:'sample.md'}]});
-   $('codeMode').click();
+   codingMode(true);
    if($('codeBar').hidden||$('codePath').hidden||$('makeKind'))return verify(false);
    stage='codeRead';
    $('codePath').value='sample.md';
@@ -66,7 +66,7 @@ window.receive=v=>{
   }
   if(v?.type==='tool'&&stage==='codeReview'){
    if(!$('editApply')||!$('results').textContent.includes('Yeni başlık'))return verify(false);
-   $('dismiss').click();$('endCode').click();
+   $('dismiss').click();codingMode(false);
    timings.code_review=true;stage=7;
    $('openTask').click();
    if(!$('taskDialog').open||document.activeElement!==$('taskQuery'))return verify(false);
@@ -167,6 +167,10 @@ window.receive=v=>{
   }
   if(v?.type==='models'&&!started){
    started=true;
+   if(!$('board').hidden||$('mode').value!=='code'||$('codeBar').hidden||$('extras').open)return verify(false);
+   if($('send').getBoundingClientRect().right>innerWidth+1)return verify(false);
+   $('mode').value='chat';$('mode').dispatchEvent(new Event('change'));
+   if(current.coding||!$('codeBar').hidden)return verify(false);
    if(!liveTest)timings.startup_ms=v.startup_ms;
    if($('studioVersion').textContent!==expectedVersion)return verify(false);
    for(const limit of [70,100,160,500,8192,16000]){
@@ -204,7 +208,10 @@ window.receive=v=>{
    $('goal').value='A görevi';$('shareable').checked=true;
    setProject({projectKey:'B',projectPath:'B'});
    if($('paths').value||current.draft||current.file||$('goal').value||$('shareable').checked||chatSnapshot().chats.length)return verify(false);
-   if(otherScopeCount()!==1||$('withChats').checked)return verify(false);
+   if(otherScopeCount()!==1||$('withChats').checked){
+    timings.scope=[otherScopeCount(),$('withChats').checked,...[...chatScopes.values()].map(s=>[s.chats.length,!!s.current.draft,!!s.current.file,...handoffFields.slice(0,5).map(k=>!!s.handoff[k])])];
+    return verify(false)
+   }
    const returnStart=performance.now();
    setProject({projectKey:'A',projectPath:'A'});
    timings.project_switch_ms=Math.round((performance.now()-returnStart)*100)/100;

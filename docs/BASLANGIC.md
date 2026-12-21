@@ -2,13 +2,26 @@
 
 EminHub, Windows üzerinde kendi bilgisayarında çalışan yerel bir yapay zekâ çalışma alanıdır. Sohbet için Ollama ve indirilmiş bir model gerekir.
 
-## 0.5.0 kullanımı
+## Studio ile başla
+
+Windows paketinin tamamını bir klasöre çıkar ve **EminHub.exe** dosyasını aç.
+Studio için Python gerekmez. Kodlama ve sohbet için çalışan bir yerel Ollama
+modeli gerekir. Model olmadan **Projelerim** ile defterini kullanabilirsin.
+
+1. **Kodlama** ekranına ne istediğini yaz. Örneğin “Bir yapılacaklar listesi hazırla. Tek HTML dosyasında çalışsın.”
+2. Yanıttaki kodu incele. **Yeni dosyaya kaydet** ile boş bir hedef seç.
+3. Var olan bir dosya için önce **Klasör seç**, dosyayı seç ve istediğin değişikliği anlat. **Değişikliği incele** ile iki sürümü karşılaştır.
+
+Sohbet etmek için mesaj kutusunun altındaki **Kodlama** seçimini **Sohbet**
+olarak değiştir. Kayıt ve geri alma adımları [Studio rehberinde](../desktop/README.md#kodlama).
+
+## Klasik Python uygulaması · 0.5.0
 
 Ctrl+L ileti alanına döner. Ctrl+S sohbeti kaydeder, Ctrl+O açar, Ctrl+N yeni sohbet başlatır. Akış açıkken Esc yanıtı durdurur. Göndermeden önce bekleyen eki kontrol et. Eki kaldır düğmesi yalnızca bekleyen eki temizler.
 
 Kaynaklarda dosya adından sonraki sayı başlangıç satırıdır. Kaynak yoksa veya metin kesildiyse yanıtı belgeden doğrula. Eski dizini koru ve yeni dizin için farklı bir veritabanı yolu seç. Yeni dizinin durumunu ve örnek bir sorguyu doğruladıktan sonra profilini güncelle.
 
-## İlk çalıştırma
+### Python ile ilk çalıştırma
 
 Python 3.11 veya üstünü ve Ollama'yı kur. Masaüstü arayüzü için Tkinter gerekir. PowerShell'de proje klasöründe çalıştır:
 
@@ -20,7 +33,7 @@ ollama pull MODEL_ADI
 
 `MODEL_ADI` yerine indirdiğin modelin adını yaz. `doctor` çıktısındaki `next_steps` alanı sorunları gidermek için ilk adımları gösterir.
 
-## Kullanım
+### Klasik arayüzü kullanma
 
 Masaüstündeki **Workspace** düğmesi tek bir metin dosyasının değişikliğini önce gösterir, ardından onay ister. **Local research** kaynak okuma planını onaya sunar. Notlar, yerel SearxNG araması ve seçilen klasördeki dosyalar kullanılabilir.
 

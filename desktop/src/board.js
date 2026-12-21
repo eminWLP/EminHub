@@ -211,11 +211,15 @@ const studioBoard=(()=>{
  }
  function chat(){
   $('board').hidden=true;
-  if(!local){local=true;load();$('gpu').click()}
+  if(!local){local=true;load()}
   $('input').focus()
  }
  $('bChat').onclick=()=>{chat();codingMode(false)};
- $('boardHome').onclick=()=>{$('board').hidden=false;$('bToday').focus()};
+ $('boardHome').onclick=()=>{
+  $('board').hidden=false;
+  if(!loaded&&!pending&&!writing)studioBoard.start();
+  $('bToday').focus()
+ };
  function key(e){
   if($('board').hidden)return false;
   if(e.ctrlKey){
@@ -233,4 +237,5 @@ const studioBoard=(()=>{
  }
  return {reply,key,chat,cite,cloudReply,start:()=>{revision=null;loaded=false;dirty=false;send('board',{action:'draft'})},dirty:()=>dirty||!!$('bAnswer').value,pending:()=>!!pending||sending,protecting:()=>{if(timer)flush();return writing}}
 })();
-if(document.body.dataset.start==='chat')studioBoard.chat();else studioBoard.start();
+if(document.body.dataset.start==='board')studioBoard.start();
+else $('bCode').click();

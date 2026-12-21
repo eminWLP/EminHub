@@ -10,15 +10,14 @@ function codeView(){
  const on=!!current.coding;
  document.body.classList.toggle('coding',on);
  $('codeBar').hidden=!on;
- $('welcomeText').textContent=on?'Ne geliştirelim? İsteğini yaz veya değiştirmek istediğin dosyayı seç.':'Bugün ne üzerinde çalışalım?';
- $('input').placeholder=on?'Örneğin, harcamalarımı takip edebileceğim bir sayfa yap…':'EminHub’a bir mesaj yaz…';
+ $('mode').value=on?'code':'chat';
+ $('input').placeholder=on?'İstediğini yaz veya önce bir proje klasörü seç…':'EminHub’a bir mesaj yaz…';
  $('codePath').hidden=!on||!chatKey||chatKey!==projectKey||!codePaths.length;
  $('codePath').value=current.file?.hash?current.file.name:'';
- for(const id of ['codeFolder','codePath','endCode'])$(id).disabled=!!job||working;
+ for(const id of ['codeFolder','codePath','mode'])$(id).disabled=!!job||working;
 }
 $('bCode').onclick=()=>{studioBoard.chat();codingMode(true)};
-$('codeMode').onclick=()=>codingMode(true);
-$('endCode').onclick=()=>codingMode(false);
+$('mode').onchange=()=>codingMode($('mode').value==='code');
 function codeRequest(action,data={}){
  if(job||working||busy)return;
  page='coding';working=true;codeView();

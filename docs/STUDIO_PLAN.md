@@ -8,7 +8,7 @@ yerel Ollama ile çalışır. Mevcut Codex deneyi yalnız sentetik veriyi sınar
 
 ```mermaid
 flowchart LR
- A[Bugün] --> B[Kodlama]
+ A[Açılış] --> B[Kodlama]
  B --> C[İsteğini yaz]
  B --> D[İstersen dosya seç] --> C
  C --> E[Öneriyi incele]
@@ -22,7 +22,7 @@ flowchart LR
 | Adım | Teslim | Bittiğini nasıl anlarız? |
 |---|---|---|
 | 1. Test temeli | Tek komut, aşama ve hata özeti | Hata veya süre aşımı başarısız sayılır. Özel içerik rapora girmez. |
-| 2. Sade ekran | Bugün → Kodlama | Proje kartı, üretim türü veya şablon seçmeden soru yazılabilir. Arama ve geçmiş korunur. |
+| 2. Sade ekran | Doğrudan Kodlama | Proje kartı, üretim türü veya şablon seçmeden soru yazılabilir. Arama ve geçmiş korunur. |
 | 3. Tek dosya | Yerel model, önizleme, onay, geri alma | Model yolu belirleyemez. Kullanıcı başka klasöre geçtiğinde veya kaynak değiştiğinde eski öneri uygulanmaz. |
 | 4. Proje bağlamı | Klasör haritası ve kaynak seçimi | Ajan gerekli dosyaları önerir. Kullanıcı bağlamı görür ve çıkarabilir. Özel dosyalar kapsam dışındadır. |
 | 5. Çok dosyalı iş | Küçük plan, dosya bazında fark ve seçim | Onaysız yazma olmaz. Kesinti sonrası kullanıcı özgün dosyaları kurtarabilir. |

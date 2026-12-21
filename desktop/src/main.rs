@@ -95,7 +95,7 @@ fn build_html(
             "127.0.0.1:11434",
             &model::local_address().unwrap_or_default(),
         )
-        .replace("{{start}}", if test && !board_test { "chat" } else { "board" })
+        .replace("{{start}}", if board_test { "board" } else { "code" })
         .replace("<!--BOARD-->", include_str!("board.html"))
         .replace("/*BOARDJS*/", &board)
         .replace(

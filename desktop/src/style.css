@@ -31,11 +31,23 @@ select{appearance:none;font-weight:600;font-size:15px;padding:8px 32px 8px 10px;
 #status:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 10%, transparent)}
 #status.online{color:var(--success)}#status.offline{color:var(--warning)}
 #menu,dialog{border:1px solid var(--line);background:var(--panel);box-shadow:0 15px 55px #18143920;border-radius:15px;color:inherit}
-#codeBar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line)}
-#codeBar[hidden],body.coding #prompts,body.coding #resume,body.coding #attach{display:none}
-#codeBar button,#codeBar select{font-size:13px;max-width:45%;min-width:0;padding:6px 10px;border-radius:8px;background:var(--tint);color:var(--purple)}
-#codePath{flex:1}
-#endCode{margin-left:auto}
+#extras summary{cursor:pointer;color:var(--muted);padding:10px;font-weight:600}
+#extras[open]{max-height:40vh;overflow:auto}
+#extras summary:focus-visible{outline:2px solid var(--accent)}
+body.coding :is(#prompts,#resume,#attach,#chatHeading,#fast),body:not(.coding) #codeHeading{display:none}
+#codeBar{display:flex;align-items:center;min-width:0;gap:4px}
+#codeBar button,#codeBar select,#mode{font-size:13px;min-width:0;padding:7px 10px;border-radius:9px}
+#codeBar button{color:var(--muted);white-space:nowrap;gap:6px}
+#mode,#codePath{appearance:auto;background:var(--tint);color:var(--purple);cursor:pointer}
+#mode{flex:none}
+#codePath{width:min(25vw,205px)}
+body.coding #send{margin-left:auto;flex-shrink:0}
+body.coding .hint{display:none}
+body.coding #center:has(#welcome:not([hidden])){flex:0 1 auto;margin-top:auto;background:none}
+body.coding #welcome{padding-bottom:24px}
+body.coding #welcome h1{margin:0;font-size:clamp(26px,3vw,36px);letter-spacing:-1px}
+body.coding main:has(#welcome:not([hidden])) footer{margin-bottom:auto}
+@media(max-height:600px){body.coding #art{display:none}}
 #taskHistoryBox summary{cursor:pointer;padding:10px 0}
 #taskDialog{width:min(660px,94vw);max-height:90vh;overflow:auto;overflow-wrap:anywhere}
 #taskForm div{display:flex;flex-wrap:wrap;gap:6px}
