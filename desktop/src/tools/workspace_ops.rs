@@ -261,7 +261,7 @@ impl Tools {
                 return Err("Not gerekli.");
             }
             if self.database.is_none() {
-                std::fs::create_dir_all(path.parent().unwrap())
+                std::fs::create_dir_all(path.parent().ok_or("Not klasörü geçersiz.")?)
                     .map_err(|_| "Not klasörü oluşturulamadı.")?;
             } else if !path.is_file() {
                 return Err("Seçilen veritabanı taşınmış.");

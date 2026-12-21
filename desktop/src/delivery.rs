@@ -51,8 +51,8 @@ pub fn outputs(s: &Value) -> Result<Value> {
         Some("code") => {
             let lines = rows
                 .iter()
-                .map(|r| r["line"].as_u64().unwrap().to_string())
-                .collect::<Vec<_>>()
+                .map(|r| r["line"].as_u64().map(|n| n.to_string()).ok_or(BAD))
+                .collect::<Result<Vec<_>>>()?
                 .join(",");
             let code = format!(
                 "// Selected evidence line numbers. No project text or paths.\nfn main() {{\n    let lines: &[u64] = &[{lines}];\n    println!(\"{{}} matches, first line {{}}\", lines.len(), lines[0]);\n}}\n"

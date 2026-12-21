@@ -114,7 +114,10 @@ fn run(a: &[String]) -> Result<()> {
                     println!("{route}");
                     return Ok(());
                 }
-                route["model"].as_str().unwrap().to_owned()
+                route["model"]
+                    .as_str()
+                    .ok_or("Yönlendirme modeli eksik.")?
+                    .to_owned()
             };
             let request = eminhub_desktop::chat::prompt(
                 &json!({"model":name,"draft":text,"history":[],"fast":a.get(3).is_some_and(|x|x=="--fast")}),

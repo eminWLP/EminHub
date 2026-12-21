@@ -22,7 +22,8 @@ class GateTests(unittest.TestCase):
                     self.assertEqual(run.call_count, 5)
                     run.reset_mock()
                     self.assertEqual(gate.main(["--full"]), 0)
-                    self.assertEqual(run.call_count, 6)
+                    self.assertEqual(run.call_count, 7)
+                    self.assertIn("scripts/verify_rollback.py", [c.args[1][1] for c in run.call_args_list])
 
     def test_failure_and_timeout_fail_gate(self):
         with patch.object(gate, "rustfmt_command", return_value=None):

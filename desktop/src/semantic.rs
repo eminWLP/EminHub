@@ -269,8 +269,8 @@ fn sort(rows: &mut Vec<Value>) {
     rows.sort_by(|a, b| {
         b["score"]
             .as_f64()
-            .unwrap()
-            .total_cmp(&a["score"].as_f64().unwrap())
+            .unwrap_or(f64::NEG_INFINITY)
+            .total_cmp(&a["score"].as_f64().unwrap_or(f64::NEG_INFINITY))
             .then(a["path"].as_str().cmp(&b["path"].as_str()))
             .then(a["line"].as_u64().cmp(&b["line"].as_u64()))
     });
@@ -280,18 +280,19 @@ fn fuse(lex: Vec<Value>, semantic: Vec<Value>) -> Vec<Value> {
     let mut merged = HashMap::new();
     for (source, rows) in [("text", lex), ("semantic", semantic)] {
         for (pos, mut row) in rows.into_iter().enumerate() {
+            if !row.is_object() {
+                continue;
+            }
             let key = (row["path"].to_string(), row["line"].to_string());
             row["score"] = json!(0.0);
             row["sources"] = json!([]);
             let item = merged.entry(key).or_insert(row);
-            if !item["sources"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|s| s == source)
+            if let Some(sources) = item["sources"].as_array_mut()
+                && !sources.iter().any(|s| s == source)
             {
-                item["sources"].as_array_mut().unwrap().push(json!(source));
-                item["score"] = json!(item["score"].as_f64().unwrap() + 1. / (61. + pos as f64));
+                sources.push(json!(source));
+                item["score"] =
+                    json!(item["score"].as_f64().unwrap_or_default() + 1. / (61. + pos as f64));
             }
         }
     }

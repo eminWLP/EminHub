@@ -3,7 +3,7 @@ const state={studioBoard:null,current:null,job:null,online:false,busy:false,work
 const $=id=>document.getElementById(id);
 function send(cmd,data={}){
  const number=n=>Number.isSafeInteger(n)&&n>=0?String(n):'', word=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,32}$/.test(s)?s:'';
- const header=['EH1',word(cmd),number(data.id),number(data.ticket),word(data.action),number(data.job)].join('|');
+ const header=['EH1',word(cmd),number(data.id),number(data.ticket),word(data.action),word(data.job)||number(data.job)].join('|');
  window.ipc.postMessage(header+'\n'+JSON.stringify({cmd,...data}))
 }
 const paths={

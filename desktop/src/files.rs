@@ -84,7 +84,7 @@ pub fn handle(cmd: &Value) -> Result<Value, &'static str> {
         )
     } else {
         let mut s = String::from("# EminHub\n");
-        for m in data["messages"].as_array().unwrap() {
+        for m in data["messages"].as_array().ok_or(ERROR)? {
             let name = if m["role"] == "user" {
                 "Sen"
             } else {
@@ -92,7 +92,7 @@ pub fn handle(cmd: &Value) -> Result<Value, &'static str> {
             };
             s.push_str(&format!(
                 "\n## {name}\n\n{}\n",
-                m["content"].as_str().unwrap()
+                m["content"].as_str().ok_or(ERROR)?
             ));
         }
         ("md", s)

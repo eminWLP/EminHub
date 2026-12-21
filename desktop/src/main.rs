@@ -28,6 +28,7 @@ use wry::{WebContext, WebViewBuilder};
 enum Ui {
     Request(Value, &'static str),
     Reply(Value),
+    Progress(u64),
     Timeout,
 }
 
@@ -68,8 +69,11 @@ fn queue_raw(
         let fields: Vec<_> = header.unwrap_or_default().split('|').collect();
         let field = |i: usize| fields.get(i).copied().unwrap_or_default();
         let number = |i: usize| field(i).parse::<u64>().ok();
+        let job = number(5)
+            .map(Value::from)
+            .unwrap_or_else(|| Value::from(field(5)));
         let cmd = serde_json::json!({"cmd":field(1),"id":number(2),"ticket":number(3),
-            "action":field(4),"job":number(5)});
+            "action":field(4),"job":job});
         reject(if header.is_some() {
             ipc::busy_reply(&cmd)
         } else {
@@ -322,15 +326,24 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     thread::Builder::new()
         .name("studio-ipc-parser".into())
         .spawn(move || {
+            let mut limiter = ipc::RateLimiter::default();
             for raw in raw_rx {
                 let (payload, _) = split_envelope(&raw);
                 let Ok(cmd) = serde_json::from_str::<Value>(payload) else {
                     continue;
                 };
-                if allowed_request(&cmd, payload.len())
-                    && let Some(route) = ipc::route(&cmd)
-                {
-                    let _ = ipc_proxy.send_event(Ui::Request(cmd, route));
+                if let Some(route) = ipc::route(&cmd) {
+                    if !allowed_request(&cmd, payload.len()) {
+                        let mut reply = ipc::busy_reply(&cmd);
+                        reply["code"] = Value::from("too_large");
+                        reply["error"] = Value::from("IPC mesajı çok büyük.");
+                        reply["message"] = reply["error"].clone();
+                        let _ = ipc_proxy.send_event(Ui::Reply(reply));
+                    } else if limiter.allow(route) {
+                        let _ = ipc_proxy.send_event(Ui::Request(cmd, route));
+                    } else {
+                        let _ = ipc_proxy.send_event(Ui::Reply(ipc::rate_limited_reply(&cmd)));
+                    }
                 }
             }
         })?;
@@ -404,6 +417,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         server: None,
     };
 
+    let progress = Arc::new(ipc::ProgressMailbox::default());
     events.run(move |event, _, control| {
         *control = ControlFlow::Wait;
         let _keep_alive = (&window, &context);
@@ -421,10 +435,26 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 Err(_) => eprintln!("IPC yanıtı serileştirilemedi."),
             },
+            Event::UserEvent(Ui::Progress(id)) => {
+                if let Some(value) = progress.take(id)
+                    && let Ok(script) = receive_script(&value)
+                {
+                    let _ = view.evaluate_script(&script);
+                }
+            }
             Event::UserEvent(Ui::Request(cmd, route)) => {
                 let proxy = tx.clone();
-                let emit = move |v| {
-                    let _ = proxy.send_event(Ui::Reply(v));
+                let progress = progress.clone();
+                let emit = move |v: Value| {
+                    if v["type"] == "taskTick"
+                        && let Some(id) = v["id"].as_u64()
+                    {
+                        progress.publish(id, v, |id| {
+                            let _ = proxy.send_event(Ui::Progress(id));
+                        });
+                    } else {
+                        let _ = proxy.send_event(Ui::Reply(v));
+                    }
                 };
                 ipc::dispatch(&mut state, &window, control, cmd, route, emit);
             }
@@ -434,107 +464,5 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn template_inserts_assets_without_reinterpreting_them() {
-        assert_eq!(
-            fill_template(
-                "A/*one*/B/*two*/",
-                &[("/*one*/", "/*two*/"), ("/*two*/", "C")]
-            ),
-            Ok("A/*two*/BC".to_owned())
-        );
-        assert!(fill_template("xx", &[("missing", "")]).is_err());
-        assert!(fill_template("xx", &[("x", "")]).is_err());
-    }
-
-    #[test]
-    fn production_html_excludes_test_assets() {
-        let mut config = AppConfig::from_args();
-        config.test = false;
-        let production = build_html(config).unwrap();
-        assert!(!production.contains("function studioClip("));
-        assert!(!production.contains("const timings={}"));
-        assert!(!production.contains("'unsafe-inline'"));
-        assert!(production.contains("script-src 'sha256-"));
-        assert!(production.contains("style-src-attr 'none'"));
-        config.test = true;
-        config.board_test = false;
-        let test = build_html(config).unwrap();
-        assert!(test.contains("function studioClip("));
-        assert!(test.contains("const timings={}"));
-    }
-
-    #[test]
-    fn csp_hash_matches_sha256_base64() {
-        assert_eq!(
-            csp_hash("abc"),
-            "'sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0='"
-        );
-        assert_eq!(normalized_hash("a\r\nb"), normalized_hash("a\nb"));
-    }
-
-    #[test]
-    fn reply_is_a_json_string_literal_and_round_trips() {
-        let value = json!({"__proto__": "</script><script>alert('x')</script>\u{2028}&"});
-        let script = receive_script(&value).unwrap();
-        assert!(!script.contains('<'));
-        assert!(!script.contains('\u{2028}'));
-        let literal = script
-            .strip_prefix("window.receive(JSON.parse(")
-            .unwrap()
-            .strip_suffix("))")
-            .unwrap();
-        let json: String = serde_json::from_str(literal).unwrap();
-        assert_eq!(serde_json::from_str::<Value>(&json).unwrap(), value);
-    }
-
-    #[test]
-    fn ipc_limits_depend_on_command_and_source() {
-        assert!(trusted_ipc_source("about:blank", ARCHIVE_IPC_LIMIT));
-        assert!(!trusted_ipc_source("https://example.com", 1));
-        assert!(!trusted_ipc_source("about:blank", ARCHIVE_IPC_LIMIT + 1));
-        assert!(!allowed_request(
-            &json!({"cmd":"tool"}),
-            NORMAL_IPC_LIMIT + 1
-        ));
-        assert!(allowed_request(
-            &json!({"cmd":"saveChats"}),
-            ARCHIVE_IPC_LIMIT
-        ));
-        assert!(allowed_request(&json!({"cmd":"deliver"}), VIDEO_IPC_LIMIT));
-        assert!(!allowed_request(
-            &json!({"cmd":"deliver"}),
-            VIDEO_IPC_LIMIT + 1
-        ));
-    }
-
-    #[test]
-    fn full_raw_queue_rejects_each_request_with_its_id() {
-        let (tx, rx) = std::sync::mpsc::sync_channel(1);
-        let (replies, received) = std::sync::mpsc::channel();
-        for id in 1..=3 {
-            let replies = replies.clone();
-            queue_raw(
-                &tx,
-                format!("EH1|send|{id}|||\n{{\"cmd\":\"send\",\"id\":{id}}}"),
-                move |v| {
-                    let _ = replies.send(v);
-                },
-            );
-        }
-        let raw = rx.recv().unwrap();
-        let (payload, _) = split_envelope(&raw);
-        let accepted: Value = serde_json::from_str(payload).unwrap();
-        assert_eq!(accepted["id"], 1);
-        for id in 2..=3 {
-            let reply = received.recv().unwrap();
-            assert_eq!(reply["type"], "done");
-            assert_eq!(reply["id"], id);
-            assert!(reply["error"].is_string());
-        }
-    }
-}
+#[path = "main_tests.rs"]
+mod tests;

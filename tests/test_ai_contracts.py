@@ -10,19 +10,14 @@ SOURCE = ROOT / "desktop/src"
 
 # Reviewed line counts. Each file has a small, fixed allowance for maintenance.
 SIZE_BASELINE = {
-    "desktop/src/ipc.rs": 708,
-    "desktop/src/research_task/progress.rs": 685,
-    "desktop/src/research_task.rs": 540,
-    "desktop/src/main.rs": 540,
     "src/eminhub/gui_panels.py": 481,
     "src/eminhub/cli_commands.py": 445,
-    "desktop/src/gpu.rs": 445,
-    "desktop/src/vault.rs": 443,
     "src/eminhub/semantic.py": 440,
-    "desktop/src/workspace.rs": 433,
 }
 SIZE_MARGIN = 20
 NEW_FILE_LIMIT = 453
+RUST_FILE_LIMIT = 500
+PRODUCTION_UNWRAP_LIMIT = 0
 
 def rust_mask(text):
     """Hide comments and literals while retaining offsets and line breaks."""
@@ -90,6 +85,8 @@ def item_end(mask, start):
 
 
 def production_rust(text):
+    if text.lstrip().startswith("#![cfg(test)]"):
+        return ""
     mask = rust_mask(text)
     out = list(text)
     end = 0
@@ -110,13 +107,14 @@ class AiContractTests(unittest.TestCase):
                 if not path.is_file() or path.suffix not in {".rs", ".py", ".js", ".html", ".css"}:
                     continue
                 name = path.relative_to(ROOT).as_posix()
-                limit = SIZE_BASELINE[name] + SIZE_MARGIN if name in SIZE_BASELINE else NEW_FILE_LIMIT
+                limit = (RUST_FILE_LIMIT if path.suffix == ".rs" else
+                         SIZE_BASELINE[name] + SIZE_MARGIN if name in SIZE_BASELINE else NEW_FILE_LIMIT)
                 count = len(path.read_text(encoding="utf-8-sig").splitlines())
                 with self.subTest(path=name):
                     self.assertLessEqual(count, limit, f"{name}: {count} lines exceeds {limit}")
 
     def test_ipc_commands_match_contract(self):
-        rust = (SOURCE / "ipc.rs").read_text(encoding="utf8")
+        rust = (SOURCE / "ipc/router.rs").read_text(encoding="utf8")
         match = re.search(r"const COMMANDS:\s*&\[&str\]\s*=\s*&\[(.*?)\];", rust, re.S)
         self.assertIsNotNone(match, "IPC route list missing")
         commands = re.findall(r'"([A-Za-z][A-Za-z0-9]*)"', match[1])
@@ -144,6 +142,15 @@ class AiContractTests(unittest.TestCase):
                 self.assertTrue(target.exists(), "Missing repository path")
                 checked += 1
         self.assertGreater(checked, 0)
+
+    def test_production_unwrap_and_expect_budget(self):
+        violations = []
+        for path in SOURCE.rglob("*.rs"):
+            code = rust_mask(production_rust(path.read_text(encoding="utf8")))
+            for match in re.finditer(r"\.\s*(?:unwrap|expect)\s*\(", code):
+                line = code.count("\n", 0, match.start()) + 1
+                violations.append(f"{path.relative_to(ROOT)}:{line}")
+        self.assertLessEqual(len(violations), PRODUCTION_UNWRAP_LIMIT, "\n".join(violations))
 
     def test_production_forbidden_patterns(self):
         for path in SOURCE.rglob("*"):

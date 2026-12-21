@@ -23,8 +23,10 @@ INPUTS = (
         "vault workspace"
     ).split()),
     *(f"desktop/src/{name}.rs" for name in (
-        "board/backup free_ai/preview read_only/codex research_task/progress research_task/progress/jobs "
-        "research_task/progress/production tools/edit_ops tools/handoff_ops tools/vault_ops "
+        "board/backup free_ai/preview ipc/approval ipc/fixtures ipc/handlers ipc/router ipc/tests ipc/workers main_tests "
+        "read_only/codex research_task/tests research_task/progress research_task/progress/jobs "
+        "research_task/progress/production research_task/progress/scan research_task/progress/state "
+        "research_task/progress/tests tools/edit_ops tools/handoff_ops tools/vault_ops "
         "tools/workspace_ops workspace/search"
     ).split()),
     *(f"desktop/src/{name}" for name in (

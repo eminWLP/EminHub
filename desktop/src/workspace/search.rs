@@ -185,7 +185,9 @@ impl Workspace {
             limited |= rows.len() > result_limit;
             rank(query, &mut rows, "content", result_limit);
             for row in &mut rows {
-                row.as_object_mut().unwrap().remove("content");
+                row.as_object_mut()
+                    .ok_or("Arama sonucu geçersiz.")?
+                    .remove("content");
             }
         }
         Ok((rows, limited))

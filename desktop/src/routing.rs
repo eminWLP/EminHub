@@ -5,21 +5,28 @@ use crate::{
 use regex::Regex;
 use serde_json::{Value, json};
 use std::{io::Read, path::Path, sync::LazyLock};
-static CODE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?:code(?:s|r|base|bases)?|coding|debug(?:ger|ging|ged)?|python[23]?|javascript|rust|kod(?:u|um|umu|umda|umun|un|unu|una|unda|da|dan|la\w*|u?muz\w*)?)$").unwrap()
+static CODE: LazyLock<std::result::Result<Regex, regex::Error>> = LazyLock::new(|| {
+    Regex::new(
+        r"^(?:code(?:s|r|base|bases)?|coding|debug(?:ger|ging|ged)?|python[23]?|javascript|rust|kod(?:u|um|umu|umda|umun|un|unu|una|unda|da|dan|la\w*|u?muz\w*)?)$",
+    )
 });
-static RESEARCH: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?:research(?:ing)?|compare[ds]?|comparison|sources|araştir\w*|karşilaştir\w*|kaynak(?:lar\w*|tan|ta|li)?|kaynağ(?:i|in|ini|inda|im|imiz))$").unwrap()
+static RESEARCH: LazyLock<std::result::Result<Regex, regex::Error>> = LazyLock::new(|| {
+    Regex::new(
+        r"^(?:research(?:ing)?|compare[ds]?|comparison|sources|araştir\w*|karşilaştir\w*|kaynak(?:lar\w*|tan|ta|li)?|kaynağ(?:i|in|ini|inda|im|imiz))$",
+    )
 });
 pub fn classify(text: &str) -> &'static str {
+    let (Ok(code), Ok(research_pattern)) = (CODE.as_ref(), RESEARCH.as_ref()) else {
+        return "general";
+    };
     let normalized = fold(text);
     let mut research = false;
     let mut prev = "";
     for word in words(&normalized) {
-        if CODE.is_match(word) || (prev == "hata" && word.starts_with("ayikla")) {
+        if code.is_match(word) || (prev == "hata" && word.starts_with("ayikla")) {
             return "code";
         }
-        research |= RESEARCH.is_match(word);
+        research |= research_pattern.is_match(word);
         prev = word;
     }
     if research { "research" } else { "general" }
@@ -44,6 +51,9 @@ pub fn select(text: &str, config: &Value, models: &[String]) -> Result<Value> {
         })
     {
         return Err("Geçersiz yönlendirme ayarı.");
+    }
+    if CODE.is_err() || RESEARCH.is_err() {
+        return Err("Yönlendirme desenleri derlenemedi.");
     }
     let cat = classify(text);
     for key in [cat, "general"] {

@@ -35,7 +35,10 @@ fn period(rows: &[&Value], name: &str) -> Value {
     let mut interrupted = 0;
     let mut repeats = 0;
     for r in rows.iter().filter(|r| r["period"] == name) {
-        let time = r["seconds"].as_f64().unwrap();
+        let (Some(time), Some(repeated)) = (r["seconds"].as_f64(), r["reexplanations"].as_u64())
+        else {
+            continue;
+        };
         seconds.push(time);
         if r["accepted"] == true {
             accepted.push(time)
@@ -43,7 +46,7 @@ fn period(rows: &[&Value], name: &str) -> Value {
         if r["quota_interrupted"] == true {
             interrupted += 1
         }
-        repeats += r["reexplanations"].as_u64().unwrap()
+        repeats += repeated
     }
     seconds.sort_by(f64::total_cmp);
     accepted.sort_by(f64::total_cmp);
@@ -83,8 +86,8 @@ pub fn report(rows: &[Value]) -> Result<Value> {
         groups
             .entry(format!(
                 "{}/{}",
-                r["kind"].as_str().unwrap(),
-                r["agent"].as_str().unwrap()
+                r["kind"].as_str().ok_or(BAD)?,
+                r["agent"].as_str().ok_or(BAD)?
             ))
             .or_default()
             .push(r)

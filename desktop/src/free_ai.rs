@@ -1,5 +1,5 @@
 //! Only one HTTPS destination, no redirects, no retries or paid models.
-mod preview;
+pub(crate) mod preview;
 use eminhub_desktop::Result;
 use serde_json::{Value, json};
 use std::{
@@ -71,7 +71,7 @@ impl Drop for Handle {
 pub fn send(cmd: &Value) -> Result<String> {
     let (key, body) = prepare(cmd)?;
     let text = body["messages"][0]["content"].as_str().ok_or(BAD)?;
-    if !preview::show(text)? {
+    if !crate::ipc::approve_external(text)? {
         return Err("Gönderim iptal edildi.");
     }
     let payload = body.to_string();

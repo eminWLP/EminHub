@@ -38,7 +38,7 @@ fn validate(data: &Value) -> Result<()> {
             || name.chars().any(char::is_control)
             || draft.encode_utf16().count() > 8192
             || !model::valid(&row["messages"])
-            || (draft.is_empty() && row["messages"].as_array().unwrap().is_empty())
+            || (draft.is_empty() && row["messages"].as_array().is_none_or(|m| m.is_empty()))
         {
             return Err(BAD);
         }
@@ -92,7 +92,8 @@ pub fn handle(cmd: &Value) -> Result<Value> {
         return Err("Dosya uzantısı .ehchat olmalı.");
     }
     write(&path, &cmd["data"])?;
-    Ok(json!({"type":"chatSaved","count":cmd["data"]["chats"].as_array().unwrap().len()}))
+    let count = cmd["data"]["chats"].as_array().ok_or(BAD)?.len();
+    Ok(json!({"type":"chatSaved","count":count}))
 }
 
 #[cfg(test)]

@@ -28,7 +28,7 @@ pub fn prompt(request: &Value) -> Result<Value> {
     if !model::valid(history) {
         return Err("Geçersiz sohbet geçmişi.");
     }
-    let rows = history.as_array().unwrap();
+    let rows = history.as_array().ok_or("Geçersiz sohbet geçmişi.")?;
     let mut left = 32000usize.saturating_sub(content.chars().count());
     let mut start = rows.len();
     while start >= 2 && rows.len() - start < 14 {
@@ -36,10 +36,15 @@ pub fn prompt(request: &Value) -> Result<Value> {
         if turn[0]["role"] != "user" || turn[1]["role"] != "assistant" {
             break;
         }
-        let cost: usize = turn
-            .iter()
-            .map(|m| m["content"].as_str().unwrap().chars().count())
-            .sum();
+        let cost = turn.iter().try_fold(0usize, |sum, m| {
+            Ok::<usize, &str>(
+                sum + m["content"]
+                    .as_str()
+                    .ok_or("Geçersiz sohbet geçmişi.")?
+                    .chars()
+                    .count(),
+            )
+        })?;
         if cost > left {
             break;
         }

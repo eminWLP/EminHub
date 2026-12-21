@@ -2,9 +2,17 @@ use crate::Result;
 use regex::Regex;
 use serde_json::{Value, json};
 use std::sync::LazyLock;
-static SECRET: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?im)-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})\b|\b(?:[a-z0-9]+[_-])*(?:api[_-]?key|password|token|secret|parola|şifre)["']?\s*[:=]\s*["']?[^\s"']{8,}|\b(?:authorization\s*:\s*)?bearer\s+[a-z0-9._~+/-]{8,}"#).unwrap()
+static SECRET: LazyLock<std::result::Result<Regex, regex::Error>> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?im)-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})\b|\b(?:[a-z0-9]+[_-])*(?:api[_-]?key|password|token|secret|parola|şifre)["']?\s*[:=]\s*["']?[^\s"']{8,}|\b(?:authorization\s*:\s*)?bearer\s+[a-z0-9._~+/-]{8,}"#,
+    )
 });
+fn secret_matches(text: &str) -> Result<bool> {
+    SECRET
+        .as_ref()
+        .map(|pattern| pattern.is_match(text))
+        .map_err(|_| INVALID)
+}
 pub fn lab_preview(v: &Value) -> Result<Value> {
     let id = v["workspace_id"].as_str().ok_or(INVALID)?;
     if id.is_empty()
@@ -12,7 +20,7 @@ pub fn lab_preview(v: &Value) -> Result<Value> {
         || !id
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
-        || SECRET.is_match(id)
+        || secret_matches(id)?
     {
         return Err("LAB çalışma alanı kimliğini kontrol et.");
     }
@@ -38,7 +46,7 @@ fn lab_preview_only_exports_bounded_arguments() {
 }
 pub fn preview(v: &Value) -> Result<Value> {
     let goal = v["goal"].as_str().unwrap_or("").trim();
-    if goal.is_empty() || goal.chars().count() > 4000 || SECRET.is_match(goal) {
+    if goal.is_empty() || goal.chars().count() > 4000 || secret_matches(goal)? {
         return Err("Görevi ve olası gizli bilgileri kontrol et.");
     }
     let kind = v["kind"].as_str().unwrap_or("local");
@@ -52,7 +60,7 @@ pub fn preview(v: &Value) -> Result<Value> {
         if let Some(field) = v.get(key) {
             let s = field.as_str().ok_or("Geçersiz alan.")?.trim();
             size += s.chars().count();
-            if size > 4000 || SECRET.is_match(s) {
+            if size > 4000 || secret_matches(s)? {
                 return Err("Uzunluk veya gizli bilgi kontrolü başarısız.");
             }
             if !s.is_empty() {
@@ -145,7 +153,7 @@ fn quotas() {
 const INVALID: &str = "Görev kaydı veya kaynak listesi geçersiz.";
 fn source_name(name: &str, seen: &mut std::collections::HashSet<String>) -> Result<()> {
     if !crate::workspace::Workspace::valid_text_name(name)
-        || SECRET.is_match(name)
+        || secret_matches(name)?
         || !seen.insert(name.to_lowercase().replace('\\', "/"))
     {
         return Err(INVALID);
