@@ -24,7 +24,9 @@ pub(super) fn search_project(
             .unwrap_or(body);
         rows.push(json!({"path": format!("Proje kasası · {}", record["path"].as_str().unwrap_or_default()), "text": text}));
     }
-    Ok(json!({"folder": ws.label(), "rows": rows, "skipped": list["skipped"], "searchLimited": limited}))
+    Ok(
+        json!({"folder": ws.label(), "rows": rows, "skipped": list["skipped"], "searchLimited": limited}),
+    )
 }
 
 impl Tools {
@@ -80,7 +82,9 @@ impl Tools {
                 return Ok(Value::Null);
             };
             let profile = eminhub_desktop::profile::load(&path)?;
-            return Ok(json!({"selectModel": profile["model"].as_str().ok_or("Profilde model adı yok.")?}));
+            return Ok(
+                json!({"selectModel": profile["model"].as_str().ok_or("Profilde model adı yok.")?}),
+            );
         }
         let Some(path) = FileDialog::new()
             .set_file_name("profile.json")
@@ -100,10 +104,7 @@ impl Tools {
     }
 
     pub(super) fn handle_code_map(&self, query: &str) -> Result<Value> {
-        let ws = self
-            .workspace
-            .as_ref()
-            .ok_or("Önce proje klasörünü seç.")?;
+        let ws = self.workspace.as_ref().ok_or("Önce proje klasörünü seç.")?;
         let map = eminhub_desktop::code_map::discover(ws, query)?;
         let mut rows = map["rows"]
             .as_array()
@@ -217,8 +218,14 @@ impl Tools {
         let (mut rows, limited) = ws.search_with_status(query, 20, ranked)?;
         let db = self.db_path()?;
         if db.is_file() {
-            for note in Notes::read_only(&db)?.find(query, ranked)?.into_iter().take(12) {
-                rows.push(json!({"path": format!("SQLite · #{}", note["id"]), "text": note["content"]}));
+            for note in Notes::read_only(&db)?
+                .find(query, ranked)?
+                .into_iter()
+                .take(12)
+            {
+                rows.push(
+                    json!({"path": format!("SQLite · #{}", note["id"]), "text": note["content"]}),
+                );
             }
         }
         let root = self.vault.clone().unwrap_or_else(|| {

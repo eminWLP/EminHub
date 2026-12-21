@@ -12,10 +12,13 @@ fn run(a: &[String]) -> Result<()> {
     let root = || Workspace::new(Path::new(arg(1)?));
     let cmd = a.first().map(String::as_str).unwrap_or("--help");
     let value = match cmd {
-        "word-count" if a.len()==2 => {
-            let mut bytes=Vec::new();
-            std::io::stdin().take(65537).read_to_end(&mut bytes).map_err(|_|"stdin")?;
-            eminhub_desktop::local::count(arg(1)?,&bytes)?
+        "word-count" if a.len() == 2 => {
+            let mut bytes = Vec::new();
+            std::io::stdin()
+                .take(65537)
+                .read_to_end(&mut bytes)
+                .map_err(|_| "stdin")?;
+            eminhub_desktop::local::count(arg(1)?, &bytes)?
         }
         "capabilities" => eminhub_desktop::decision::catalog(),
         "--version" => {

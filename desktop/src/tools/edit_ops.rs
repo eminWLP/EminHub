@@ -20,8 +20,11 @@ impl Tools {
         if v["hash"] != hash {
             return Err(changed);
         }
-        let mut next = v["to"].as_str().filter(|s| !s.trim().is_empty())
-            .ok_or("Kod önerisi boş.")?.to_owned();
+        let mut next = v["to"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or("Kod önerisi boş.")?
+            .to_owned();
         if text.ends_with('\n') && !next.ends_with('\n') {
             next.push('\n');
         }
@@ -35,10 +38,7 @@ impl Tools {
     }
 
     pub(super) fn handle_recover(&mut self, kind: &str) -> Result<Value> {
-        let ws = self
-            .workspace
-            .as_ref()
-            .ok_or("Önce proje klasörünü seç.")?;
+        let ws = self.workspace.as_ref().ok_or("Önce proje klasörünü seç.")?;
         if kind == "recoverReview" {
             let Some(path) = FileDialog::new()
                 .add_filter("İşlem günlüğü", &["json"])
@@ -63,10 +63,7 @@ impl Tools {
     }
 
     pub(super) fn handle_edit(&mut self, kind: &str, v: &Value) -> Result<Value> {
-        let ws = self
-            .workspace
-            .as_ref()
-            .ok_or("Önce proje klasörünü seç.")?;
+        let ws = self.workspace.as_ref().ok_or("Önce proje klasörünü seç.")?;
         if kind == "editApply" {
             let plan = self.pending.take().ok_or("Önce değişikliği incele.")?;
             let Some(path) = FileDialog::new()
@@ -78,7 +75,9 @@ impl Tools {
                 return Ok(Value::Null);
             };
             let count = plan.apply(ws, &path)?;
-            return Ok(json!({"info": format!("{count} dosya güncellendi. Günlük · {}", path.display())}));
+            return Ok(
+                json!({"info": format!("{count} dosya güncellendi. Günlük · {}", path.display())}),
+            );
         }
         self.pending = None;
         let plan = if kind == "undoReview" {

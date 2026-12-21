@@ -337,7 +337,12 @@ pub(super) fn execute(
     jobs::response(db, &w, version, snap, action, page)
 }
 
-fn read_source(file: File, len: u64, path: &str, prefix: &str) -> Result<(Vec<u8>, String, String)> {
+fn read_source(
+    file: File,
+    len: u64,
+    path: &str,
+    prefix: &str,
+) -> Result<(Vec<u8>, String, String)> {
     let mut bytes = Vec::new();
     file.take(MAX + 1)
         .read_to_end(&mut bytes)

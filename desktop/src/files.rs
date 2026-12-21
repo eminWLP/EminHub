@@ -20,16 +20,24 @@ pub fn handle(cmd: &Value) -> Result<Value, &'static str> {
     let kind = cmd["cmd"].as_str().ok_or(ERROR)?;
     let dialog = FileDialog::new();
     if kind == "saveCode" {
-        let text = cmd["text"].as_str().filter(|s| {
-            !s.trim().is_empty() && s.len() <= 65536 && !s.contains('\0')
-        }).ok_or("Kod boş veya 64 KB sınırını aşıyor.")?;
+        let text = cmd["text"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty() && s.len() <= 65536 && !s.contains('\0'))
+            .ok_or("Kod boş veya 64 KB sınırını aşıyor.")?;
         let extensions = ["txt", "py", "js", "ts", "rs", "css", "html", "md", "json"];
-        let Some(path) = dialog.set_title("Kodu yeni dosyaya kaydet · Otomatik çalıştırılmaz")
-            .add_filter("Kaynak dosyası", &extensions).set_file_name("kod.txt").save_file()
+        let Some(path) = dialog
+            .set_title("Kodu yeni dosyaya kaydet · Otomatik çalıştırılmaz")
+            .add_filter("Kaynak dosyası", &extensions)
+            .set_file_name("kod.txt")
+            .save_file()
         else {
             return Ok(Value::Null);
         };
-        if !path.extension().and_then(|e| e.to_str()).is_some_and(|e| extensions.contains(&e)) {
+        if !path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| extensions.contains(&e))
+        {
             return Err("Desteklenen bir kaynak dosyası uzantısı seç.");
         }
         eminhub_desktop::checkpoint::save_new(&path, text.as_bytes())?;

@@ -75,7 +75,10 @@ fn turns() {
 #[test]
 fn coding_instructions_are_scoped_to_the_request() {
     let mut request = json!({"draft":"Merhaba","history":[]});
-    assert_eq!(prompt(&request).unwrap()["messages"][0]["content"], "Merhaba");
+    assert_eq!(
+        prompt(&request).unwrap()["messages"][0]["content"],
+        "Merhaba"
+    );
     request["coding"] = json!(true);
     let result = prompt(&request).unwrap();
     let text = result["messages"][0]["content"].as_str().unwrap();

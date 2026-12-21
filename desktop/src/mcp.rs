@@ -29,7 +29,9 @@ fn maximum(name: &str) -> usize {
 }
 pub fn call(ws: &Workspace, name: &str, args: &Value) -> Result<String> {
     let err = "Invalid arguments";
-    if !crate::decision::MCP_TOOLS.contains(&name){return Err(err)}
+    if !crate::decision::MCP_TOOLS.contains(&name) {
+        return Err(err);
+    }
     let map = args.as_object().ok_or(err)?;
     if name == "read_file" && map.len() == 1 {
         return ws.read(args["path"].as_str().ok_or(err)?);

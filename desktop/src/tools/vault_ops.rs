@@ -25,11 +25,10 @@ impl Tools {
         if kind == "homeVault" {
             self.vault = None;
         }
-        let home = PathBuf::from(
-            std::env::var_os("LOCALAPPDATA").ok_or("Yerel dizin bulunamadı.")?,
-        )
-        .join("EminHub")
-        .join("Vault");
+        let home =
+            PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("Yerel dizin bulunamadı.")?)
+                .join("EminHub")
+                .join("Vault");
         let dir = project.as_ref().or(self.vault.as_ref()).unwrap_or(&home);
         match kind {
             "bundle" => self.bundle_export(dir, v),
@@ -96,7 +95,11 @@ impl Tools {
             count(&data["vault"]["files"]),
             count(&data["notes"]["notes"]),
             count(&data["sessions"]),
-            if data["settings"].is_object() { "var" } else { "yok" }
+            if data["settings"].is_object() {
+                "var"
+            } else {
+                "yok"
+            }
         );
         let Some(parent) = FileDialog::new().set_title(title).pick_folder() else {
             return Ok(Value::Null);
@@ -104,7 +107,13 @@ impl Tools {
         crate::archive::restore(&checked, &parent)
     }
 
-    fn vault_entry(&self, dir: &std::path::Path, kind: &str, query: &str, v: &Value) -> Result<Value> {
+    fn vault_entry(
+        &self,
+        dir: &std::path::Path,
+        kind: &str,
+        query: &str,
+        v: &Value,
+    ) -> Result<Value> {
         let mut saved = None;
         if kind == "capture" {
             if v["kind"].as_str().is_some_and(|s| s.trim() == "decision") {

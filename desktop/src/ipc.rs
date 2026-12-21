@@ -258,7 +258,10 @@ fn handle_deliver(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + 's
     let test = state.test;
     thread::spawn(move || {
         let save = || -> eminhub_desktop::Result<()> {
-            let id = cmd["job"].as_str().filter(|s| s.len() == 32).ok_or("Görev seç.")?;
+            let id = cmd["job"]
+                .as_str()
+                .filter(|s| s.len() == 32)
+                .ok_or("Görev seç.")?;
             let name = cmd["name"].as_str().ok_or("Dosya seç.")?;
             let dir = if test {
                 let parent = fixture_target.as_ref().ok_or("Test dizini yok.")?;
@@ -331,7 +334,10 @@ fn handle_research_task(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) +
     };
     let cancel = Arc::new(AtomicBool::new(false));
     let pause = Arc::new(AtomicBool::new(false));
-    if let Some((_, _, previous)) = state.active_task.replace((id, cancel.clone(), pause.clone())) {
+    if let Some((_, _, previous)) = state
+        .active_task
+        .replace((id, cancel.clone(), pause.clone()))
+    {
         previous.store(true, Ordering::Release);
     }
     let base = state.task_base.clone();
@@ -360,7 +366,9 @@ fn handle_research_task(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) +
 
 fn handle_models(state: &mut IpcState, cmd: Value, emit: impl Fn(Value) + Send + 'static) {
     if state.test && !state.live {
-        emit(json!({"type":"models","names":[],"name":"","startup_ms":state.launch.elapsed().as_millis()}));
+        emit(
+            json!({"type":"models","names":[],"name":"","startup_ms":state.launch.elapsed().as_millis()}),
+        );
         return;
     }
     let start = cmd["cmd"] == "start";

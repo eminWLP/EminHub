@@ -363,13 +363,14 @@ mod tests {
         oversized["next"] = json!(multiline(998));
         oversized["notes"] = json!(multiline(4998));
         oversized["title"] = json!("😀".repeat(100));
-        let mut tasks = vec![
-            json!({"name": "ğ".repeat(180), "state": "done", "proof": "ğ".repeat(400)});
-            26
-        ];
+        let mut tasks =
+            vec![json!({"name": "ğ".repeat(180), "state": "done", "proof": "ğ".repeat(400)}); 26];
         tasks.push(json!({"name": "ğ".repeat(180), "state": "done", "proof": "a".repeat(400)}));
         let used = json!(tasks).to_string().len();
-        let overhead = json!([{"name": "", "state": "todo", "proof": ""}]).to_string().len() - 1;
+        let overhead = json!([{"name": "", "state": "todo", "proof": ""}])
+            .to_string()
+            .len()
+            - 1;
         let pad = 32000 - used - overhead;
         tasks.push(json!({"name": "a".repeat(pad), "state": "todo", "proof": ""}));
         oversized["tasks"] = json!(tasks);

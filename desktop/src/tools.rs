@@ -26,7 +26,12 @@ impl WebIntent {
 fn web_approval_expires_and_is_bound_to_one_action() {
     let create = || WebIntent::new("A", "localhost:8888", "words");
     assert!(create().matches("A", "localhost:8888", "words", std::time::Duration::ZERO));
-    assert!(!create().matches("A", "localhost:8888", "words", std::time::Duration::from_secs(60)));
+    assert!(!create().matches(
+        "A",
+        "localhost:8888",
+        "words",
+        std::time::Duration::from_secs(60)
+    ));
     for (scope, target, query) in [
         ("B", "localhost:8888", "words"),
         ("A", "other", "words"),
@@ -150,7 +155,9 @@ impl Tools {
             "codeRead" | "codeReview" => self.handle_code(kind, v),
             "codeMap" => self.handle_code_map(query),
             "folder" | "lookup" | "indexBuild" | "indexRefresh" | "indexOpen" | "semantic"
-            | "hybrid" | "combined" | "projectSearch" => self.handle_workspace_search(kind, query, v),
+            | "hybrid" | "combined" | "projectSearch" => {
+                self.handle_workspace_search(kind, query, v)
+            }
             "db" | "default" | "notes" | "add" | "backup" => self.handle_notes(kind, query, v),
             _ => Err("Geçersiz araç."),
         }
@@ -175,9 +182,16 @@ fn same_name_projects_isolate_records_and_reject_stale_keys() {
     tools.selected_key = Some(key.clone());
     let bookmark = tools.bookmark().unwrap();
     let mut resumed = Tools::default();
-    assert_eq!(resumed.resume_project(&bookmark).unwrap()["projectKey"], key);
+    assert_eq!(
+        resumed.resume_project(&bookmark).unwrap()["projectKey"],
+        key
+    );
     let dir = tools.project_dir(&base, &key).unwrap();
-    vault::capture(&dir, &json!({"kind":"task","title":"İlk proje","body":"Yalnız A"})).unwrap();
+    vault::capture(
+        &dir,
+        &json!({"kind":"task","title":"İlk proje","body":"Yalnız A"}),
+    )
+    .unwrap();
     let hits = search_project(tools.workspace.as_ref().unwrap(), &dir, "Yalnız", true).unwrap();
     assert_eq!(hits["rows"].as_array().unwrap().len(), 1);
     tools.workspace = Some(Workspace::new(&second).unwrap());
@@ -189,14 +203,23 @@ fn same_name_projects_isolate_records_and_reject_stale_keys() {
     assert!(hits["rows"].as_array().unwrap().is_empty());
     assert_eq!(vault::browse(&other, "", "all").unwrap()["count"], 0);
     tools.workspace = Some(Workspace::new(&first).unwrap());
-    assert_eq!(vault::browse(&tools.project_dir(&base, &key).unwrap(), "", "open").unwrap()["tasks"], 1);
+    assert_eq!(
+        vault::browse(&tools.project_dir(&base, &key).unwrap(), "", "open").unwrap()["tasks"],
+        1
+    );
     std::fs::rename(&first, temp.path().join("old")).unwrap();
     std::fs::create_dir(&first).unwrap();
     assert!(Tools::default().resume_project(&bookmark).is_err());
     assert!(resumed.handle(&json!({"action":"lookup"})).is_err());
     assert_eq!(resumed.bookmark().unwrap(), bookmark);
     assert!(tools.project_dir(&base, &key).is_err());
-    assert!(tools.handle(&json!({"action":"capture","projectKey":key,"title":"x","body":"y","kind":"note"})).is_err());
+    assert!(
+        tools
+            .handle(
+                &json!({"action":"capture","projectKey":key,"title":"x","body":"y","kind":"note"})
+            )
+            .is_err()
+    );
 }
 
 #[test]

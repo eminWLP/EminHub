@@ -191,7 +191,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .join(std::process::id().to_string()),
     ));
     let tasks_enabled = !std::env::args().any(|arg| arg == "--no-research-tasks");
-    let html = build_html(tasks_enabled, test, board_test, live, cancel_test, real_cancel, device_cancel);
+    let html = build_html(
+        tasks_enabled,
+        test,
+        board_test,
+        live,
+        cancel_test,
+        real_cancel,
+        device_cancel,
+    );
     let first_navigation = AtomicBool::new(true);
     let view = WebViewBuilder::new_with_web_context(&mut context)
         .with_incognito(true)
@@ -210,7 +218,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .with_html(html)
         .build(&window)?;
 
-    let test_dir = if test { Some(tempfile::tempdir()?) } else { None };
+    let test_dir = if test {
+        Some(tempfile::tempdir()?)
+    } else {
+        None
+    };
     let mut initial = tools::Tools::default();
     initial.vault = test_dir.as_ref().map(|d| d.path().to_owned());
     let task_base = initial

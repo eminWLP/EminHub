@@ -24,7 +24,7 @@ class RuntimeTests(unittest.TestCase):
                 policy.write_path(self.root, name, "workspace-write")
         with self.assertRaises(ValueError):
             policy.write_path(self.root, "ok.py")
-        self.assertEqual(policy.write_path(self.root, "ok.py", "workspace-write"), self.root / "ok.py")
+        self.assertEqual(policy.write_path(self.root, "ok.py", "workspace-write"), self.root.resolve() / "ok.py")
         self.assertFalse(policy.allowed(["python", "-c", "print(1)"]))
         self.assertTrue(policy.allowed(["git", "status"]))
 
