@@ -1,21 +1,18 @@
 """Desktop interface for local chat and reviewed text changes."""
-import threading
+import json
+from pathlib import Path
 import queue
 import sqlite3
-from pathlib import Path
+import threading
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox, simpledialog
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from .chat import Chat, validate_context
+from .context import file_context, with_relevant_notes
+from . import gui_panels as panels
+from .locale import translator
 from .memory import Memory
 from .routing import Router
-from .assistant import ResearchAssistant, evidence_summary
-from .semantic import SemanticIndex
-from .context import compact_notes, with_relevant_notes, file_context
-from .searx import Searx
-import json
-import tempfile
-import zipfile
-from .session import save_session, load_session, export_chat_markdown, SessionGuard
+from .session import SessionGuard, export_chat_markdown, load_session, save_session
 from .workspace import Workspace
 
 
@@ -69,9 +66,7 @@ def set_view_text(view, content, *, readonly=False):
     view.insert("1.0", content)
     if readonly:
         view.configure(state="disabled")
-from .locale import translator
-from .profile import save_profile, default_profile
-from .doctor import diagnose, format_report
+
 
 def launch(provider, initial_model=None, memory_db=None, route_config=None,
            index_db=None, embedding_model=None, auto_memory=False, searx_url=None,
@@ -85,26 +80,13 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     root.title("EminHub" + (" · " + tr("Profile") + " · " + Path(profile_path).name if profile_path else ""))
     root.geometry("850x620")
     root.minsize(480, 360)
-    menu = tk.Menu(root)
-    backup_menu = tk.Menu(menu, tearoff=False)
-    menu.add_cascade(label=tr("Backup"), menu=backup_menu)
-    def open_digital_workspace():
-        from .clone_ui import open_dialog
-        def attach_context(value):
-            if state["busy"]:
-                return False
-            if state["attachment"] is not None and not messagebox.askyesno(
-                    tr("Replace attachment"), tr("Replace the pending attachment with these notes?"), parent=root):
-                return False
-            set_attachment(validate_context(value))
-            status.set(tr("Notes attached to next message"))
-            return True
-        open_dialog(root, attach_context, language)
-    menu.add_command(label=tr("Digital workspace"), command=open_digital_workspace)
-    from .handoff_ui import open_dialog as open_handoff
-    menu.add_command(label="Görev devri" if language == "tr" else "Agent handoff",
-                     command=lambda: open_handoff(root))
-    root.configure(menu=menu)
+
+    state = {"chat": None, "busy": False, "attachment": None, "models": [], "dirty": False, "drafts": []}
+    model = tk.StringVar(value=initial_model or "")
+    status = tk.StringVar(value=tr("Loading models"))
+    pending = tk.StringVar()
+    stop_stream = threading.Event()
+
     frame = ttk.Frame(root, padding=12)
     frame.pack(fill="both", expand=True)
     bar = ttk.Frame(frame)
@@ -112,10 +94,8 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     tools = ttk.Frame(frame)
     tools.pack(fill="x", pady=(4, 0))
     ttk.Label(bar, text=tr("Model")).pack(side="left")
-    model = tk.StringVar(value=initial_model or "")
     selector = ttk.Combobox(bar, textvariable=model, state="readonly", width=24)
     selector.pack(side="left", padx=8)
-    status = tk.StringVar(value=tr("Loading models"))
     transcript = ttk.Frame(frame)
     transcript.pack(fill="both", expand=True, pady=10)
     log = tk.Text(transcript, state="disabled", wrap="word")
@@ -129,87 +109,18 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     controls.pack(fill="x", pady=8)
     file_controls = ttk.Frame(frame)
     file_controls.pack(fill="x")
-    state = {"chat": None, "busy": False, "attachment": None, "models": [], "dirty": False, "drafts": []}
+    ttk.Label(frame, textvariable=pending, wraplength=430).pack(anchor="w")
 
-    pending = tk.StringVar()
     def set_attachment(value):
         state["attachment"] = value
         pending.set(tr("Pending attachment") + " · " + str(value.get("name") or
                     tr("Local notes" if "notes" in value else "Attach files")) if value else "")
-
-    def detach():
-        if not state["busy"]:
-            set_attachment(None)
-
-    ttk.Label(frame, textvariable=pending, wraplength=430).pack(anchor="w")
-    flow_button(file_controls, text=tr("Remove attachment"), command=detach)
-
-    def export_backup():
-        if state["busy"] or not (state["chat"] or notes):
-            return
-        filename = filedialog.asksaveasfilename(defaultextension=".zip", filetypes=[("ZIP", "*.zip")], parent=root)
-        if not filename:
-            return
-        profile_file = None
-        if messagebox.askyesno(tr("Backup"), tr("Include a profile file? It may contain machine-specific paths."), parent=root):
-            profile_file = filedialog.askopenfilename(filetypes=[("JSON", "*.json")], parent=root)
-            if not profile_file:
-                return
-        try:
-            from .backup import create_backup
-            with tempfile.TemporaryDirectory() as folder:
-                chat_path = None
-                if state["chat"]:
-                    chat_path = Path(folder) / "chat.json"
-                    save_session(chat_path, state["chat"])
-                create_backup(filename, session=chat_path, notes=memory_db if notes else None,
-                              profile=profile_file)
-            messagebox.showinfo(tr("Backup"), tr("Backup created"), parent=root)
-        except (OSError, ValueError, sqlite3.Error) as exc:
-            messagebox.showerror(tr("Export failed"), str(exc), parent=root)
-
-    def import_backup():
-        if state["busy"]:
-            return
-        source = filedialog.askopenfilename(filetypes=[("ZIP", "*.zip")], parent=root)
-        if not source:
-            return
-        parent = filedialog.askdirectory(title=tr("Select backup destination parent"), parent=root)
-        if not parent:
-            return
-        name = simpledialog.askstring(tr("Backup"), tr("New folder name"), parent=root)
-        if not name:
-            return
-        try:
-            if Path(name).name != name or name in (".", "..") or ":" in name:
-                raise ValueError("Enter a folder name without a path")
-            from .backup import restore_backup, inspect_backup
-            summary = inspect_backup(source)
-            if not messagebox.askyesno(tr("Approve"),
-                                       tr("Restore this backup?") + "\n" + json.dumps(summary, indent=2),
-                                       parent=root):
-                return
-            restore_backup(source, Path(parent) / name)
-            messagebox.showinfo(tr("Backup"), tr("Backup restored"), parent=root)
-        except (OSError, ValueError, sqlite3.Error, zipfile.BadZipFile) as exc:
-            messagebox.showerror(tr("Load failed"), str(exc), parent=root)
-
-    backup_menu.add_command(label=tr("Create backup"), command=export_backup)
-    backup_menu.add_command(label=tr("Restore backup"), command=import_backup)
-    stop_stream = threading.Event()
-    if restored:
-        state["chat"] = restored
-        model.set(restored.model)
 
     def append(text):
         log.configure(state="normal")
         log.insert("end", text + "\n\n")
         log.see("end")
         log.configure(state="disabled")
-
-    if state["chat"]:
-        for item in state["chat"].messages:
-            append(item["role"] + ": " + item["content"])
 
     def background(work, done, on_event=None):
         results = queue.Queue()
@@ -259,8 +170,6 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         status.set(tr("Loading models"))
         background(provider.models, loaded)
 
-    ttk.Button(bar, text=tr("Refresh models"), command=refresh_models).pack(side="left")
-
     def model_details():
         if state["busy"] or not model.get():
             return
@@ -273,9 +182,10 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                 messagebox.showerror(tr("Model details"), error, parent=root)
             else:
                 messagebox.showinfo(tr("Model details"), json.dumps(info, ensure_ascii=False, indent=2), parent=root)
+
         background(lambda: provider.model_info(selected), finished)
 
-    ttk.Button(bar, text=tr("Model details"), command=model_details).pack(side="left", padx=4)
+    stop_button = None
 
     def send():
         msg = entry.get().strip()
@@ -304,11 +214,12 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         set_attachment(None)
         state["busy"] = True
         stop_stream.clear()
-        if stream:
+        if stop_button is not None:
             stop_button.configure(state="normal")
         entry.delete(0, "end")
         append("You: " + msg)
         status.set(tr("Generating"))
+
         def work(emit=None):
             def receive(part):
                 if stop_stream.is_set():
@@ -329,14 +240,13 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             state["busy"] = False
             if not error:
                 state["dirty"] = not session or bool(result[1])
-            if stream:
+            if stop_button is not None:
                 stop_button.configure(state="disabled")
             status.set(tr("Ready" if not error and not result[1] else
                        "Session save failed" if not error else "Request failed"))
             if error == "Response stopped":
                 status.set(tr("Response stopped"))
             if error:
-                # Keep the failed message and its own attachment together.
                 if not entry.get() and state["attachment"] is None and state["chat"] is chat:
                     set_attachment(original_attachment)
                     entry.insert(0, msg)
@@ -349,6 +259,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
                 append("Error: " + error if error else "EminHub: " + result[0])
             if not error and result[1]:
                 messagebox.showerror(tr("Session save failed"), result[1], parent=root)
+
         def show_chunk(part):
             log.configure(state="normal")
             log.insert("end", part)
@@ -375,349 +286,14 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
             except (OSError, ValueError) as exc:
                 messagebox.showerror(tr("Session save failed"), str(exc), parent=root)
                 return
-        state["chat"] = empty
-        state["dirty"] = False
+        state["chat"], state["dirty"] = empty, False
         set_attachment(None)
         status.set(tr("Ready"))
         log.configure(state="normal")
         log.delete("1.0", "end")
         log.configure(state="disabled")
 
-    ttk.Button(controls, text=tr("Send"), command=send).pack(side="left")
-    def recover_draft():
-        if state["busy"]:
-            return
-        drafts = [(i, item) for i, item in enumerate(state["drafts"]) if item[0] is state["chat"]]
-        if not drafts:
-            messagebox.showinfo(tr("Drafts"), tr("No saved drafts for this chat"), parent=root)
-            return
-        win = tk.Toplevel(root)
-        win.title(tr("Drafts"))
-        choices = tk.Listbox(win, width=65, height=8)
-        choices.pack(fill="both", expand=True)
-        for _, (_, message, _) in drafts:
-            choices.insert("end", message[:100])
-        def restore():
-            selected = choices.curselection()
-            if not selected or state["busy"]:
-                return
-            index, item = drafts[selected[0]]
-            if item[0] is not state["chat"]:
-                win.destroy()
-                return
-            if entry.get() or state["attachment"] is not None:
-                if not messagebox.askyesno(tr("Approve"), tr("Replace current draft?"), parent=win):
-                    return
-            _, message, attachment = state["drafts"].pop(index)
-            if entry.get() or state["attachment"] is not None:
-                state["drafts"].append((state["chat"], entry.get(), state["attachment"]))
-            entry.delete(0, "end")
-            entry.insert(0, message)
-            set_attachment(attachment)
-            win.destroy()
-            entry.focus_set()
-        ttk.Button(win, text=tr("Restore draft"), command=restore).pack()
-    ttk.Button(controls, text=tr("Drafts"), command=recover_draft).pack(side="left")
-
-    if stream:
-        stop_button = ttk.Button(controls, text=tr("Stop"), state="disabled", command=stop_stream.set)
-        stop_button.pack(side="left", padx=8)
-    ttk.Button(controls, text=tr("New chat"), command=clear).pack(side="left", padx=8)
-
-    def research():
-        if state["busy"] or not model.get():
-            return
-        question = simpledialog.askstring(tr("Local research"), tr("Question"), parent=root)
-        if not question:
-            return
-        include_files = messagebox.askyesno(
-            tr("Research sources"), tr("Include files from a selected workspace?"), parent=root)
-        if not include_files and not (notes or searx_url):
-            messagebox.showinfo(tr("No sources"), tr("Configure notes or local web search, or select a workspace."), parent=root)
-            return
-        folder = filedialog.askdirectory(title=tr("Select workspace for local research")) if include_files else None
-        if include_files and not folder:
-            return
-        try:
-            workspace = Workspace(folder) if folder else None
-            semantic = (SemanticIndex(workspace, index_db, provider, embedding_model, create=False)
-                        if index_db and workspace else None)
-        except (OSError, ValueError) as exc:
-            messagebox.showerror(tr("Workspace failed"), str(exc), parent=root)
-            return
-        assistant = ResearchAssistant(provider, model.get(), workspace, notes, semantic,
-                                      Searx(searx_url) if searx_url else None)
-        state["busy"] = True
-        status.set(tr("Preparing research plan"))
-
-        def planned(steps, error):
-            state["busy"] = False
-            if error:
-                status.set(tr("Research plan failed"))
-                messagebox.showerror(tr("Research failed"), error, parent=root)
-                return
-            preview = tk.Toplevel(root)
-            preview.title(tr("Review local reads"))
-            display = tk.Text(preview, width=80, height=14, wrap="word")
-            display.pack(fill="both", expand=True)
-            display.insert("1.0", json.dumps(
-                [{"tool": step.tool, "argument": step.argument} for step in steps],
-                ensure_ascii=False, indent=2))
-            display.configure(state="disabled")
-
-            def approve():
-                if state["busy"]:
-                    return
-                preview.destroy()
-                state["busy"] = True
-                status.set(tr("Reading approved sources"))
-
-                def finished(result, failure):
-                    state["busy"] = False
-                    status.set(tr("Ready" if not failure else "Research failed"))
-                    if failure:
-                        messagebox.showerror(tr("Research failed"), failure, parent=root)
-                    else:
-                        answer, evidence = result
-                        append("Research question: " + question)
-                        append(evidence_summary(evidence, tr))
-                        append("EminHub: " + answer)
-
-                background(lambda: assistant.answer(question, steps, approved=True), finished)
-
-            ttk.Button(preview, text=tr("Approve and answer"), command=approve).pack()
-        background(lambda: assistant.plan(question), planned)
-
-    flow_button(tools, text=tr("Local research"), command=research)
-
-    def check_environment():
-        if state["busy"]:
-            return
-        state["busy"] = True
-        status.set(tr("Checking environment"))
-
-        def finished(report, error):
-            state["busy"] = False
-            status.set(tr("Ready") if not error else tr("Request failed"))
-            if error:
-                messagebox.showerror(tr("Environment check"), error, parent=root)
-            else:
-                messagebox.showinfo(tr("Environment check"), format_report(report, tr), parent=root)
-
-        background(lambda: diagnose(provider, index_database=index_db), finished)
-
-    flow_button(tools, text=tr("Environment check"), command=check_environment)
-
-    def check_model():
-        if state["busy"] or not model.get():
-            return
-        if not messagebox.askyesno(tr("Model verification"), tr("Run local model checks?"), parent=root):
-            return
-        from .smoke import live_smoke
-        selected = model.get()
-        state["busy"] = True
-        status.set(tr("Checking environment"))
-
-        def finished(report, error):
-            state["busy"] = False
-            status.set(tr("Request failed") if error or not report["ok"] else tr("Ready"))
-            if error:
-                messagebox.showerror(tr("Model verification"), error, parent=root)
-            else:
-                lines = [tr(item["name"]) + " · " + (tr("Passed") if item["ok"] else item.get("error", tr("Request failed")))
-                         for item in report["checks"]]
-                messagebox.showinfo(tr("Model verification"), "\n".join(lines), parent=root)
-
-        background(lambda: live_smoke(provider, selected), finished)
-
-    flow_button(tools, text=tr("Model verification"), command=check_model)
-
-    def build_index():
-        if state["busy"] or not index_db or not embedding_model:
-            return
-        folder = filedialog.askdirectory(title=tr("Select workspace for semantic index"))
-        if not folder:
-            return
-        if not messagebox.askyesno(
-            tr("Build index"), tr("Send workspace text to the local embedding model and update the configured index?"),
-            parent=root
-        ):
-            return
-        try:
-            index = SemanticIndex(Workspace(folder), index_db, provider, embedding_model)
-        except (OSError, ValueError, sqlite3.Error) as exc:
-            messagebox.showerror(tr("Index failed"), str(exc), parent=root)
-            return
-        state["busy"] = True
-        status.set(tr("Building semantic index"))
-        cancel = threading.Event()
-        progress_window = tk.Toplevel(root)
-        progress_window.title(tr("Build index"))
-        progress_text = tk.StringVar(value=tr("Preparing index"))
-        ttk.Label(progress_window, textvariable=progress_text).pack(padx=20, pady=12)
-        ttk.Button(progress_window, text=tr("Stop"), command=cancel.set).pack(pady=8)
-        progress_window.protocol("WM_DELETE_WINDOW", cancel.set)
-
-        def progress(event):
-            progress_text.set(event["status"] + ": " + event["path"])
-
-        def finished(report, error):
-            state["busy"] = False
-            progress_window.destroy()
-            status.set(tr("Index failed" if error else "Index stopped" if report.get("cancelled")
-                          else "Index incomplete" if not report.get("complete") else "Index updated"))
-            if error:
-                messagebox.showerror(tr("Index failed"), error, parent=root)
-            else:
-                messagebox.showinfo(tr("Index report"), json.dumps(report, indent=2), parent=root)
-
-        background(lambda emit: index.build(progress=emit, cancelled=cancel.is_set), finished, progress)
-
-    if index_db and embedding_model:
-        flow_button(tools, text=tr("Build index"), command=build_index)
-
-        def index_status():
-            if state["busy"]:
-                return
-            folder = filedialog.askdirectory(title=tr("Select indexed workspace"))
-            if not folder:
-                return
-            try:
-                index = SemanticIndex(Workspace(folder), index_db, provider, embedding_model, create=False)
-            except (OSError, ValueError, sqlite3.Error) as exc:
-                messagebox.showerror(tr("Index failed"), str(exc), parent=root)
-                return
-            state["busy"] = True
-            status.set(tr("Checking index"))
-
-            def finished(report, error):
-                state["busy"] = False
-                status.set(tr("Index check failed") if error else "Ready")
-                if error:
-                    messagebox.showerror(tr("Index failed"), error, parent=root)
-                else:
-                    messagebox.showinfo(tr("Index status"), json.dumps(report, indent=2), parent=root)
-
-            background(index.status, finished)
-
-        flow_button(tools, text=tr("Index status"), command=index_status)
-
-    def save_note():
-        content = simpledialog.askstring(tr("Save note"), tr("Note text"), parent=root)
-        if content is None:
-            return
-        try:
-            note_id = notes.add(content)
-            status.set("Saved note " + str(note_id))
-        except (ValueError, OSError, sqlite3.Error) as exc:
-            messagebox.showerror("Save failed", str(exc), parent=root)
-
-    def find_notes():
-        if state["busy"]:
-            return
-        query = simpledialog.askstring(tr("Find notes"), tr("Search text"), parent=root)
-        if query is None:
-            return
-        try:
-            matches = notes.retrieve(query) if query.strip() else notes.search()
-        except (ValueError, OSError, sqlite3.Error) as exc:
-            messagebox.showerror("Search failed", str(exc), parent=root)
-            return
-        win = tk.Toplevel(root)
-        win.title(tr("Local notes"))
-        choices = tk.Listbox(win, height=6, exportselection=False)
-        choices.pack(fill="x")
-        display = tk.Text(win, width=70, height=18, wrap="word")
-        display.pack(fill="both", expand=True)
-
-        def redraw(event=None):
-            selected = choices.curselection()
-            content = matches[selected[0]]["content"] if selected else "No selection"
-            display.configure(state="normal")
-            display.delete("1.0", "end")
-            display.insert("1.0", content)
-            display.configure(state="disabled")
-
-        def populate():
-            choices.delete(0, "end")
-            for note in matches:
-                choices.insert("end", str(note["id"]) + ": " + note["content"][:70].replace("\n", " "))
-            if matches:
-                choices.selection_set(0)
-            redraw()
-
-        choices.bind("<<ListboxSelect>>", redraw)
-        populate()
-
-        def attach_notes():
-            selected = choices.curselection()
-            if state["busy"] or not selected:
-                return
-            if state["attachment"] is not None:
-                if not messagebox.askyesno(tr("Replace attachment"), tr("Replace the pending attachment with these notes?"), parent=win):
-                    return
-            set_attachment({"notes": compact_notes([matches[selected[0]]])})
-            status.set("Notes attached to next message")
-            win.destroy()
-
-        def delete_note():
-            selected = choices.curselection()
-            if not selected:
-                return
-            note = matches[selected[0]]
-            if not messagebox.askyesno(tr("Approve"), tr("Delete selected note?"), parent=win):
-                return
-            try:
-                notes.remove(note["id"])
-            except (OSError, sqlite3.Error) as exc:
-                messagebox.showerror(tr("Delete failed"), str(exc), parent=win)
-                return
-            matches.pop(selected[0])
-            populate()
-
-        def backup_notes():
-            filename = filedialog.asksaveasfilename(defaultextension=".json", parent=win)
-            if filename:
-                try:
-                    notes.export(filename)
-                except (OSError, ValueError, sqlite3.Error) as exc:
-                    messagebox.showerror("Export failed", str(exc), parent=win)
-
-        def restore_notes():
-            filename = filedialog.askopenfilename(parent=win, filetypes=[("JSON", "*.json")])
-            if filename:
-                try:
-                    preview = notes.preview_import(filename, reviewed=True)
-                    snapshot = preview.pop("snapshot")
-                    copy_conflicts = False
-                    if preview["conflicts"]:
-                        copy_conflicts = messagebox.askyesno(
-                            tr("Approve"), tr("Copy conflicting notes to new IDs?") + "\n" +
-                            str(preview["conflicts"][:20]), parent=win)
-                        if not copy_conflicts:
-                            return
-                    if not messagebox.askyesno(tr("Approve"), tr("Import notes from this backup?") +
-                                               "\n" + json.dumps(preview), parent=win):
-                        return
-                    count = notes.import_file(filename, copy_conflicts=copy_conflicts, expected_snapshot=snapshot)
-                    matches[:] = notes.retrieve(query) if query.strip() else notes.search()
-                    populate()
-                    status.set("Imported notes: " + str(count))
-                except (OSError, ValueError, sqlite3.Error) as exc:
-                    messagebox.showerror(tr("Import failed"), str(exc), parent=win)
-
-        actions = ttk.Frame(win)
-        actions.pack(fill="x")
-        ttk.Button(actions, text=tr("Attach note"), command=attach_notes).pack(side="left")
-        ttk.Button(actions, text=tr("Delete note"), command=delete_note).pack(side="left")
-        ttk.Button(actions, text=tr("Export notes"), command=backup_notes).pack(side="left")
-        ttk.Button(actions, text=tr("Import notes"), command=restore_notes).pack(side="left")
-
-    if notes:
-        ttk.Button(controls, text=tr("Save note"), command=save_note).pack(side="left")
-        ttk.Button(controls, text=tr("Find notes"), command=find_notes).pack(side="left", padx=8)
     def attach_file():
-        from pathlib import Path
         if state["busy"]:
             return
         filename = filedialog.askopenfilename(title=tr("Attach text file"))
@@ -726,13 +302,9 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         path = Path(filename)
         try:
             content = Workspace(path.parent).read(path.name)
-        except (OSError, ValueError, UnicodeError) as exc:
-            messagebox.showerror(tr("Attachment failed"), str(exc))
-            return
-        try:
             set_attachment(validate_context({"name": path.name, "content": content}))
-        except ValueError as exc:
-            messagebox.showerror("Attachment failed", str(exc), parent=root)
+        except (OSError, ValueError, UnicodeError) as exc:
+            messagebox.showerror(tr("Attachment failed"), str(exc), parent=root)
             return
         status.set("Attached: " + path.name)
 
@@ -748,11 +320,10 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         try:
             workspace = Workspace(folder)
             paths = [str(Path(name).relative_to(workspace.root)) for name in names]
-            attachment = file_context(workspace, paths)
+            set_attachment(file_context(workspace, paths))
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror(tr("Attachment failed"), str(exc), parent=root)
             return
-        set_attachment(attachment)
         status.set("Attached " + str(len(paths)) + " files")
 
     def save_chat():
@@ -776,64 +347,25 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         if not filename:
             return
         try:
-            restored = load_session(filename, provider)
+            restored_chat = load_session(filename, provider)
             if state["dirty"] and not messagebox.askyesno(
                     tr("Approve"), tr("Discard this unsaved chat?"), parent=root):
                 return
             if session:
                 if not messagebox.askyesno(tr("Approve"), tr("Replace the autosaved session with this chat?"), parent=root):
                     return
-                session_guard.save(restored)
+                session_guard.save(restored_chat)
         except (OSError, ValueError, UnicodeError) as exc:
             messagebox.showerror("Load failed", str(exc))
             return
         set_attachment(None)
-        state["chat"] = restored
-        state["dirty"] = False
-        model.set(restored.model)
+        state["chat"], state["dirty"] = restored_chat, False
+        model.set(restored_chat.model)
         log.configure(state="normal")
         log.delete("1.0", "end")
         log.configure(state="disabled")
-        for item in restored.messages:
+        for item in restored_chat.messages:
             append(item["role"] + ": " + item["content"])
-
-    def find_chats():
-        if state["busy"]:
-            return
-        folder = filedialog.askdirectory(title=tr("Select session directory"), parent=root)
-        if not folder:
-            return
-        query = simpledialog.askstring(tr("Find sessions"), tr("Search text"), parent=root)
-        if not query:
-            return
-        from .session import find_sessions
-        state["busy"] = True
-
-        def finished(report, error):
-            state["busy"] = False
-            if error:
-                messagebox.showerror(tr("Search failed"), error, parent=root)
-                return
-            win = tk.Toplevel(root)
-            win.title(tr("Find sessions"))
-            listing = tk.Listbox(win, width=90, height=12)
-            listing.pack(fill="both", expand=True)
-            for row in report["results"]:
-                listing.insert("end", Path(row["path"]).name + "  ·  " + row["excerpt"].replace("\n", " "))
-            if report["truncated"]:
-                ttk.Label(win, text=tr("Search results are limited")).pack()
-
-            def open_selected():
-                selection = listing.curselection()
-                if selection:
-                    filename = report["results"][selection[0]]["path"]
-                    win.destroy()
-                    load_chat(filename)
-            ttk.Button(win, text=tr("Open selected"), command=open_selected).pack()
-
-        background(lambda: find_sessions(folder, query), finished)
-
-    menu.add_command(label=tr("Find sessions"), command=find_chats)
 
     def export_chat():
         if state["busy"] or state["chat"] is None:
@@ -848,45 +380,86 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
         else:
             status.set("Exported: " + filename)
 
-    flow_button(file_controls, text=tr("Workspace"), command=lambda: workspace_dialog(
-        provider, model.get(), background, tr))
+    def save_note():
+        content = simpledialog.askstring(tr("Save note"), tr("Note text"), parent=root)
+        if content is None:
+            return
+        try:
+            status.set("Saved note " + str(notes.add(content)))
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            messagebox.showerror("Save failed", str(exc), parent=root)
+
+    ctx = {
+        "root": root, "state": state, "model": model, "status": status, "entry": entry,
+        "provider": provider, "notes": notes, "memory_db": memory_db, "route_config": route_config,
+        "index_db": index_db, "embedding_model": embedding_model, "auto_memory": auto_memory,
+        "searx_url": searx_url, "session": session, "stream": stream, "language": language,
+        "tr": tr, "set_attachment": set_attachment, "append": append, "background": background,
+        "load_chat": load_chat,
+    }
+
+    def open_digital_workspace():
+        from .clone_ui import open_dialog
+
+        def attach_context(value):
+            if state["busy"]:
+                return False
+            if state["attachment"] is not None and not messagebox.askyesno(
+                    tr("Replace attachment"), tr("Replace the pending attachment with these notes?"), parent=root):
+                return False
+            set_attachment(validate_context(value))
+            status.set(tr("Notes attached to next message"))
+            return True
+
+        open_dialog(root, attach_context, language)
+
+    menu = tk.Menu(root)
+    backup_menu = tk.Menu(menu, tearoff=False)
+    backup_menu.add_command(label=tr("Create backup"), command=lambda: panels.export_backup(ctx))
+    backup_menu.add_command(label=tr("Restore backup"), command=lambda: panels.import_backup(ctx))
+    menu.add_cascade(label=tr("Backup"), menu=backup_menu)
+    menu.add_command(label=tr("Digital workspace"), command=open_digital_workspace)
+    from .handoff_ui import open_dialog as open_handoff
+    menu.add_command(label="Görev devri" if language == "tr" else "Agent handoff",
+                     command=lambda: open_handoff(root))
+    menu.add_command(label=tr("Find sessions"), command=lambda: panels.find_chats(ctx))
+    root.configure(menu=menu)
+
+    if restored:
+        state["chat"] = restored
+        model.set(restored.model)
+        for item in restored.messages:
+            append(item["role"] + ": " + item["content"])
+
+    ttk.Button(bar, text=tr("Refresh models"), command=refresh_models).pack(side="left")
+    ttk.Button(bar, text=tr("Model details"), command=model_details).pack(side="left", padx=4)
+    ttk.Button(controls, text=tr("Send"), command=send).pack(side="left")
+    ttk.Button(controls, text=tr("Drafts"), command=lambda: panels.recover_draft(ctx)).pack(side="left")
+    if stream:
+        stop_button = ttk.Button(controls, text=tr("Stop"), state="disabled", command=stop_stream.set)
+        stop_button.pack(side="left", padx=8)
+    ttk.Button(controls, text=tr("New chat"), command=clear).pack(side="left", padx=8)
+    if notes:
+        ttk.Button(controls, text=tr("Save note"), command=save_note).pack(side="left")
+        ttk.Button(controls, text=tr("Find notes"), command=lambda: panels.find_notes(ctx)).pack(side="left", padx=8)
+    ttk.Button(controls, text=tr("Export chat"), command=export_chat).pack(side="left", padx=8)
+
+    flow_button(tools, text=tr("Local research"), command=lambda: panels.run_research(ctx))
+    flow_button(tools, text=tr("Environment check"), command=lambda: panels.check_environment(ctx))
+    flow_button(tools, text=tr("Model verification"), command=lambda: panels.check_model(ctx))
+    if index_db and embedding_model:
+        flow_button(tools, text=tr("Build index"), command=lambda: panels.build_index(ctx))
+        flow_button(tools, text=tr("Index status"), command=lambda: panels.index_status(ctx))
+
+    flow_button(file_controls, text=tr("Remove attachment"), command=lambda: None if state["busy"] else set_attachment(None))
+    flow_button(file_controls, text=tr("Workspace"), command=lambda: workspace_dialog(provider, model.get(), background, tr))
     flow_button(file_controls, text=tr("Attach file"), command=attach_file)
     flow_button(file_controls, text=tr("Attach files"), command=attach_files)
     flow_button(file_controls, text=tr("Save chat"), command=save_chat)
     flow_button(file_controls, text=tr("Load chat"), command=load_chat)
-    ttk.Button(controls, text=tr("Export chat"), command=export_chat).pack(side="left", padx=8)
+    flow_button(file_controls, text=tr("Save profile"), command=lambda: panels.save_settings(ctx))
+    flow_button(file_controls, text=tr("Set startup profile"), command=lambda: panels.save_settings(ctx, True))
 
-    def save_settings(use_default=False):
-        if state["busy"]:
-            return
-        if use_default:
-            destination = default_profile()
-            if destination.exists() and not messagebox.askyesno(
-                    tr("Approve"), tr("Replace the default startup profile?"), parent=root):
-                return
-            filename = str(destination)
-        else:
-            filename = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON", "*.json")], parent=root)
-        if not filename:
-            return
-        settings = {"language": language, "stream": stream, "auto_memory": auto_memory}
-        for key, value in (("model", model.get()), ("memory_db", memory_db), ("route_config", route_config),
-                           ("index_db", index_db), ("embedding_model", embedding_model),
-                           ("searx_url", searx_url), ("session", session)):
-            if value:
-                settings[key] = (str(Path(value).expanduser().resolve())
-                                 if key in ("memory_db", "route_config", "index_db", "session") else str(value))
-        try:
-            if use_default:
-                destination.parent.mkdir(parents=True, exist_ok=True)
-            save_profile(filename, settings)
-        except (OSError, ValueError) as exc:
-            messagebox.showerror(tr("Save failed"), str(exc), parent=root)
-        else:
-            status.set("Profile saved: " + filename)
-
-    flow_button(file_controls, text=tr("Save profile"), command=save_settings)
-    flow_button(file_controls, text=tr("Set startup profile"), command=lambda: save_settings(True))
     ttk.Label(frame, textvariable=status).pack(anchor="w")
     entry.bind("<Return>", lambda event: send())
     root.bind("<Control-s>", lambda event: save_chat())
@@ -911,6 +484,7 @@ def launch(provider, initial_model=None, memory_db=None, route_config=None,
     root.protocol("WM_DELETE_WINDOW", close)
     refresh_models()
     root.mainloop()
+
 
 def workspace_dialog(provider=None, model=None, background=None, tr=lambda text: text):
     from .workspace_ui import workspace_dialog as open_workspace
