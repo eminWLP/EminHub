@@ -147,6 +147,7 @@ impl Tools {
             "handoffSave" | "handoffReview" => self.handle_handoff(kind, v),
             "recoverReview" | "recoverSave" => self.handle_recover(kind),
             "editReview" | "undoReview" | "editApply" => self.handle_edit(kind, v),
+            "codeRead" | "codeReview" => self.handle_code(kind, v),
             "codeMap" => self.handle_code_map(query),
             "folder" | "lookup" | "indexBuild" | "indexRefresh" | "indexOpen" | "semantic"
             | "hybrid" | "combined" | "projectSearch" => self.handle_workspace_search(kind, query, v),

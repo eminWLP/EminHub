@@ -214,7 +214,7 @@ const studioBoard=(()=>{
   if(!local){local=true;load();$('gpu').click()}
   $('input').focus()
  }
- $('bChat').onclick=chat;
+ $('bChat').onclick=()=>{chat();codingMode(false)};
  $('boardHome').onclick=()=>{$('board').hidden=false;$('bToday').focus()};
  function key(e){
   if($('board').hidden)return false;

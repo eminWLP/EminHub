@@ -2,7 +2,21 @@
 const timings={};
 let originalJob,productIndex=0;
 const products=['report','code','game','channel','movie'];
-const verify=(ok)=>send('checked',{ok,timings:{...timings,stage}});
+const verify=ok=>{
+ if(!ok)timings.failure=new Error().stack?.split('\n')[2]?.match(/(\d+:\d+)\)?$/)?.[1]||'unknown';
+ send('checked',{ok,timings:{...timings,stage}})
+};
+// Check legacy media independently of the coding interface.
+async function checkClip(){
+ const c=document.createElement('canvas');c.width=640;c.height=360;
+ try{
+  const r=await studioClip(c);
+  timings.video=[r.width,r.height,r.duration,r.pulses];
+  if(r.width!==640||r.height!==360||r.pulses.length!==3||r.duration<1.5||r.duration>3)return verify(false);
+  stage=952;
+  send('deliver',{projectKey,job:taskId,name:'orbit.webm',clip:Array.from(atob(r.data),s=>s.charCodeAt(0))});
+ }catch{verify(false)}
+}
 let sentAt,attempt;
 const handle=window.receive;
 let started=false,stage=0,cancelled=false,sawQueue=false;
@@ -20,15 +34,7 @@ window.receive=v=>{
      $('taskHistory').dispatchEvent(new Event('change'));
      return;
     }
-    const render=$('deliveries').lastElementChild;
-    render.click();
-    const timer=setInterval(()=>{
-     if(rendering)return;
-     clearInterval(timer);
-     if(!$('deliveries').querySelector('video'))return verify(false);
-     stage=952;
-     $('deliveries').lastElementChild.click();
-    },100);
+    checkClip();
    }else if(stage===952){
     if(v.name!=='orbit.webm')return verify(false);
     timings.clip=true;
@@ -38,7 +44,30 @@ window.receive=v=>{
    return;
   }
   if(v?.type==='taskFixture'){
-   setProject(v.value);
+   setProject({...v.value,rows:[{path:'sample.md'}]});
+   $('codeMode').click();
+   if($('codeBar').hidden||$('codePath').hidden||$('makeKind'))return verify(false);
+   stage='codeRead';
+   $('codePath').value='sample.md';
+   $('codePath').dispatchEvent(new Event('change'));
+   return;
+  }
+  if(v?.type==='tool'&&stage==='codeRead'){
+   if(current.file?.name!=='sample.md'||!current.file.text.includes('Umurlu'))return verify(false);
+   const fence=String.fromCharCode(96).repeat(3);
+   current.draft='Başlığı düzenle';
+   job={text:fence+'md\nYeni başlık\nUmurlu\n'+fence};
+   finish();
+   if(JSON.stringify(chatSnapshot()).includes(v.value.hash))return verify(false);
+   stage='codeReview';
+   $('messages').querySelector('.codeBlock button:last-child').click();
+   if(!$('tools').open)return verify(false);
+   return;
+  }
+  if(v?.type==='tool'&&stage==='codeReview'){
+   if(!$('editApply')||!$('results').textContent.includes('Yeni başlık'))return verify(false);
+   $('dismiss').click();$('endCode').click();
+   timings.code_review=true;stage=7;
    $('openTask').click();
    if(!$('taskDialog').open||document.activeElement!==$('taskQuery'))return verify(false);
    return;
@@ -50,7 +79,7 @@ window.receive=v=>{
    }
    if(v.error||taskPending||$('taskDialog').scrollWidth>$('taskDialog').clientWidth+1)return verify(false);
    if(stage===7){
-    if(taskVersion!==0)return verify(false);
+    if(taskVersion!==0||!$('taskHistoryBox').matches('details:not([open])'))return verify(false);
     stage=71;
     $('taskQuery').value='umurlu';
     $('taskForm').requestSubmit();
@@ -65,6 +94,12 @@ window.receive=v=>{
     $('resumeTask').click();
    }else if(stage===8){
     if(taskVersion!==1||taskPhase!=='completed'||!$('taskRows').textContent.includes('sample.md'))return verify(false);
+    const picks=$('taskRows').querySelectorAll('input:checked');
+    if(!picks.length||$('prepareJob').disabled)return verify(false);
+    for(const pick of picks)pick.click();
+    if(!$('prepareJob').disabled)return verify(false);
+    picks[0].click();
+    if($('prepareJob').disabled)return verify(false);
     timings.task_resume=true;
     stage=9;
     $('taskDialog').addEventListener('close',()=>$('openTask').click(),{once:true});
@@ -96,7 +131,6 @@ window.receive=v=>{
     timings.task_history=true;
     originalJob=taskId;
     stage=93;
-    $('makeKind').value=products[productIndex];
     $('prepareJob').click();
    }else if(stage===93){
     if(taskPhase!=='paused'||productionPlan!==products[productIndex])return verify(false);
@@ -120,8 +154,7 @@ window.receive=v=>{
    }else if(stage===96){
     if(taskId!==originalJob||$('makePanel').hidden)return verify(false);
     stage=93;
-    $('makeKind').value=products[productIndex];
-    $('prepareJob').click();
+    requestTask('prepare',products[productIndex]);
    }else if(stage===97){
     if(!v.value.outputs.length)return verify(false);
     stage=10;

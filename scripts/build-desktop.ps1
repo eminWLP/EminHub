@@ -25,17 +25,20 @@ Copy-Item -LiteralPath $Source -Destination $Exe
 Copy-Item -LiteralPath (Join-Path $Target 'release\eminhub-cli.exe') -Destination (Join-Path $Out 'eminhub-cli.exe')
 function Test-StudioWindow([string]$Arguments) {
     Write-Host "Checking WebView2 window $Arguments"
-    $info = [Diagnostics.ProcessStartInfo]::new($Exe, $Arguments)
+    $info = [Diagnostics.ProcessStartInfo]::new($Exe, "$Arguments --timings")
     $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
     $info.CreateNoWindow = $true
     $info.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
     $info.WorkingDirectory = $Out
     $process = [Diagnostics.Process]::Start($info)
     try {
+        $report = $process.StandardOutput.ReadToEndAsync()
         if (!$process.WaitForExit(40000)) {
             $process.Kill()
             throw "WebView2 timed out ($Arguments)."
         }
+        Write-Host $report.Result.Trim()
         if ($process.ExitCode -ne 0) { throw "WebView2 failed ($Arguments, exit $($process.ExitCode))." }
     } finally { $process.Dispose() }
 }

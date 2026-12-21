@@ -1,5 +1,46 @@
 # EminHub Studio sürekli geliştirme ve sürüm planı
 
+## 21 Aralık 2026 · Tek Kodlama alanı
+
+Kullanıcı yapılacak işi kendi sözcükleriyle tarif eder. Oyun, video veya
+başka bir çıktı için ayrı araç araması gerekmez. Kodlama ekranı ilk olarak
+yerel Ollama ile çalışır. Mevcut Codex deneyi yalnız sentetik veriyi sınar.
+
+```mermaid
+flowchart LR
+ A[Bugün] --> B[Kodlama]
+ B --> C[İsteğini yaz]
+ B --> D[İstersen dosya seç] --> C
+ C --> E[Öneriyi incele]
+ E -->|Düzelt| C
+ E -->|Onayla| F[Kaydet]
+ F --> G[Sonucu kontrol et]
+```
+
+### Uygulama sırası ve kabul ölçütleri
+
+| Adım | Teslim | Bittiğini nasıl anlarız? |
+|---|---|---|
+| 1. Test temeli | Tek komut, aşama ve hata özeti | Hata veya süre aşımı başarısız sayılır. Özel içerik rapora girmez. |
+| 2. Sade ekran | Bugün → Kodlama | Proje kartı, üretim türü veya şablon seçmeden soru yazılabilir. Arama ve geçmiş korunur. |
+| 3. Tek dosya | Yerel model, önizleme, onay, geri alma | Model yolu belirleyemez. Kullanıcı başka klasöre geçtiğinde veya kaynak değiştiğinde eski öneri uygulanmaz. |
+| 4. Proje bağlamı | Klasör haritası ve kaynak seçimi | Ajan gerekli dosyaları önerir. Kullanıcı bağlamı görür ve çıkarabilir. Özel dosyalar kapsam dışındadır. |
+| 5. Çok dosyalı iş | Küçük plan, dosya bazında fark ve seçim | Onaysız yazma olmaz. Kesinti sonrası kullanıcı özgün dosyaları kurtarabilir. |
+| 6. Ajan bağlantısı | Yerel model ve isteğe bağlı Codex | Gerçek bağlantı, oturum, kota ve veri aktarımı kullanıcıya gösterilir. Onaysız dış çağrı ve otomatik sağlayıcı değişimi yoktur. |
+| 7. Sonucu doğrula | Projeye uygun testler ve hata düzeltme | Kullanıcı çalışacak işlemi önceden görür. Üretilen komutlar otomatik çalışmaz. Geçmeyen test açıkça görünür. |
+| 8. Süreklilik | Kaldığın yerden devam | Kapanış, bağlantı kesintisi ve iptalde son onaylı dosya korunur. Aynı değişiklik iki kez uygulanmaz. |
+| 9. Dağıtım | Temiz derleme, erişilebilirlik, katkı rehberi ve lisans kararı | Aynı pakette 20 ardışık normal/dar pencere denemesi, klavye ve yüzde 150 ölçek kontrolü geçer. Yayın ayrıca onaylanır. |
+
+İlk üç adım tek dosyalı çalışma için temel oluşturur. Sonraki adımlar planlanmıştır.
+Hazır örnekler geriye uyumluluk testlerinde kalır. Örnek şablonun çalışması,
+ajanın kullanıcının isteğine uygun bir ürün geliştirdiğini kanıtlamaz.
+
+### Başlangıç ölçümü
+
+Önizleme paketinde 20 tekrarda 4 başlangıç ve 3 medya hatası gözlendi.
+Ayrı hata ayıklama derlemesinde 12 tekrar geçti. Farkın nedeni kesinleşmedi.
+Ölçümler aynı çalıştırılabilir dosya ve aynı koşullar altında tekrarlanmalı.
+
 ## Proje merkezi — ilk çalışan akış
 
 [Tasarım hedefi](EMINHUB_TASARIM.html) ve [çalışan sürüm](../desktop/README.md)

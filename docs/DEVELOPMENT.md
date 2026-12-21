@@ -108,6 +108,24 @@ measures the synchronous Stop handler. The model may still be generating.
 Repeated prompts can benefit from context caching. Record build type and
 sample count when comparing runs.
 
+## Run the complete local check
+
+Run `python scripts/kontrol.py --studio` for the repository checks, Python
+suite, test matrix, Clippy and clean Studio verification below. Omit
+`--studio` for the smaller Python check. No model account is required.
+
+For repeated Windows checks, use the exact extracted candidate and a new log file.
+
+```powershell
+python scripts/benchmark_studio_windows.py --exe PATH_TO_EXE --runs 20 --keep-going --output dist/windows.jsonl
+```
+
+The runner alternates normal and compact windows. A failed run records its
+exit code and any reported stage and script coordinates. Coordinates refer to
+the assembled HTML. With `--keep-going`, the runner completes the remaining
+cycles and still exits with an error if any cycle failed. The default stops
+at the first failure. Timing summaries require all cycles to pass.
+
 ## Verify the Studio source set on Windows
 
 Run `python scripts/verify_studio_source.py` from the repository root with

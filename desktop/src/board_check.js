@@ -9,6 +9,9 @@
    receive(v);
    if(v?.type==='freeAI'){
     check(v.error==='Deneme · ağ kapalı'&&!$('bToken').value&&!$('bClose').disabled);
+    $('bClose').click();$('bCode').click();
+    check($('board').hidden&&!$('codeBar').hidden&&document.activeElement===$('input'));
+    check(document.body.scrollWidth<=innerWidth);
     return send('checked',{ok:true,timings:{stage}})
    }
    if(v?.type!=='board')return;
@@ -17,6 +20,7 @@
    switch(++stage){
     case 1:
      check(!v.value.rows.length&&!v.value.damaged&&!$('bHome').hidden);
+     check($('bCode').offsetWidth>0&&!$('makeKind'));
      $('bContinue').click();check($('bTitle').getBoundingClientRect().width>0);
      $('bBook').click();check($('bVersions').querySelectorAll('button').length===2);$('bClose').click();
      $('bTitle').value='Örnek';
@@ -81,6 +85,9 @@
      $('bToken').value='synthetic';$('bToken').dispatchEvent(new Event('input'));
      $('bSendAI').click();break;
    }
-  }catch{send('checked',{ok:false,timings:{stage}})}
+  }catch(e){
+   const failure=e.stack?.split('\n')[e.message==='check'?2:1]?.match(/(\d+:\d+)\)?$/)?.[1];
+   send('checked',{ok:false,timings:{stage,failure}})
+  }
  }
 })();

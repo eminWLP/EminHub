@@ -102,10 +102,11 @@ function formatted(el,text){
  }
  if(language!==null)block()
 }
-function article(role,text,complete=false){
+function article(role,text,complete=false,message){
  const el=document.createElement('article');el.className=role;
  if(role==='assistant'&&complete){
   formatted(el,text);
+  if(current.coding)codeActions(el,message);
   const bar=document.createElement('div'),save=document.createElement('button');bar.className='responseTools';
   save.textContent='Not taslağı oluştur';
   save.onclick=()=>{
@@ -122,7 +123,8 @@ function render(){
  const m=$('messages');m.replaceChildren();
  const empty=!current.messages.length&&!job&&!current.partial;
  $('welcome').hidden=!empty;m.hidden=empty;
- current.messages.forEach(x=>article(x.role,x.content,true));
+ codeView();
+ current.messages.forEach(x=>article(x.role,x.content,true,x));
  if(!job&&current.partial){
   const box=article('partial',current.partial),bar=document.createElement('div');
   const dismiss=document.createElement('button');
@@ -148,7 +150,7 @@ function switchTo(chat){
 }
 function create(data={}){
  if(job||busy)return;
- const chat={messages:data.messages||[],model:data.model,draft:'',file:null};
+ const chat={coding:!!current?.coding,messages:data.messages||[],model:data.model,draft:'',file:null};
  chats.unshift(chat);$('search').value='';switchTo(chat);
 }
 $('new').onclick=()=>{if(current.messages.length||current.draft||current.file)create();else $('input').focus()};
@@ -220,20 +222,26 @@ for(const cmd of ['open','attach','save','export'])$(cmd).onclick=()=>{
 function finish(err){
  if(!job)return;
  if(!err){
-  current.messages.push({role:'user',content:current.draft},{role:'assistant',content:job.text});
+  const reply={role:'assistant',content:job.text};
+  current.messages.push({role:'user',content:current.draft},reply);
+  if(current.coding&&current.file?.hash){
+   const {name:path,hash,projectKey}=current.file;
+   proposals.set(reply,{path,hash,projectKey})
+  }
   current.draft='';current.file=null;current.partial='';
  }else if(job.text.trim())current.partial=job.text;
  job=null;render();if($('recoverDraft').checked)remember();note(err);$('input').focus();
 }
 function submit(){
  if(job){send('stop');finish('Yanıt durduruldu. Taslağın korundu.');return}
- if(busy)return;
+ if(busy||working)return;
  if(!online)return note('Yerel model seçmek için modelleri yenile.');
  if(!current.draft.trim())return $('input').focus();
+ if(current.file?.hash&&(current.file.projectKey!==projectKey||chatKey!==projectKey))return note('Kaynak klasörünü yeniden seç.');
  const model=$('model').value;current.model=model;note();
  job={id:++seq,text:''};render();article('user',current.draft+(current.file?'\nEk: '+current.file.name:''));
  job.el=article('assistant','Yanıt hazırlanıyor…');job.el.classList.add('thinking');bottom();
- send('send',{id:job.id,model,fast:$('fast').ariaPressed==='true',history:current.messages,draft:current.draft,file:current.file});
+ send('send',{id:job.id,model,coding:!!current.coding,fast:$('fast').ariaPressed==='true',history:current.messages,draft:current.draft,file:current.file});
 }
 $('send').onclick=submit;
 $('input').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey&&($('enter').checked||e.ctrlKey)){e.preventDefault();submit()}};
@@ -261,7 +269,6 @@ function remember(){
  clearTimeout(pendingSave);pendingSave=null;
  send('remember',{ticket:++saveTicket,enabled:$('recoverDraft').checked,remember:$('rememberVault').checked,rememberProject:$('rememberProject').checked,draftScope:chatKey,draft:$('recoverDraft').checked?current.draft:'',dark:$('theme').checked,fast:$('fast').ariaPressed==='true'})
 }
-create();send('resume');
 for(const id of ['recoverDraft','rememberVault','rememberProject','theme'])$(id).addEventListener('change',remember);
 $('fast').addEventListener('click',remember);
 $('input').addEventListener('input',()=>{if($('recoverDraft').checked){clearTimeout(pendingSave);pendingSave=setTimeout(remember,400)}});

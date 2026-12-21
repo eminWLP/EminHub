@@ -6,7 +6,11 @@ pub fn prompt(request: &Value) -> Result<Value> {
     if text.trim().is_empty() || text.chars().count() > 8192 {
         return Err("Mesaj 1–8192 karakter olmalı.");
     }
-    let mut content = text.to_owned();
+    let mut content = String::new();
+    if request["coding"] == true {
+        content.push_str("Kodlama asistanısın. İsteği Türkçe yanıtla. Dosyaya yazdığını veya test çalıştırdığını iddia etme. Değişiklik istenirse kısa bir açıklama ve tek bir Markdown kod bloğunda dosyanın eksiksiz yeni içeriğini ver. Eksik bilgi varsa sor.\n\n");
+    }
+    content.push_str(text);
     let file = &request["file"];
     if !file.is_null() {
         let name = file["name"].as_str().ok_or("Dosya adı gerekli.")?;
@@ -66,4 +70,15 @@ fn turns() {
     );
     req["draft"] = json!("a".repeat(8193));
     assert!(prompt(&req).is_err());
+}
+
+#[test]
+fn coding_instructions_are_scoped_to_the_request() {
+    let mut request = json!({"draft":"Merhaba","history":[]});
+    assert_eq!(prompt(&request).unwrap()["messages"][0]["content"], "Merhaba");
+    request["coding"] = json!(true);
+    let result = prompt(&request).unwrap();
+    let text = result["messages"][0]["content"].as_str().unwrap();
+    assert!(text.starts_with("Kodlama") && text.ends_with("Merhaba"));
+    assert_eq!(request["draft"], "Merhaba");
 }

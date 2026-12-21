@@ -79,7 +79,11 @@ class StudioSourceTests(unittest.TestCase):
             self.assertEqual(json.loads(failed.read_text(encoding="utf-8").splitlines()[-1])["event"], "failed")
 
     def test_benchmark_rejects_invalid_timings(self):
-        from scripts.benchmark_studio_windows import parse_timings
+        from scripts.benchmark_studio_windows import failure_info, parse_timings
+        raw = b'Studio timings: {"stage":"codeRead","failure":"321:2","text":"private"}'
+        self.assertEqual(failure_info(raw), {"stage": "codeRead", "failure": "321:2"})
+        self.assertEqual(failure_info(b'Studio timings: {"stage":"private","failure":"file"}'), {})
+        self.assertEqual(failure_info(b"not JSON"), {})
         valid = b'Studio timings: {"startup_ms":10,"project_switch_ms":2,"join_project_ms":3}'
         self.assertEqual(parse_timings(valid, 20)["startup_ms"], 10)
         for raw, elapsed in ((valid, 5), (valid, float("nan")), (b"missing", 20),

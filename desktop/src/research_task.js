@@ -1,6 +1,12 @@
 // Keep task traffic independent of chat, vault and generic tool replies.
-let productionPlan=null,clipURL,rendering=false;
-const productionNames={report:'İnceleme ve CSV',game:'Orbit oyunu',movie:'Orbit videosu',channel:'Orbit yayın taslağı',code:'Rust satır özeti'};
+let productionPlan=null;
+const productionNames={report:'Kaynak raporu',game:'Eski kayıt',movie:'Eski kayıt',channel:'Eski kayıt',code:'Eski kayıt'};
+function selectionCount(){
+ const n=$('taskRows').querySelectorAll('input:checked').length;
+ $('prepareJob').disabled=!n;
+ $('prepareJob').textContent=n?'Rapor hazırla · '+n+' satır':'Önce satır seç';
+}
+$('taskRows').onchange=selectionCount;
 $('prepareJob').onclick=()=>requestTask('prepare');
 function showDelivery(value){
  const panel=$('deliveries'),job=taskId;
@@ -13,29 +19,10 @@ function showDelivery(value){
   details.append(title,pre);panel.append(details);
   button(file.name+' kaydet',()=>send('deliver',{projectKey,job,name:file.name,hash:file.hash}));
  }
- if(value.outputs?.length&&['movie','channel'].includes(value.kind)){
-  const note=document.createElement('p');note.textContent='Şablon hazır. Video her açılışta yeniden üretilir. Kaydetmediğin video korunmaz.';panel.append(note);
-  const render=button('Videoyu oluştur',async()=>{
-   if(rendering)return;
-   rendering=true;render.disabled=true;
-   const c=document.createElement('canvas');c.width=640;c.height=360;c.style.width='100%';panel.append(c);
-   try{
-    const result=await studioClip(c);
-    if(!c.isConnected||job!==taskId)return;
-    if(result.width!==640||result.height!==360||result.pulses.length!==3||result.duration<1.5||result.duration>3)throw Error();
-    const bytes=Uint8Array.from(atob(result.data),s=>s.charCodeAt(0));
-    const v=document.createElement('video');v.controls=true;v.style.width='100%';
-    v.src=clipURL=URL.createObjectURL(new Blob([bytes],{type:'video/webm'}));panel.append(v);
-    button('orbit.webm kaydet',()=>send('deliver',{projectKey,job,name:'orbit.webm',clip:Array.from(bytes)}));
-    taskState('640 × 360 · '+result.duration.toFixed(2)+' sn · üç ton doğrulandı.');
-   }catch{if(c.isConnected){taskState('Video üretilemedi. Tekrar deneyebilirsin.');render.disabled=false}}
-   finally{rendering=false;c.remove()}
-  });
- }
+
 }
 function clearDelivery(){
  $('deliveries').replaceChildren();$('makePanel').hidden=true;
- if(clipURL)URL.revokeObjectURL(clipURL);clipURL=null;
 }
 let taskId='';
 let taskRevision=null,taskPhase=null;
@@ -64,7 +51,7 @@ function taskState(message){
  $('stopTask').hidden=!scanning;
  $('taskQuery').readOnly=!!taskPending;
 }
-function requestTask(action){
+function requestTask(action,kind='report'){
  if(taskPending||!projectKey||projectKey!==taskScope)return;
  if(action==='resume'&&productionPlan)action='finish';
  const indices=[...$('taskRows').querySelectorAll('input:checked')].map(el=>Number(el.value));
@@ -78,7 +65,7 @@ function requestTask(action){
  $('taskRows').replaceChildren();
  $('taskProgress').textContent='';
  taskState(action==='cancel'?'İptal ediliyor…':action!=='load'?'Yerel dosyalar taranıyor…':'Son kayıt doğrulanıyor…');
- send('researchTask',{id,action,projectKey,...(action==='prepare'?{indices,kind:$('makeKind').value}:{}),before:taskBefore,filter:$('taskFilter').value,job:action==='scan'?'':taskId,version:taskVersion,revision:taskRevision,query:['scan','resume'].includes(action)?query:''});
+ send('researchTask',{id,action,projectKey,...(action==='prepare'?{indices,kind}:{}),before:taskBefore,filter:$('taskFilter').value,job:action==='scan'?'':taskId,version:taskVersion,revision:taskRevision,query:['scan','resume'].includes(action)?query:''});
 }
 function taskReply({id,value,error}){
  if(taskPending?.id!==id)return;
@@ -135,6 +122,8 @@ function taskReply({id,value,error}){
   li.append(hash);
   $('taskRows').append(li);
  }
+ selectionCount();
+ if(!value.kind&&p.state==='completed'&&!value.rows.length)return taskState(value.limited?'Taranabilen dosyalarda eşleşme yok. Daha küçük bir klasör seç.':'Eşleşme yok. Daha kısa bir ifade dene.');
  taskState((p.state==='completed'?'Doğrulanan kayıt ':'Önceki tamamlanan kayıt ')+resultVersion+' · '+value.scanned+' dosya · '+value.rows.length+' kayıtlı eşleşme · '+stale+' geçersiz. '+
   (value.limited?'Tarama eksik. Başka eşleşmeler olabilir.':'Kayıt anındaki izinli kapsam tarandı.')+' Yeni dosyalar için yeniden ara.');
 }
@@ -151,6 +140,7 @@ $('openTask').onclick=()=>{
  taskScope=projectKey;taskId='';$('taskHistory').replaceChildren();$('taskRoute').textContent='';$('taskActive').textContent='';
  taskVersion=null;
  $('taskProject').textContent=projectPath;
+ $('taskHistoryBox').open=false;
  $('taskDialog').showModal();
  requestTask('load');
  $('taskQuery').focus();

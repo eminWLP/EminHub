@@ -3,7 +3,7 @@
 ## Windows Studio project journal
 
 The Windows app embeds its interface in `main.rs`. The shared script loads
-`app.js`, `chat.js`, `tools.js` and `vault.js` in order. The journal keeps
+`app.js`, `chat.js`, `code.js`, `tools.js` and `vault.js` in order. The journal keeps
 `tasks.js` and `bridge.js` inside the private scope of `board.js`.
 
 ```mermaid
@@ -22,6 +22,16 @@ completed task requires it. free_ai.rs is isolated from the local chat adapter.
 The UI supplies a preview string and a per-request key. A background thread
 uses WinHTTP after native confirmation. Self-tests intercept this request
 before network access. No model result can call a project write operation.
+
+## Coding
+
+`code.js` uses the existing local chat transport. A folder selection lists
+paths. Only an explicitly selected file is read for the next message.
+`codeRead` and `codeReview` check the active project key. Only a complete
+single code block from that reply can propose a replacement for the selected
+path. The binding lives in memory outside the serialized conversation.
+`edit::Plan` checks the source again before a journaled write. Saving a new
+code block uses a native picker and `save_new`. Neither route runs model output.
 
 ## Components
 

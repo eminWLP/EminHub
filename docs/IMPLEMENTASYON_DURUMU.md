@@ -1,5 +1,11 @@
 # Uzun vadeli planın uygulama durumu
 
+## 21 Aralık 2026 · Kodlama ve testler
+
+- **Kodlama** tek bir yerel sohbet üzerinden yeni dosya kaydetmeyi ve bir dosyanın değişikliğini incelemeyi destekler. Otomatik komut çalıştırmaz. Gerçek Codex bağlantısı ve çok dosyalı düzenleme [planda](STUDIO_PLAN.md).
+- Araştırma ekranında yalnız kaynak raporu sunulur. Eski örnekler uyumluluk testlerinde kalır.
+- `python scripts/kontrol.py --studio` ile temiz paket dahil tam kontrol çalışır. [Tekrarlı testler](DEVELOPMENT.md#run-the-complete-local-check) ayrı çalışır.
+
 ## 21 Aralık 2026 · Kod düzeni
 
 [Studio bileşenleri](ARCHITECTURE.md) · [Python dosyaları](DEVELOPMENT.md#structure)
@@ -18,7 +24,7 @@ Sayılar ilgili dosyanın veya işlevin satır sayısını gösterir.
 | Ana arayüz · `app.js` | 793 | 170 |
 | Proje panosu · `board.js` | 414 | 236 |
 
-İşlevler ayrı dosyalara taşındı. `src/eminhub` ve `desktop/src` altındaki
+Bu ölçüm `8d23bd2` kaydına aittir. İşlevler ayrı dosyalara taşındı. `src/eminhub` ve `desktop/src` altındaki
 Python, Rust ve JavaScript toplamı, dosya içi testler dahil 18.611 satırdan
 19.172 satıra çıktı. Yeni paket gerekmedi. Temiz derleme için
 `python scripts/verify_studio_source.py` çalıştır. Yeni kaynakları ve test

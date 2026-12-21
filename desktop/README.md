@@ -1,5 +1,23 @@
 # EminHub masaüstü
 
+## Kodlama
+
+**Kodlama** seçeneğini aç, bir yerel model seç ve ne istediğini yaz.
+Örneğin “Harcamalarımı toplayan tek sayfalık bir uygulama hazırla.”
+Kod bloğundan **Yeni dosyaya kaydet** ile yeni bir dosya adı seç.
+Otomatik çalıştırma yoktur.
+
+Mevcut bir dosyayı değiştirmek için önce **Klasör seç**, sonra dosyayı seç.
+Gönderdiğin isteğe seçili dosyanın metni eklenir. Klasörün tamamı modele
+gönderilmez. Tek bir tamamlanmış kod bloğu geldiğinde **Değişikliği incele**
+ile önceki ve önerilen içeriği karşılaştır. Uygulamak için onay ver ve
+proje dışında yeni bir işlem günlüğü seç. Geri almak için Dosyalarda ara
+bölümünden günlüğü aç. Dosya değişmişse tekrar seç ve yeni öneri iste.
+
+Bu ilk sürüm yerel Ollama kullanır. Büyük dosyalarda ilgili kısmı mesaja
+yapıştırabilirsin. Kodlama modu ve uygulama yetkisi arşivden geri yüklenmez.
+Bir yanıtta alıntılanan kod sohbeti kaydettiğinde kayda girebilir.
+
 ## Studio 0.3.0-preview.1 · Proje merkezi
 
 Studio açılışında proje defteri gelir. Hesap, ağ bağlantısı ve model gerekmez.

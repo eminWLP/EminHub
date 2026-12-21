@@ -20,6 +20,10 @@ function clearSearchHits(){
  $('toolInfo').textContent='Arama değişti. Yeni sonuçlar için Ara düğmesini kullan.';
 }
 function setProject(v){
+ if(projectKey!==v.projectKey||v.rows){
+  codePaths=(v.rows||[]).map(row=>row.path).filter(Boolean);
+  $('codePath').replaceChildren(new Option('Dosya seç (isteğe bağlı)',''),...codePaths.map(path=>new Option(path,path)))
+ }
  clearSearchHits();
  const fields=['paths','from','to','webTerm'];
  if(projectKey!==v.projectKey){
@@ -72,6 +76,7 @@ function runTool(action){
 }
 function toolResult({error,value:v}){
  working=false;
+ if(page==='coding')return codeResult(v,error);
  if(page==='vault')return vaultResult(v,error);
  if(page==='preferences'){
   $('prefState').textContent=error||v?.info||'';

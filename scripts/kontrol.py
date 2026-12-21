@@ -1,4 +1,5 @@
 """Offline checks for the local agent contract. Run from any directory."""
+import argparse
 import hashlib
 import os
 from pathlib import Path
@@ -162,8 +163,21 @@ def tests(root):
     print(f"OK unittest: {int(count[1])} test, {int(skipped[1]) if skipped else 0} atlandı")
 
 
-def main(root=ROOT):
-    for check in (contract, scan, tests):
+def studio(root):
+    commands = (
+        [sys.executable, "scripts/check_test_matrix.py"],
+        ["cargo", "clippy", "--manifest-path", "desktop/Cargo.toml", "--locked",
+         "--offline", "--all-targets", "--", "-D", "warnings"],
+        [sys.executable, "scripts/verify_studio_source.py"],
+    )
+    for command in commands:
+        print("Kontrol", command[1], flush=True)
+        subprocess.run(command, cwd=root, check=True)
+
+
+def main(root=ROOT, *, include_studio=False):
+    checks = (contract, scan, tests) + ((studio,) if include_studio else ())
+    for check in checks:
         try:
             check(root)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -177,4 +191,6 @@ if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
-    raise SystemExit(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--studio", action="store_true", help="Rust, WebView2 ve temiz paket kontrolü")
+    raise SystemExit(main(include_studio=parser.parse_args().studio))

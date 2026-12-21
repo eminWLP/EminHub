@@ -108,6 +108,7 @@ window.receive=v=>{
  if(v.type==='chatSaved')note(v.count+' sohbet ve taslak bu Windows hesabıyla korundu. Ekler arşive alınmadı.');
  if(v.type==='session')create(v.data);
  if(v.type==='attachment'){current.file=v;render();$('input').focus()}
+ if(v.type==='codeSaved')note('Kod yeni dosyaya kaydedildi.');
  if(v.type==='saved')note('Sohbet kaydedildi.');
  if(v.error)note(v.error)
 };

@@ -31,6 +31,12 @@ select{appearance:none;font-weight:600;font-size:15px;padding:8px 32px 8px 10px;
 #status:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 10%, transparent)}
 #status.online{color:var(--success)}#status.offline{color:var(--warning)}
 #menu,dialog{border:1px solid var(--line);background:var(--panel);box-shadow:0 15px 55px #18143920;border-radius:15px;color:inherit}
+#codeBar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line)}
+#codeBar[hidden],body.coding #prompts,body.coding #resume,body.coding #attach{display:none}
+#codeBar button,#codeBar select{font-size:13px;max-width:45%;min-width:0;padding:6px 10px;border-radius:8px;background:var(--tint);color:var(--purple)}
+#codePath{flex:1}
+#endCode{margin-left:auto}
+#taskHistoryBox summary{cursor:pointer;padding:10px 0}
 #taskDialog{width:min(660px,94vw);max-height:90vh;overflow:auto;overflow-wrap:anywhere}
 #taskForm div{display:flex;flex-wrap:wrap;gap:6px}
 #taskQuery{width:100%;height:40px;margin:14px 0 8px;padding:8px;border:1px solid var(--line);border-radius:8px;color:inherit;background:var(--panel)}
@@ -49,7 +55,7 @@ select{appearance:none;font-weight:600;font-size:15px;padding:8px 32px 8px 10px;
 #makePanel small{display:block}
 #taskRows input[type=checkbox]{margin:0 8px 0 0;vertical-align:middle;height:18px}
 #taskHistory{display:block;width:100%;max-width:100%;padding:8px;margin-bottom:6px;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px}
-#taskGate{border-left:3px solid var(--accent);padding-left:8px}
+.codeBlock>div:first-child{flex-wrap:wrap;gap:6px}
 #menu{position:absolute;right:23px;top:55px;z-index:4;padding:6px}#menu button{width:100%}
 #center{overflow:auto;min-height:0;flex:1;display:flex;flex-direction:column}
 #welcome{margin:auto;width:100%;padding:14px 26px 35px;text-align:center}

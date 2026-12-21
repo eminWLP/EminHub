@@ -28,7 +28,7 @@ INPUTS = (
         "tools/workspace_ops workspace/search"
     ).split()),
     *(f"desktop/src/{name}" for name in (
-        "app.js board.css board.html board.js board_check.js bridge.js chat.js check.js "
+        "app.js board.css board.html board.js board_check.js bridge.js chat.js check.js code.js "
         "index.html research_task.js style.css tasks.js tools.js vault.js"
     ).split()),
     *(f"desktop/tests/{name}.rs" for name in (

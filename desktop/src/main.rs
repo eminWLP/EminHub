@@ -45,15 +45,7 @@ fn ipc_source_is_restricted() {
     assert!(!trusted_ipc_source("about:blank", 128 * 1024 * 1024 + 1));
 }
 
-fn build_html(
-    tasks_enabled: bool,
-    test: bool,
-    board_test: bool,
-    live: bool,
-    cancel_test: bool,
-    real_cancel: bool,
-    device_cancel: bool,
-) -> String {
+fn test_renderer() -> String {
     let orbit = eminhub_desktop::delivery::GAME
         .split_once("<script>")
         .unwrap()
@@ -69,15 +61,28 @@ fn build_html(
         .unwrap()
         .0;
     let render = orbit.split_once("async function renderClip(){").unwrap().1;
-    let renderer = format!(
+    format!(
         "async function studioClip(c){{const g=c.getContext('2d');function draw(x){draw} {render}"
-    );
+    )
+}
+
+fn build_html(
+    tasks_enabled: bool,
+    test: bool,
+    board_test: bool,
+    live: bool,
+    cancel_test: bool,
+    real_cancel: bool,
+    device_cancel: bool,
+) -> String {
+    let renderer = if test { test_renderer() } else { String::new() };
     let board = include_str!("board.js")
         .replace("/*TASKS*/", include_str!("tasks.js"))
         .replace("/*BRIDGE*/", include_str!("bridge.js"));
     let app = concat!(
         include_str!("app.js"),
         include_str!("chat.js"),
+        include_str!("code.js"),
         include_str!("tools.js"),
         include_str!("vault.js"),
     );

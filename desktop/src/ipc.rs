@@ -142,7 +142,7 @@ pub(crate) fn dispatch(
             }
         }
         "send" => handle_chat(state, cmd, emit),
-        "save" | "export" | "open" | "attach" | "saveChats" | "loadChats" => {
+        "save" | "saveCode" | "export" | "open" | "attach" | "saveChats" | "loadChats" => {
             let handler = match cmd["cmd"].as_str() {
                 Some("saveChats" | "loadChats") => chat_archive::handle,
                 _ => files::handle,
