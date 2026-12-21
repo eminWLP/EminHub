@@ -23,7 +23,9 @@ INPUTS = (
         "vault workspace"
     ).split()),
     *(f"desktop/src/{name}.rs" for name in (
-        "tools/edit_ops tools/handoff_ops tools/vault_ops tools/workspace_ops"
+        "board/backup read_only/codex research_task/progress research_task/progress/jobs "
+        "research_task/progress/production tools/edit_ops tools/handoff_ops tools/vault_ops "
+        "tools/workspace_ops workspace/search"
     ).split()),
     *(f"desktop/src/{name}" for name in (
         "app.js board.css board.html board.js board_check.js check.js index.html "
