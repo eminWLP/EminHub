@@ -98,6 +98,13 @@ def main(argv=None):
     python = sys.executable
     steps = [
         ("IPC ve kurallar", [python, "-m", "unittest", "discover", "-s", "tests", "-p", "test_ai_contracts.py"], ROOT, 120),
+        ("Test matrisi", [python, "scripts/check_test_matrix.py"], ROOT, 120),
+        ("Bağımsız yazıcılar", [python, "scripts/check_process_writes.py"], ROOT, 360),
+        ("Benchmark ayrımı", [python, "scripts/check_benchmark_splits.py", "benchmarks/cases.json",
+                              "benchmarks/cases-holdout.json", "benchmarks/cases-validation-v2.json"], ROOT, 120),
+        ("Genişletilmiş benchmark ayrımı", [python, "scripts/check_benchmark_splits.py", "benchmarks/cases-expanded.json",
+                                            "benchmarks/cases-holdout.json", "benchmarks/cases-validation-v2.json"], ROOT, 120),
+        ("Taşınabilir arşiv", [python, "scripts/check_portable.py"], ROOT, 120),
         ("kontrol", [python, "scripts/kontrol.py"], ROOT, 360),
         ("Rust fmt", rustfmt_command(), DESKTOP, 120),
         ("Rust clippy", ["cargo", "clippy", "--locked", "--all-targets", "--", "-D", "warnings"], DESKTOP, 900),
