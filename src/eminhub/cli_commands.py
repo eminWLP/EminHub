@@ -92,7 +92,16 @@ def _run_local_command(args):
     from . import metrics
 
     cmd = args.command
-    if cmd == "metrics":
+    if cmd == "rollout":
+        from .runtime.rollout import Rollout
+        log = Rollout(args.sessions)
+        if args.action == "list":
+            _print_json(log.threads())
+        elif args.action == "inspect":
+            _print_json(log.resume(args.thread))
+        else:
+            _print_json({"threadId": log.fork(args.thread, args.turn)})
+    elif cmd == "metrics":
         result = (metrics.report(args.root, args.kind, args.agent) if args.action == "report"
                   else metrics.record(args.root, args.kind, args.agent, args.period, args.seconds,
                                       args.reexplanations, args.quota_interrupted == "yes",

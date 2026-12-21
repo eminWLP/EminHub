@@ -4,7 +4,7 @@
 
 [Proje merkezi ve kullanım rehberi](desktop/README.md) · [Ürün tasarımı](docs/EMINHUB_TASARIM.html)
 
-EminHub doğrudan **[Kodlama](desktop/README.md#kodlama)** ekranında açılır. İsteğini yaz. Mevcut kodu
+EminHub **[Sohbet](desktop/README.md#sohbet-ve-work)** ile açılır. Proje işleri için **Work** seç. Mevcut kodu
 değiştireceksen önce klasörü ve dosyayı seç. Yerel modelin önerisini
 inceledikten sonra kaydedebilirsin.
 
@@ -22,6 +22,8 @@ Open `dist/EminHub-Studio/EminHub.exe` and choose **İkinci beyin** to
 capture decisions, sources, tasks and session summaries in a local Markdown
 folder. See [the desktop guide](desktop/README.md) for recovery, search
 and the optional agent workflow.
+
+[Yerel Python çekirdeği ve oturum kayıtları](docs/ARCHITECTURE.md#local-runtime)
 
 ## Rust desktop for Windows
 

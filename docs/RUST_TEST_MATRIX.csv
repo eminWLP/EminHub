@@ -267,3 +267,7 @@ tests/test_kontrol.py,ControlTests,test_denied_paths_stop_before_content_access,
 tests/test_kontrol.py,ControlTests,test_oversized_map_blocks_tests,pass,,Python gate size limits,scripts/kontrol.py
 tests/test_kontrol.py,ControlTests,test_staged_marker_is_blocked_without_echo,pass,,Python gate redaction,scripts/kontrol.py
 tests/test_kontrol.py,ControlTests,test_failed_suite_returns_two,pass,,Python gate exit status,scripts/kontrol.py
+"tests/test_runtime.py","RuntimeTests","test_wire","pass","","Python runtime only",""
+"tests/test_runtime.py","RuntimeTests","test_policy","pass","","Python runtime only",""
+"tests/test_runtime.py","RuntimeTests","test_link","pass","","Python runtime only",""
+"tests/test_runtime.py","RuntimeTests","test_history","pass","","Python runtime only",""

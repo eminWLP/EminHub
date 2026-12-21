@@ -2,8 +2,8 @@
 
 ## 21 Aralık 2026 · Kodlama ve testler
 
-- Açılışta doğrudan **Kodlama** gelir. **Projelerim** defteri açar. **Diğer araçlar** ikincil işlemleri toplar.
-- **Kodlama** tek bir yerel sohbet üzerinden yeni dosya kaydetmeyi ve bir dosyanın değişikliğini incelemeyi destekler. Otomatik komut çalıştırmaz. Gerçek Codex bağlantısı ve çok dosyalı düzenleme [planda](STUDIO_PLAN.md).
+- Açılışta **Sohbet** gelir. Proje işleri **Work** bölümündedir. **Projelerim** defteri açar. **Diğer araçlar** ikincil işlemleri toplar.
+- **Work** tek bir yerel sohbet üzerinden yeni dosya kaydetmeyi ve bir dosyanın değişikliğini incelemeyi destekler. Otomatik komut çalıştırmaz. Gerçek Codex bağlantısı ve çok dosyalı düzenleme [planda](STUDIO_PLAN.md).
 - Araştırma ekranında yalnız kaynak raporu sunulur. Eski örnekler uyumluluk testlerinde kalır.
 - `python scripts/kontrol.py --studio` ile temiz paket dahil tam kontrol çalışır. [Tekrarlı testler](DEVELOPMENT.md#run-the-complete-local-check) ayrı çalışır.
 

@@ -33,6 +33,35 @@ path. The binding lives in memory outside the serialized conversation.
 `edit::Plan` checks the source again before a journaled write. Saving a new
 code block uses a native picker and `save_new`. Neither route runs model output.
 
+## Local runtime
+
+The Python package `src/eminhub/runtime` is independent of Windows Studio.
+A thread is one local conversation. A turn groups the events for one request.
+An item represents a message or action. The JSON-RPC envelope and method names
+are validated by `protocol.py`. No server or background worker starts.
+
+`policy.py` defaults to read-only. A candidate write must pass Workspace
+checks and additional protected-directory rules. Path checks do not authorize
+writes. The command list matches exact argument lists and executes nothing.
+`rollout.py` stores one JSONL file per thread in an existing trusted private
+directory outside the project. Use one writer. Records are plaintext.
+Inline Base64 images are summarized and oversized output is truncated.
+Each line is limited to 64 KiB. Oversized metadata is rejected.
+
+```text
+eminhub rollout --sessions DIR list
+eminhub rollout --sessions DIR inspect THREAD
+eminhub rollout --sessions DIR fork THREAD --turn TURN
+```
+
+These commands operate on runtime records only. Classic chat archives are
+separate. Restoring events does not replay commands or changes.
+
+Planned stages in order are reviewed patches with checkpoints, a bounded
+command runner, an interruptible local model loop over JSON-RPC, then CLI,
+doctor and Tk integration. No additional Python dependencies are required
+for the current session layer.
+
 ## Components
 
 The CLI and Tk desktop interface call shared chat, memory, research and
