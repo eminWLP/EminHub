@@ -104,6 +104,50 @@ fn read_record(path: &Path) -> Result<Value> {
     }
     Ok(data)
 }
+
+pub fn snapshot(root: &Path) -> Result<Value> {
+    let path = root.join("studio-recovery.dat");
+    let record = if path.try_exists().map_err(|_| BAD)? {
+        read_record(&path)?
+    } else {
+        Value::Null
+    };
+    Ok(
+        json!({"version":1,"sha256":eminhub_desktop::digest(record.to_string().as_bytes()),"record":record}),
+    )
+}
+
+pub fn validate_snapshot(value: &Value) -> Result<()> {
+    let record = value.get("record").ok_or(BAD)?;
+    if value["version"] != 1
+        || value["sha256"] != eminhub_desktop::digest(record.to_string().as_bytes())
+        || (!record.is_null()
+            && (!record.is_object()
+                || !record["draft"].is_string()
+                || record["draft"]
+                    .as_str()
+                    .is_none_or(|s| s.encode_utf16().count() > 8192)))
+        || record.to_string().len() > 1048576
+    {
+        return Err(BAD);
+    }
+    Ok(())
+}
+
+pub fn restore_snapshot(value: &Value, root: &Path) -> Result<()> {
+    validate_snapshot(value)?;
+    let record = &value["record"];
+    if record.is_null() {
+        return Ok(());
+    }
+    let bytes = protect(record.to_string().as_bytes(), true)?;
+    let path = root.join("studio-recovery.dat");
+    eminhub_desktop::checkpoint::save_new(&path, &bytes)?;
+    if read_record(&path)? != *record {
+        return Err(BAD);
+    }
+    Ok(())
+}
 fn write_lock(root: &Path) -> Result<fs::File> {
     fs::create_dir_all(root).map_err(|_| BAD)?;
     fs::OpenOptions::new()

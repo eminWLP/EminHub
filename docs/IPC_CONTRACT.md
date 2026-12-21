@@ -1,5 +1,7 @@
 # Studio IPC sözleşmesi
 
+`tool` içindeki `bundle` ve `unbundle`, seçilen Studio verilerini sürümlü SHA-256 doğrulamalı arşive yazar ve yeni bir klasöre çıkarır. Proje geçmişi ile iki kurtarma taslağı ayrı seçilir. Mevcut verilerin üzerine yazılmaz. Windows korumalı arşivler ilgili hesaba bağlıdır.
+
 Kaynak `desktop/src/ipc/router.rs` içindeki `route` ve `dispatch`. Boyutlar ham IPC mesajı sınırıdır. Genel kaynak ve sınırlar `desktop/src/main.rs` içindedir.
 
 Rust işleyiciler aksi belirtilmedikçe `desktop/src/ipc/handlers.rs`, JS çağırıcılar `desktop/src/` altındadır. Yönlendirme `desktop/src/ipc/router.rs`, yerel onaylar `desktop/src/ipc/approval.rs` içindedir. Test sütunu ilgili davranışı sınayan mevcut testi gösterir. `—` komuta özel test bulunmadığını belirtir.
@@ -23,7 +25,7 @@ Rust işleyiciler aksi belirtilmedikçe `desktop/src/ipc/handlers.rs`, JS çağ�
 | `models` | Yerel model listesini sorgula | `handle_models` | `chat.js` | `exclude_remote` (model filtresi) | 1 MiB; yerel adres |
 | `start` | Ollama’yı başlat ve listele | `handle_models` → `approval::start_local` | `chat.js` | — | 1 MiB; bağımsız yerel onay |
 | `stop` | Etkin sohbeti durdur | `dispatch` | `chat.js` | `full_chat_queue_preserves_active_job` (ilgili kuyruk mantığı) | 1 MiB |
-| `send` | Yerel sohbet isteği | `handle_chat` | `chat.js` | `full_chat_queue_preserves_active_job` | 4 MiB + 65.536 bayt |
+| `send` | Yerel sohbet isteği | `handle_chat` | `chat.js` | `full_chat_queue_preserves_active_job`, `superseded_queued_chat_still_gets_a_terminal_reply` | 4 MiB + 65.536 bayt |
 | `save` | Sohbeti JSON kaydet | `files::handle` | `chat.js` | `classic_format` (biçim) | 4 MiB + 65.536 bayt; dosya seçimi |
 | `saveCode` | Kodu yeni dosyaya kaydet | `files::handle` | `code.js` | — | 1 MiB; metin en çok 64 KiB, dosya seçimi |
 | `export` | Sohbeti Markdown dışa aktar | `files::handle` | `chat.js` | — | 4 MiB + 65.536 bayt; dosya seçimi |

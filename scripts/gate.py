@@ -112,7 +112,7 @@ def main(argv=None):
     ]
     if args.full:
         steps.append(("Rollback", [python, "scripts/verify_rollback.py"], ROOT, 180))
-        steps.append(("Studio kaynak", [python, "scripts/verify_studio_source.py"], ROOT, 1800))
+        steps.append(("Studio kaynak", [python, "scripts/verify_studio_source.py"], ROOT, 2400))
     results = [run_step(*step) for step in steps]
     print("\nADIM | DURUM | SÜRE | NOT", flush=True)
     for result in results:

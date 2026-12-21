@@ -77,7 +77,7 @@ impl Tools {
         else {
             return Ok(Value::Null);
         };
-        crate::archive::export(dir, &self.db_path()?, v, &path)
+        crate::archive::export(dir, &self.db_path()?, &crate::recovery::home()?, v, &path)
     }
 
     fn bundle_import(&self) -> Result<Value> {
@@ -91,10 +91,16 @@ impl Tools {
         let data = &checked["data"];
         let count = |x: &Value| x.as_array().map_or(0, Vec::len);
         let title = format!(
-            "{} kasa dosyası, {} not, {} sohbet, ayarlar {}. Yeni kopya için üst klasörü seç.",
+            "{} kasa dosyası, {} not, {} sohbet, {} proje sürümü, kurtarma {}, ayarlar {}. Yeni kopya için üst klasörü seç.",
             count(&data["vault"]["files"]),
             count(&data["notes"]["notes"]),
             count(&data["sessions"]),
+            count(&data["board"]["files"]),
+            if data["recovery"]["record"].is_object() {
+                "var"
+            } else {
+                "yok"
+            },
             if data["settings"].is_object() {
                 "var"
             } else {

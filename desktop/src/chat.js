@@ -119,12 +119,19 @@ function article(role,text,complete=false,message){
  $('messages').append(el);return el
 }
 function bottom(){$('center').scrollTop=$('center').scrollHeight}
-function render(){
- const m=$('messages');m.replaceChildren();
- const empty=!state.current.messages.length&&!state.job&&!state.current.partial;
- $('welcome').hidden=!empty;m.hidden=empty;
- codeView();
- state.current.messages.forEach(x=>article(x.role,x.content,true,x));
+const MESSAGE_PAGE=40;
+let messagePageEnd=0;
+function drawMessagePage(){
+ const m=$('messages'),rows=state.current.messages,start=Math.max(0,messagePageEnd-MESSAGE_PAGE);
+ m.replaceChildren();
+ const pageButton=(label,end)=>{
+  const button=document.createElement('button');button.textContent=label;button.className='messagePage';
+  button.onclick=()=>{messagePageEnd=end;drawMessagePage();$('center').scrollTop=0};
+  m.append(button)
+ };
+ if(start)pageButton('Önceki mesajlar',start);
+ rows.slice(start,messagePageEnd).forEach(x=>article(x.role,x.content,true,x));
+ if(messagePageEnd<rows.length)pageButton('Sonraki mesajlar',Math.min(rows.length,messagePageEnd+MESSAGE_PAGE));
  if(!state.job&&state.current.partial){
   const box=article('partial',state.current.partial),bar=document.createElement('div');
   const dismiss=document.createElement('button');
@@ -132,6 +139,13 @@ function render(){
   dismiss.onclick=()=>{state.current.partial='';render()};
   bar.append(copyAction(state.current.partial,'Yarım yanıtı kopyala'),dismiss);box.append(bar);
  }
+}
+function render(){
+ const m=$('messages');
+ const empty=!state.current.messages.length&&!state.job&&!state.current.partial;
+ $('welcome').hidden=!empty;m.hidden=empty;
+ codeView();
+ messagePageEnd=state.current.messages.length;drawMessagePage();
  $('input').value=state.current.draft;size();
  $('file').hidden=!state.current.file;$('file').textContent=state.current.file?state.current.file.name+'  ×':'';
  $('send').innerHTML=icon(state.job?'stop':'up');$('send').title=state.job?'Durdur':'Gönder';

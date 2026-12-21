@@ -151,8 +151,8 @@
 <div class="vbar"><button id="vBackup">Kasayı yedekle</button><button id="vRestore">Yeni klasöre geri yükle</button><button id="vPrev" hidden>Önceki</button><button id="vNextPage" hidden>Sonraki</button></div>
 <details id="bundlePanel"><summary>Studio yedeği ve kurtarma</summary>
 <p id="bundleScope" role="status"></p>
-<p>Varsayılan çıktı düz metin JSON’dur. Windows koruması seçilirse yedek bu hesaba bağlıdır. Profil kaybında yedeğe erişemeyebilirsin. Geri yüklenen dosyalar düz metindir. Gizli içerikleri kontrol et. Diğer Markdown dosyaları, diskten açılmamış sohbetler, taslaklar ve ekler dahil edilmez. Üst sınır 128 MiB.</p>
-<div class="vbar"><label><input type="checkbox" id="withVault" checked>Kasa</label><label><input type="checkbox" id="withNotes">SQLite notları</label><label><input type="checkbox" id="withChats">Açık sohbetler</label><label><input type="checkbox" id="withSettings">Tema ve hızlı mod</label></div>
+<p>Varsayılan çıktı düz metin JSON’dur. Windows koruması seçilirse yedek bu hesaba bağlıdır. Profil kaybında yedeğe erişemeyebilirsin. Geri yüklenen dosyalar düz metindir. Diğer Markdown dosyaları, açık olmayan sohbetler ve ekler dahil edilmez. Üst sınır 128 MiB.</p>
+<div class="vbar"><label><input type="checkbox" id="withVault" checked>Kasa</label><label><input type="checkbox" id="withNotes">SQLite notları</label><label><input type="checkbox" id="withBoard">Proje geçmişi</label><label><input type="checkbox" id="withRecovery">Kurtarma taslakları</label><label><input type="checkbox" id="withChats">Açık sohbetler</label><label><input type="checkbox" id="withSettings">Tema ve hızlı mod</label></div>
 <div class="vbar"><label><input id="protectedBackup" type="checkbox">Windows koruması</label><button id="bundle" class="primary">Seçimi yedekle</button><button id="unbundle">Önizle ve yeni klasöre çıkar</button></div></details>
 <div id="vRows"></div></section>
 <p id="vMsg" role="status"></p>

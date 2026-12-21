@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INPUTS = (
     "desktop/Cargo.toml", "desktop/Cargo.lock", "desktop/build.rs", "desktop/README.md",
     "scripts/build-desktop.ps1", "scripts/package-studio.ps1", "scripts/studio-release.ps1",
-    "scripts/verify_studio_cancel.py", "scripts/verify_studio_recovery.py", "scripts/orbit.html",
+    "scripts/verify_studio_cancel.py", "scripts/verify_studio_recovery.py", "scripts/verify_studio_ui.py", "scripts/orbit.html",
     "benchmarks/cases-validation-v2.json",
     *(f"desktop/src/{name}.rs" for name in (
         "archive assets board chat chat_archive checkpoint cli code_map decision delivery edit "
@@ -128,6 +128,8 @@ def main():
                        cwd=work, check=True, timeout=110)
         subprocess.run([sys.executable, "-I", "scripts/verify_studio_recovery.py", str(automation)],
                        cwd=work, check=True, timeout=240)
+        subprocess.run([sys.executable, "-I", "scripts/verify_studio_ui.py", str(automation)],
+                       cwd=work, check=True, timeout=600)
         print("Checking packaged CLI and input hashes", flush=True)
         cli = work / "dist/EminHub-Studio/eminhub-cli.exe"
         reported = subprocess.check_output([cli, "--version"], cwd=work, text=True, timeout=15).strip()
@@ -151,7 +153,8 @@ def main():
             raise ValueError("Copy checksum mismatch")
         report = dict(version=version, rustc=compiler, inputs=hashes, sha256=expected,
                       webview2={"normal": "passed", "compact": "passed", "installed": "passed",
-                                "stream_cancel": "passed", "device_cancel": "passed"},
+                                "stream_cancel": "passed", "device_cancel": "passed",
+                                "raw_ipc_and_layout": "passed"},
                       cli_version=reported, installed_files=installed)
         report_file = dest.with_suffix(".json")
         if report_file.exists():

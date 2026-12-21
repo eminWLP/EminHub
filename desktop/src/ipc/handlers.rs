@@ -163,6 +163,10 @@ pub(super) fn handle_chat(
     let worker_flag = flag.clone();
     let accepted = enqueue(&state.workers.long, emit, busy_reply(&cmd), move |emit| {
         let id = &cmd["id"];
+        if worker_flag.load(Ordering::Acquire) {
+            emit(json!({"type":"done","id":id,"code":"cancelled","error":"İstek iptal edildi."}));
+            return;
+        }
         let result = eminhub_desktop::chat::prompt(&cmd).and_then(|request| {
             model::ask_with_progress(
                 &request,
@@ -171,12 +175,14 @@ pub(super) fn handle_chat(
                 |ms| emit(json!({"type":"queue","id":id,"wait_ms":ms})),
             )
         });
-        if !worker_flag.load(Ordering::Relaxed) {
+        if worker_flag.load(Ordering::Acquire) {
+            emit(json!({"type":"done","id":id,"code":"cancelled","error":"İstek iptal edildi."}));
+        } else {
             emit(json!({"type":"done","id":id,"error":result.err()}));
         }
     });
     if accepted && let Some(old) = state.active.replace(flag) {
-        old.store(true, Ordering::Relaxed);
+        old.store(true, Ordering::Release);
     }
 }
 

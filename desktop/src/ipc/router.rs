@@ -112,7 +112,7 @@ pub(crate) fn dispatch(
         "models" | "start" => handle_models(state, cmd, emit),
         "stop" => {
             if let Some(flag) = state.active.take() {
-                flag.store(true, Ordering::Relaxed);
+                flag.store(true, Ordering::Release);
             }
         }
         "send" => handle_chat(state, cmd, emit),

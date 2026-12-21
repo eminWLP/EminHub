@@ -2,10 +2,82 @@ use super::{BAD, encode, filename, index, parse};
 use crate::{Result, checkpoint::save_new, digest, workspace::Workspace};
 use serde_json::{Value, json};
 use std::{
+    collections::HashSet,
     fs,
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
+
+const SNAPSHOT_LIMIT: usize = 32 * 1024 * 1024;
+
+pub(super) fn snapshot(root: &Path) -> Result<Value> {
+    let mut files = Vec::new();
+    if !root.try_exists().map_err(|_| BAD)? {
+        return Ok(json!({"version":1,"files":files}));
+    }
+    let ws = Workspace::new(root)?;
+    let records = index(&ws)?;
+    let mut size = 0usize;
+    for (&id, revisions) in &records {
+        for &rev in revisions {
+            let name = filename(id, rev);
+            let text = ws.read(&name)?;
+            parse(&text)?;
+            let row = json!({"name":name,"text":text,"sha256":digest(text.as_bytes())});
+            size += row.to_string().len() + 1;
+            if size > SNAPSHOT_LIMIT || files.len() >= 9999 {
+                return Err("Proje geçmişi yedek sınırını aşıyor.");
+            }
+            files.push(row);
+        }
+    }
+    if index(&ws)? != records {
+        return Err("Proje geçmişi değişti. Yedeklemeyi yeniden başlat.");
+    }
+    Ok(json!({"version":1,"files":files}))
+}
+
+pub(super) fn validate_snapshot(value: &Value) -> Result<()> {
+    let files = value["files"].as_array().ok_or(BAD)?;
+    if value["version"] != 1 || files.len() > 9999 || value.to_string().len() > SNAPSHOT_LIMIT {
+        return Err(BAD);
+    }
+    let mut names = HashSet::new();
+    for row in files {
+        let name = row["name"].as_str().ok_or(BAD)?;
+        let (id, rev) = name
+            .strip_prefix("studio-")
+            .and_then(|s| s.strip_suffix(".md"))
+            .and_then(|s| s.split_once('-'))
+            .ok_or(BAD)?;
+        let id = id.parse::<u64>().map_err(|_| BAD)?;
+        let rev = rev.parse::<u32>().map_err(|_| BAD)?;
+        let text = row["text"].as_str().ok_or(BAD)?;
+        if id == 0
+            || id > 9_007_199_254_740_991
+            || rev == 0
+            || filename(id, rev) != name
+            || !names.insert(name)
+            || row["sha256"] != digest(text.as_bytes())
+        {
+            return Err(BAD);
+        }
+        parse(text)?;
+    }
+    Ok(())
+}
+
+pub(super) fn restore_snapshot(value: &Value, dest: &Path) -> Result<()> {
+    validate_snapshot(value)?;
+    let files = value["files"].as_array().ok_or(BAD)?;
+    fs::create_dir(dest).map_err(|_| BAD)?;
+    for row in files {
+        let name = row["name"].as_str().ok_or(BAD)?;
+        let text = row["text"].as_str().ok_or(BAD)?;
+        save_new(&dest.join(name), text.as_bytes())?;
+    }
+    Ok(())
+}
 
 pub(super) fn backup(row: &Value) -> Result<String> {
     let body = encode(row)?;

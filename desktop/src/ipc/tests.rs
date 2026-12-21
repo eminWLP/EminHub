@@ -58,6 +58,49 @@ fn full_chat_queue_preserves_active_job() {
 }
 
 #[test]
+fn superseded_queued_chat_still_gets_a_terminal_reply() {
+    let (mut state, release_old) = saturated_state();
+    let _ = release_old.send(());
+    state.workers.long = WorkerPool::new("test-cancel", 1, 2).expect("Test havuzu açılamadı");
+    let (started_tx, started_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel();
+    assert!(
+        state
+            .workers
+            .long
+            .sender
+            .send(Box::new(move || {
+                let _ = started_tx.send(());
+                let _ = release_rx.recv();
+            }))
+            .is_ok()
+    );
+    started_rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("İşçi başlamadı");
+    let (tx, rx) = mpsc::channel();
+    for id in [1, 2] {
+        let tx = tx.clone();
+        handle_chat(&mut state, json!({"cmd":"send","id":id}), move |v| {
+            let _ = tx.send(v);
+        });
+    }
+    let _ = release_tx.send(());
+    let first = rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("İlk yanıt yok");
+    let second = rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("İkinci yanıt yok");
+    assert_eq!(first["id"], 1);
+    assert_eq!(first["type"], "done");
+    assert_eq!(first["code"], "cancelled");
+    assert_eq!(second["id"], 2);
+    assert_eq!(second["type"], "done");
+    assert!(second["error"].is_string());
+}
+
+#[test]
 fn full_research_queue_preserves_active_task() {
     let (mut state, release) = saturated_state();
     let cancel = Arc::new(AtomicBool::new(false));

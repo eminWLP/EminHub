@@ -13,6 +13,18 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+pub fn snapshot(root: &Path) -> Result<Value> {
+    backup::snapshot(root)
+}
+
+pub fn validate_snapshot(value: &Value) -> Result<()> {
+    backup::validate_snapshot(value)
+}
+
+pub fn restore_snapshot(value: &Value, dest: &Path) -> Result<()> {
+    backup::restore_snapshot(value, dest)
+}
+
 const BAD: &str = "Proje kaydı geçersiz veya okunamadı. Projeler klasörünü kontrol et.";
 const STALE: &str = "Kayıt değişti. Taslağını kopyala ve projeleri yenile.";
 const TOO_LARGE: &str = "Proje kaydı boyut sınırını aşıyor. Metni veya görevleri kısalt.";

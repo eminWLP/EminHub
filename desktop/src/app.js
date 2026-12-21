@@ -86,7 +86,8 @@ window.receive=v=>{
   if(!state.online)$('model').add(new Option('Model yok',''));
   else $('model').value=names.includes(prev)?prev:names.includes('qwen3:8b')?'qwen3:8b':names[0];
   $('status').className=state.online?'online':'offline';$('status').textContent=state.online?'Yerel bağlantı':v.error?'Çevrimdışı':'Model yok';
-  note(v.error||(!state.online?'Ollama’da kurulu yerel model bulunamadı.':''));return
+  note(v.error?'Yerel model bağlantısı yok. Ollama’yı başlatmak için düğmeyi kullan veya Ayarlar’dan modelleri yenile.':
+   !state.online?'Yerel model bulunamadı. Ollama’ya bir model ekledikten sonra Ayarlar’dan modelleri yenile.':'');return
  }
  if(v?.type==='queue'){
   if(!state.job||state.job.id!==v.id||state.job.text||state.job.waitMs!==undefined)return;

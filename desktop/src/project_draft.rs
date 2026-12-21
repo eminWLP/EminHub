@@ -24,6 +24,56 @@ fn load(path: &Path) -> Result<Value> {
     serde_json::from_slice(&protect(&bytes, false)?).map_err(|_| BAD)
 }
 
+fn validate_state(state: &Value) -> Result<()> {
+    if !state["revision"].is_u64() || !state["enabled"].is_boolean() {
+        return Err(BAD);
+    }
+    let draft = &state["draft"];
+    if !draft.is_null() {
+        eminhub_desktop::board::validate_tasks(draft, true)?;
+        for (k, max) in [
+            ("title", 100),
+            ("goal", 1000),
+            ("source", 1500),
+            ("next", 1000),
+            ("result", 3000),
+            ("notes", 5000),
+        ] {
+            let text = draft[k].as_str().ok_or(BAD)?;
+            if text.encode_utf16().count() > max || text.contains('\0') {
+                return Err(BAD);
+            }
+        }
+        if draft.to_string().len() > 96000 {
+            return Err(BAD);
+        }
+    }
+    Ok(())
+}
+
+pub fn snapshot(root: &Path) -> Result<Value> {
+    let state = load(&root.join(FILE))?;
+    validate_state(&state)?;
+    Ok(
+        json!({"version":1,"state":state,"sha256":eminhub_desktop::digest(state.to_string().as_bytes())}),
+    )
+}
+
+pub fn validate_snapshot(value: &Value) -> Result<()> {
+    if value["version"] != 1
+        || value["sha256"] != eminhub_desktop::digest(value["state"].to_string().as_bytes())
+    {
+        return Err(BAD);
+    }
+    validate_state(&value["state"])
+}
+
+pub fn restore_snapshot(value: &Value, root: &Path) -> Result<()> {
+    validate_snapshot(value)?;
+    let bytes = protect(value["state"].to_string().as_bytes(), true)?;
+    eminhub_desktop::checkpoint::save_new(&root.join(FILE), &bytes)
+}
+
 pub fn handle(root: &Path, cmd: &Value) -> Result<Value> {
     let path = root.join(FILE);
     if cmd.get("revision").is_none() {
@@ -48,26 +98,8 @@ pub fn handle(root: &Path, cmd: &Value) -> Result<Value> {
         .ok_or(BAD)?;
     let enabled = cmd["enabled"].as_bool().ok_or(BAD)?;
     let draft = if enabled { &cmd["draft"] } else { &Value::Null };
-    if !draft.is_null() {
-        eminhub_desktop::board::validate_tasks(draft, true)?;
-        for (k, max) in [
-            ("title", 100),
-            ("goal", 1000),
-            ("source", 1500),
-            ("next", 1000),
-            ("result", 3000),
-            ("notes", 5000),
-        ] {
-            let text = draft[k].as_str().ok_or(BAD)?;
-            if text.encode_utf16().count() > max || text.contains('\0') {
-                return Err(BAD);
-            }
-        }
-        if draft.to_string().len() > 96000 {
-            return Err(BAD);
-        }
-    }
     let state = json!({"revision":revision,"enabled":enabled,"draft":draft});
+    validate_state(&state)?;
     let bytes = protect(state.to_string().as_bytes(), true)?;
     let mut tmp = tempfile::NamedTempFile::new_in(root).map_err(|_| BAD)?;
     tmp.write_all(&bytes)

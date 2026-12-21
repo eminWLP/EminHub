@@ -193,6 +193,7 @@ header {height:60px}
 #history svg {flex-shrink:0}
 .clipboard-fallback {position:fixed;left:-9999px}
 .delivery-preview {white-space:pre-wrap;max-height:180px;overflow:auto}
+.messagePage {margin:8px auto;border:1px solid var(--line);color:var(--muted)}
 .row-choice {width:auto}
 #status {background:none;padding:4px 8px}
 button, .select, .box, dialog {border-radius:9px}

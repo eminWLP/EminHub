@@ -46,7 +46,7 @@ def read_frame(sock):
         size = struct.unpack("!H", receive(sock, 2))[0]
     elif size == 127:
         size = struct.unpack("!Q", receive(sock, 8))[0]
-    if size > 1_000_000:
+    if size > 12_000_000:
         raise ValueError("Unexpected WebView frame size")
     mask = receive(sock, 4) if header[1] & 128 else None
     data = receive(sock, size)
@@ -65,15 +65,20 @@ def read_frame(sock):
     return json.loads(data)
 
 
-def evaluate(sock, expression, sequence):
-    request = {"id": sequence, "method": "Runtime.evaluate", "params": {"expression": expression, "returnByValue": True}}
+def cdp_call(sock, method, params, sequence):
+    request = {"id": sequence, "method": method, "params": params}
     send_frame(sock, 1, json.dumps(request).encode())
     while True:
         response = read_frame(sock)
         if response.get("id") == sequence:
             if "error" in response or "exceptionDetails" in response.get("result", {}):
-                raise RuntimeError(f"WebView evaluation failed: {response}")
-            return response.get("result", {}).get("result", {}).get("value")
+                raise RuntimeError(f"WebView {method} failed: {response}")
+            return response.get("result", {})
+
+
+def evaluate(sock, expression, sequence):
+    result = cdp_call(sock, "Runtime.evaluate", {"expression": expression, "returnByValue": True}, sequence)
+    return result.get("result", {}).get("value")
 
 
 def connect_websocket(port, path, timeout):
@@ -139,9 +144,9 @@ def wait_tick(app, deadline):
             pass
 
 
-def wait_for_webview(app, profile, details, timeout=STARTUP_TIMEOUT):
+def wait_for_webview(app, profile, details, timeout=STARTUP_TIMEOUT, ready=None):
     deadline = time.monotonic() + timeout
-    ready = "typeof state!=='undefined' && !state.recoveryReady && !!document.getElementById('prefState')?.textContent"
+    ready = ready or "typeof state!=='undefined' && !state.recoveryReady && !!document.getElementById('prefState')?.textContent"
     while time.monotonic() < deadline:
         code = app.poll()
         if code is not None:

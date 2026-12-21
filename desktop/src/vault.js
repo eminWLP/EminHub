@@ -50,7 +50,7 @@ document.querySelectorAll('[data-resume]').forEach(el=>el.onclick=()=>{
  openVault(chatKey||null,el.dataset.resume)
 });
 $('bundle').onclick=()=>{
- const scope=Object.fromEntries(['withVault','withNotes','withChats','withSettings'].map(id=>[id,$(id).checked]));
+ const scope=Object.fromEntries(['withVault','withNotes','withBoard','withRecovery','withChats','withSettings'].map(id=>[id,$(id).checked]));
  if(!Object.values(scope).some(Boolean))return $('vMsg').textContent='Yedeklemek için en az bir bölüm seç.';
  const sessions=scope.withChats?chats.filter(c=>c.messages.length).map(c=>({version:1,model:c.model||$('model').value,messages:c.messages})):[];
  if(scope.withChats&&(!sessions.length||sessions.length>100))return $('vMsg').textContent='Bu alanda 1 ile 100 arasında dolu sohbet olmalı.';
