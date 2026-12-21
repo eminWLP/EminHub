@@ -279,3 +279,8 @@ tests/test_kontrol.py,ControlTests,test_failed_suite_returns_two,pass,,Python ga
 "tests/test_gate.py","GateTests","test_failure_and_timeout_fail_gate","pass","","Gate failure handling","scripts/gate.py"
 "tests/test_gate.py","GateTests","test_full_and_default_modes","pass","","Gate mode selection","scripts/gate.py"
 "tests/test_gate.py","GateTests","test_rustfmt_fallback","pass","","Rustfmt toolchain selection","scripts/gate.py"
+tests/test_studio_recovery.py,RecoveryStartupTests,test_active_port_waits_for_complete_file,pass,,WebView startup and diagnostics,scripts/verify_studio_recovery.py
+tests/test_studio_recovery.py,RecoveryStartupTests,test_early_process_exit_is_reported,pass,,WebView startup and diagnostics,scripts/verify_studio_recovery.py
+tests/test_studio_recovery.py,RecoveryStartupTests,test_endpoint_timeout_retains_diagnostics,pass,,WebView startup and diagnostics,scripts/verify_studio_recovery.py
+tests/test_studio_recovery.py,RecoveryStartupTests,test_only_local_page_targets_are_selected,pass,,WebView startup and diagnostics,scripts/verify_studio_recovery.py
+tests/test_studio_recovery.py,RecoveryStartupTests,test_wait_retries_until_application_page_is_ready,pass,,WebView startup and diagnostics,scripts/verify_studio_recovery.py

@@ -81,7 +81,13 @@ def verify_case(exe, device):
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            env = dict(os.environ, EMINHUB_OLLAMA_PORT=str(server.server_port), LOCALAPPDATA=temp)
+            app_temp = Path(temp) / "app-temp"
+            app_temp.mkdir()
+            env = dict(os.environ, EMINHUB_OLLAMA_PORT=str(server.server_port),
+                       LOCALAPPDATA=temp, APPDATA=temp, TEMP=str(app_temp), TMP=str(app_temp),
+                       WEBVIEW2_USER_DATA_FOLDER=str(Path(temp) / "webview"))
+            env.pop("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", None)
+            env.pop("WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER", None)
             mode = "--device-cancel-test" if device else "--cancel-test"
             result = subprocess.run([exe, "--self-test", "--live", mode], env=env,
                            stdout=subprocess.PIPE,

@@ -119,7 +119,7 @@ def main():
         subprocess.run([sys.executable, "-I", "scripts/verify_studio_cancel.py"],
                        cwd=work, check=True, timeout=110)
         subprocess.run([sys.executable, "-I", "scripts/verify_studio_recovery.py"],
-                       cwd=work, check=True, timeout=60)
+                       cwd=work, check=True, timeout=240)
         print("Checking packaged CLI and input hashes", flush=True)
         cli = work / "dist/EminHub-Studio/eminhub-cli.exe"
         reported = subprocess.check_output([cli, "--version"], cwd=work, text=True, timeout=15).strip()
