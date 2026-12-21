@@ -56,7 +56,15 @@ fn concurrent_parent_replacement_invalidates_old_evidence() {
     std::thread::scope(|scope| {
         let worker = scope.spawn(|| {
             for i in 0..30 {
-                fs::rename(&folder, project.join(format!("saved-{i}"))).unwrap();
+                // Windows can deny a directory rename while the reader holds a child open.
+                let saved = project.join(format!("saved-{i}"));
+                let start = std::time::Instant::now();
+                while let Err(err) = fs::rename(&folder, &saved) {
+                    if err.raw_os_error() != Some(5) || start.elapsed().as_secs() >= 1 {
+                        panic!("Could not replace test folder: {err}");
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
                 fs::create_dir(&folder).unwrap();
                 fs::write(folder.join("a.md"), "other").unwrap();
             }
