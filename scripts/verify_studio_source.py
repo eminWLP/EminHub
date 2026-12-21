@@ -17,10 +17,18 @@ INPUTS = (
     "scripts/verify_studio_cancel.py",
     "benchmarks/cases-validation-v2.json",
     *(f"desktop/src/{name}.rs" for name in (
-        "archive assets chat chat_archive checkpoint cli code_map edit files gpu handoff lib main "
-        "mcp metrics model notes profile recovery research routing search semantic tools vault workspace"
+        "archive assets board chat chat_archive checkpoint cli code_map decision delivery edit "
+        "files free_ai gpu handoff ipc lib local main mcp metrics model notes profile "
+        "project_draft read_only recovery research research_task routing search semantic tools "
+        "vault workspace"
     ).split()),
-    *(f"desktop/src/{name}" for name in ("app.js", "check.js", "index.html", "style.css")),
+    *(f"desktop/src/{name}.rs" for name in (
+        "tools/edit_ops tools/handoff_ops tools/vault_ops tools/workspace_ops"
+    ).split()),
+    *(f"desktop/src/{name}" for name in (
+        "app.js board.css board.html board.js board_check.js check.js index.html "
+        "research_task.js style.css"
+    ).split()),
     *(f"desktop/tests/{name}.rs" for name in ("python_contracts", "validation", "workspace_identity")),
     *(f"benchmarks/validation_workspace/{name}.md" for name in
       "archive audio design editor index logs network queue release render".split()),
