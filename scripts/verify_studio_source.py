@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INPUTS = (
     "desktop/Cargo.toml", "desktop/Cargo.lock", "desktop/build.rs", "desktop/README.md",
     "scripts/build-desktop.ps1", "scripts/package-studio.ps1", "scripts/studio-release.ps1",
-    "scripts/verify_studio_cancel.py", "scripts/orbit.html",
+    "scripts/verify_studio_cancel.py", "scripts/verify_studio_recovery.py", "scripts/orbit.html",
     "benchmarks/cases-validation-v2.json",
     *(f"desktop/src/{name}.rs" for name in (
         "archive assets board chat chat_archive checkpoint cli code_map decision delivery edit "
@@ -23,7 +23,7 @@ INPUTS = (
         "vault workspace"
     ).split()),
     *(f"desktop/src/{name}.rs" for name in (
-        "board/backup read_only/codex research_task/progress research_task/progress/jobs "
+        "board/backup free_ai/preview read_only/codex research_task/progress research_task/progress/jobs "
         "research_task/progress/production tools/edit_ops tools/handoff_ops tools/vault_ops "
         "tools/workspace_ops workspace/search"
     ).split()),
@@ -116,6 +116,8 @@ def main():
         print("Checking stream and device cancellation in packaged Studio", flush=True)
         subprocess.run([sys.executable, "-I", "scripts/verify_studio_cancel.py"],
                        cwd=work, check=True, timeout=110)
+        subprocess.run([sys.executable, "-I", "scripts/verify_studio_recovery.py"],
+                       cwd=work, check=True, timeout=60)
         print("Checking packaged CLI and input hashes", flush=True)
         cli = work / "dist/EminHub-Studio/eminhub-cli.exe"
         reported = subprocess.check_output([cli, "--version"], cwd=work, text=True, timeout=15).strip()

@@ -8,7 +8,7 @@ mod project_draft;
 mod recovery;
 mod tools;
 
-use eminhub_desktop::model;
+use eminhub_desktop::{csp_hash, model};
 use serde_json::Value;
 use std::{
     sync::{
@@ -38,6 +38,44 @@ const VIDEO_IPC_LIMIT: usize = 9 * 1024 * 1024;
 
 fn trusted_ipc_source(uri: &str, bytes: usize) -> bool {
     uri == "about:blank" && bytes <= ARCHIVE_IPC_LIMIT
+}
+
+// The small ASCII header is used only to correlate a rejection. The worker
+// still parses and validates the JSON payload before dispatching any command.
+fn split_envelope(raw: &str) -> (&str, Option<&str>) {
+    if raw.starts_with("EH1|") {
+        let end = raw.as_bytes()[..raw.len().min(128)]
+            .iter()
+            .position(|b| *b == b'\n');
+        if let Some(end) = end {
+            return (&raw[end + 1..], Some(&raw[..end]));
+        }
+    }
+    (raw, None)
+}
+
+fn queue_raw(
+    sender: &std::sync::mpsc::SyncSender<String>,
+    raw: String,
+    reject: impl FnOnce(Value),
+) {
+    if let Err(error) = sender.try_send(raw) {
+        let raw = match error {
+            std::sync::mpsc::TrySendError::Full(raw)
+            | std::sync::mpsc::TrySendError::Disconnected(raw) => raw,
+        };
+        let (_, header) = split_envelope(&raw);
+        let fields: Vec<_> = header.unwrap_or_default().split('|').collect();
+        let field = |i: usize| fields.get(i).copied().unwrap_or_default();
+        let number = |i: usize| field(i).parse::<u64>().ok();
+        let cmd = serde_json::json!({"cmd":field(1),"id":number(2),"ticket":number(3),
+            "action":field(4),"job":number(5)});
+        reject(if header.is_some() {
+            ipc::busy_reply(&cmd)
+        } else {
+            serde_json::json!({"type":"error","error":"IPC kuyruğu dolu. Yeniden dene."})
+        });
+    }
 }
 
 fn allowed_request(cmd: &Value, bytes: usize) -> bool {
@@ -120,32 +158,6 @@ fn fill_template(template: &str, slots: &[(&str, &str)]) -> Result<String, &'sta
     }
     output.push_str(rest);
     Ok(output)
-}
-
-// CSP hashes cover the exact text the HTML parser sees after newline normalization.
-fn csp_hash(text: &str) -> String {
-    use sha2::{Digest, Sha256};
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let digest = Sha256::digest(text.as_bytes());
-    let mut encoded = String::new();
-    for chunk in digest.chunks(3) {
-        let n = (u32::from(chunk[0]) << 16)
-            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
-            | u32::from(*chunk.get(2).unwrap_or(&0));
-        encoded.push(ALPHABET[((n >> 18) & 63) as usize] as char);
-        encoded.push(ALPHABET[((n >> 12) & 63) as usize] as char);
-        encoded.push(if chunk.len() > 1 {
-            ALPHABET[((n >> 6) & 63) as usize] as char
-        } else {
-            '='
-        });
-        encoded.push(if chunk.len() > 2 {
-            ALPHABET[(n & 63) as usize] as char
-        } else {
-            '='
-        });
-    }
-    format!("'sha256-{encoded}'")
 }
 
 fn normalized_hash(source: &str) -> String {
@@ -305,15 +317,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .build(&events)?;
     let tx = events.create_proxy();
     let ipc_proxy = tx.clone();
+    let reject_proxy = tx.clone();
     let (raw_tx, raw_rx) = std::sync::mpsc::sync_channel::<String>(16);
     thread::Builder::new()
         .name("studio-ipc-parser".into())
         .spawn(move || {
             for raw in raw_rx {
-                let Ok(cmd) = serde_json::from_str::<Value>(&raw) else {
+                let (payload, _) = split_envelope(&raw);
+                let Ok(cmd) = serde_json::from_str::<Value>(payload) else {
                     continue;
                 };
-                if allowed_request(&cmd, raw.len())
+                if allowed_request(&cmd, payload.len())
                     && let Some(route) = ipc::route(&cmd)
                 {
                     let _ = ipc_proxy.send_event(Ui::Request(cmd, route));
@@ -347,10 +361,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
         .with_ipc_handler(move |req| {
-            if !trusted_ipc_source(&req.uri().to_string(), req.body().len()) {
+            let (payload, _) = split_envelope(req.body());
+            if !trusted_ipc_source(&req.uri().to_string(), payload.len()) {
                 return;
             }
-            let _ = raw_tx.try_send(req.into_body());
+            queue_raw(&raw_tx, req.into_body(), |reply| {
+                let _ = reject_proxy.send_event(Ui::Reply(reply));
+            });
         })
         .with_html(html)
         .build(&window)?;
@@ -493,5 +510,31 @@ mod tests {
             &json!({"cmd":"deliver"}),
             VIDEO_IPC_LIMIT + 1
         ));
+    }
+
+    #[test]
+    fn full_raw_queue_rejects_each_request_with_its_id() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        let (replies, received) = std::sync::mpsc::channel();
+        for id in 1..=3 {
+            let replies = replies.clone();
+            queue_raw(
+                &tx,
+                format!("EH1|send|{id}|||\n{{\"cmd\":\"send\",\"id\":{id}}}"),
+                move |v| {
+                    let _ = replies.send(v);
+                },
+            );
+        }
+        let raw = rx.recv().unwrap();
+        let (payload, _) = split_envelope(&raw);
+        let accepted: Value = serde_json::from_str(payload).unwrap();
+        assert_eq!(accepted["id"], 1);
+        for id in 2..=3 {
+            let reply = received.recv().unwrap();
+            assert_eq!(reply["type"], "done");
+            assert_eq!(reply["id"], id);
+            assert!(reply["error"].is_string());
+        }
     }
 }

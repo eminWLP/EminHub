@@ -1,7 +1,8 @@
 //! Regenerate from reviewed rows. Never persist excerpts or execute project content.
-use crate::{Result, digest};
+use crate::{Result, csp_hash, digest};
 use serde_json::{Value, json};
 const BAD: &str = "Üretim kaynağı geçersiz.";
+const REPORT_STYLE: &str = "body{max-width:48rem;margin:5% auto;padding:1rem;color:#143450}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.6 system-ui}";
 pub const GAME: &str = include_str!("../../scripts/orbit.html");
 fn cell(text: &str) -> String {
     let mut s = text.replace('"', "\"\"").replace(['\r', '\n', '\t'], " ");
@@ -39,8 +40,9 @@ pub fn outputs(s: &Value) -> Result<Value> {
                 .replace('&', "&amp;")
                 .replace('<', "&lt;")
                 .replace('>', "&gt;");
+            let policy = csp_hash(REPORT_STYLE);
             let html = format!(
-                r#"<!doctype html><html lang="tr"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Kaynak incelemesi</title><style>body{{max-width:48rem;margin:5% auto;padding:1rem;color:#143450}}pre{{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.6 system-ui}}</style><pre>{safe}</pre></html>"#
+                r#"<!doctype html><html lang="tr"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {policy}"><title>Kaynak incelemesi</title><style>{REPORT_STYLE}</style><pre>{safe}</pre></html>"#
             );
             add("inceleme.txt", &report);
             add("kanit.csv", &csv);
@@ -154,6 +156,10 @@ fn injection_and_stale() {
     let html = outputs(&s).unwrap();
     assert!(html[2]["text"].as_str().unwrap().contains("&lt;script&gt;"));
     assert!(!html[2]["text"].as_str().unwrap().contains("<script>"));
+    let html = html[2]["text"].as_str().unwrap();
+    assert!(html.contains(&format!("style-src {}", csp_hash(REPORT_STYLE))));
+    assert!(html.contains(&format!("<style>{REPORT_STYLE}</style>")));
+    assert!(!html.contains("'unsafe-inline'"));
     s["rows"][0]["status"] = json!("changed");
     assert_eq!(outputs(&s).unwrap(), json!([]));
 }

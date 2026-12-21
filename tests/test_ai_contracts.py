@@ -1,7 +1,6 @@
 """Repository contracts checked without external tools."""
 
 from collections import Counter
-import hashlib
 from pathlib import Path
 import re
 import unittest
@@ -9,9 +8,21 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "desktop/src"
 
-# Existing static report template. Any change to this line needs review.
-LEGACY_INLINE = "c92183ecfea6207ac021347965fa0f9276ae8343cc34d7d473a6451f5306a3dd"
-
+# Reviewed line counts. Each file has a small, fixed allowance for maintenance.
+SIZE_BASELINE = {
+    "desktop/src/ipc.rs": 708,
+    "desktop/src/research_task/progress.rs": 685,
+    "desktop/src/research_task.rs": 540,
+    "desktop/src/main.rs": 540,
+    "src/eminhub/gui_panels.py": 481,
+    "src/eminhub/cli_commands.py": 445,
+    "desktop/src/gpu.rs": 445,
+    "desktop/src/vault.rs": 443,
+    "src/eminhub/semantic.py": 440,
+    "desktop/src/workspace.rs": 433,
+}
+SIZE_MARGIN = 20
+NEW_FILE_LIMIT = 453
 
 def rust_mask(text):
     """Hide comments and literals while retaining offsets and line breaks."""
@@ -91,6 +102,19 @@ def production_rust(text):
 
 
 class AiContractTests(unittest.TestCase):
+    def test_source_file_size_budget(self):
+        for name in SIZE_BASELINE:
+            self.assertTrue((ROOT / name).is_file(), f"Size baseline file missing: {name}")
+        for root in (SOURCE, ROOT / "src/eminhub"):
+            for path in root.rglob("*"):
+                if not path.is_file() or path.suffix not in {".rs", ".py", ".js", ".html", ".css"}:
+                    continue
+                name = path.relative_to(ROOT).as_posix()
+                limit = SIZE_BASELINE[name] + SIZE_MARGIN if name in SIZE_BASELINE else NEW_FILE_LIMIT
+                count = len(path.read_text(encoding="utf-8-sig").splitlines())
+                with self.subTest(path=name):
+                    self.assertLessEqual(count, limit, f"{name}: {count} lines exceeds {limit}")
+
     def test_ipc_commands_match_contract(self):
         rust = (SOURCE / "ipc.rs").read_text(encoding="utf8")
         match = re.search(r"const COMMANDS:\s*&\[&str\]\s*=\s*&\[(.*?)\];", rust, re.S)
@@ -122,7 +146,6 @@ class AiContractTests(unittest.TestCase):
         self.assertGreater(checked, 0)
 
     def test_production_forbidden_patterns(self):
-        allowed = []
         for path in SOURCE.rglob("*"):
             if not path.is_file() or path.suffix not in {".rs", ".js", ".html", ".css"}:
                 continue
@@ -132,15 +155,10 @@ class AiContractTests(unittest.TestCase):
             code = production_rust(text) if path.suffix == ".rs" else text
             for line in code.splitlines():
                 if re.search(r"""['"]unsafe-inline['"]""", line):
-                    digest = hashlib.sha256(line.strip().encode()).hexdigest()
-                    if path == SOURCE / "delivery.rs" and digest == LEGACY_INLINE:
-                        allowed.append(digest)
-                    else:
-                        self.fail(f"{path.relative_to(ROOT)}: new unsafe-inline")
+                    self.fail(f"{path.relative_to(ROOT)}: new unsafe-inline")
             if path == SOURCE / "main.rs":
                 mask = rust_mask(code)
                 start = re.search(r"\bfn\s+build_html\s*\(", mask)
                 self.assertIsNotNone(start, "build_html missing")
                 body = mask[start.end():item_end(mask, start.end())]
                 self.assertNotRegex(body, r"\bsplit_once\s*\(", "CSP HTML splitting returned")
-        self.assertLessEqual(len(allowed), 1, "Duplicated legacy inline policy")

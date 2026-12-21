@@ -6,8 +6,19 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 use std::path::Path;
 const BAD: &str = "Not veritabanı açılamadı veya biçimi uyumsuz.";
+const SCHEMA_ERROR: &str = "Not veritabanının şema sürümü desteklenmiyor. Veriler değiştirilmedi.";
+const CURRENT_SCHEMA_VERSION: i64 = 1;
 pub struct Notes(Connection);
 impl Notes {
+    fn version(db: &Connection) -> Result<i64> {
+        let version = db
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .map_err(|_| BAD)?;
+        if !(0..=CURRENT_SCHEMA_VERSION).contains(&version) {
+            return Err(SCHEMA_ERROR);
+        }
+        Ok(version)
+    }
     fn validate(db: &Connection) -> Result<()> {
         let other:i64=db.query_row("SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND NOT(type='table' AND name IN ('notes','import_copies') AND sql NOT LIKE 'CREATE VIRTUAL%')",[],|r|r.get(0)).map_err(|_|BAD)?;
         if other != 0 {
@@ -31,6 +42,8 @@ impl Notes {
             .map_err(|_| BAD)?;
         db.execute_batch("PRAGMA trusted_schema=OFF")
             .map_err(|_| BAD)?;
+        // Version zero is the original unnumbered schema. Validate its shape below.
+        Self::version(&db)?;
         Self::validate(&db)?;
         Ok(Self(db))
     }
@@ -38,16 +51,24 @@ impl Notes {
         let db = Connection::open(path).map_err(|_| BAD)?;
         db.execute_batch("PRAGMA trusted_schema=OFF; BEGIN IMMEDIATE;")
             .map_err(|_| BAD)?;
+        let version = Self::version(&db)?;
         let count:i64=db.query_row("SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND NOT(type='table' AND name IN ('notes','import_copies'))",[],|r|r.get(0)).map_err(|_|BAD)?;
         if count != 0 {
             return Err(BAD);
         }
         db.execute_batch("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,content TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").map_err(|_|BAD)?;
         Self::validate(&db)?;
+        if version == 0 {
+            db.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)
+                .map_err(|_| BAD)?;
+        }
         db.execute_batch("COMMIT").map_err(|_| BAD)?;
         Ok(Self(db))
     }
     pub fn add(&self, s: &str) -> Result<i64> {
+        if Self::version(&self.0)? != CURRENT_SCHEMA_VERSION {
+            return Err(SCHEMA_ERROR);
+        }
         let s = s.trim();
         if s.is_empty() || s.chars().count() > 100000 {
             return Err("Not 1–100000 karakter olmalı.");
@@ -129,6 +150,35 @@ fn reject_other() {
         .execute_batch("CREATE TABLE x(a)")
         .unwrap();
     assert!(Notes::open(&p).is_err())
+}
+
+#[test]
+fn future_schema_is_never_opened_or_modified() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("future.db");
+    {
+        let db = Notes::open(&path).unwrap();
+        db.add("original").unwrap();
+        db.0.execute_batch("PRAGMA user_version=999").unwrap();
+    }
+    assert!(Notes::read_only(&path).is_err());
+    assert!(Notes::open(&path).is_err());
+    let db = Connection::open(&path).unwrap();
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        999
+    );
+    assert_eq!(
+        db.query_row("SELECT content FROM notes", [], |r| r.get::<_, String>(0))
+            .unwrap(),
+        "original"
+    );
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM notes", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
 }
 
 // Restore into a new verified SQLite database only. Never merge into a live database.

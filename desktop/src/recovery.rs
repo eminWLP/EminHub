@@ -3,8 +3,10 @@ use serde_json::{Value, json};
 use std::{
     fs,
     io::{Read, Write},
+    os::windows::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     ptr::{null, null_mut},
+    time::{SystemTime, UNIX_EPOCH},
 };
 use windows_sys::Win32::{
     Foundation::LocalFree,
@@ -13,6 +15,38 @@ use windows_sys::Win32::{
     },
 };
 const BAD: &str = "Bu Windows hesabıyla korunan veri okunamadı veya yazılamadı.";
+
+#[test]
+fn corrupt_recovery_survives_autosave_and_reset_backs_it_up() {
+    use sha2::{Digest, Sha256};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("studio-recovery.dat");
+    fs::write(&path, b"recoverable original, wrong account").unwrap();
+    let original = Sha256::digest(fs::read(&path).unwrap());
+    let mut vault = None;
+    assert!(handle(dir.path(), &json!({"cmd":"resume"}), &mut vault).is_err());
+    assert!(
+        handle(
+            dir.path(),
+            &json!({"cmd":"remember","dark":true}),
+            &mut vault
+        )
+        .is_err()
+    );
+    assert_eq!(Sha256::digest(fs::read(&path).unwrap()), original);
+    let backup = reset_after_confirmation(dir.path()).unwrap();
+    assert_eq!(Sha256::digest(fs::read(backup).unwrap()), original);
+    handle(
+        dir.path(),
+        &json!({"cmd":"remember","dark":true}),
+        &mut vault,
+    )
+    .unwrap();
+    assert_eq!(
+        handle(dir.path(), &json!({"cmd":"resume"}), &mut vault).unwrap()["dark"],
+        true
+    );
+}
 pub fn protect(data: &[u8], encrypt: bool) -> Result<Vec<u8>> {
     if data.is_empty() || data.len() > 128 * 1024 * 1024 {
         return Err(BAD);
@@ -56,23 +90,69 @@ pub fn protect(data: &[u8], encrypt: bool) -> Result<Vec<u8>> {
 pub fn home() -> Result<PathBuf> {
     Ok(PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or(BAD)?).join("EminHub"))
 }
+fn read_record(path: &Path) -> Result<Value> {
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .and_then(|f| f.take(1048577).read_to_end(&mut bytes))
+        .map_err(|_| BAD)?;
+    if bytes.len() > 1048576 {
+        return Err(BAD);
+    }
+    let data: Value = serde_json::from_slice(&protect(&bytes, false)?).map_err(|_| BAD)?;
+    if !data.is_object() || !data["draft"].is_string() {
+        return Err(BAD);
+    }
+    Ok(data)
+}
+fn write_lock(root: &Path) -> Result<fs::File> {
+    fs::create_dir_all(root).map_err(|_| BAD)?;
+    fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .share_mode(0)
+        .open(root.join("studio-recovery.lock"))
+        .map_err(|_| BAD)
+}
+fn reset_after_confirmation(root: &Path) -> Result<PathBuf> {
+    let _lock = write_lock(root)?;
+    let path = root.join("studio-recovery.dat");
+    if !path.try_exists().map_err(|_| BAD)? || read_record(&path).is_ok() {
+        return Err("Sıfırlanacak okunamayan kurtarma kaydı yok.");
+    }
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| BAD)?
+        .as_nanos();
+    let backup = root.join(format!(
+        "studio-recovery.dat.corrupt.{stamp}.{}",
+        std::process::id()
+    ));
+    if backup.try_exists().map_err(|_| BAD)? {
+        return Err(BAD);
+    }
+    fs::rename(path, &backup).map_err(|_| "Bozuk kayıt yedeklenemedi. Sıfırlama yapılmadı.")?;
+    Ok(backup)
+}
+pub fn confirm_reset(root: &Path) -> Result<()> {
+    let approval = rfd::MessageDialog::new()
+        .set_title("Kurtarma kaydını sıfırla")
+        .set_description("Okunamayan kayıt yedeklenip yeni bir oturum başlatılsın mı?")
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show();
+    if approval != rfd::MessageDialogResult::Yes {
+        return Err("Sıfırlama iptal edildi.");
+    }
+    reset_after_confirmation(root)?;
+    Ok(())
+}
 pub fn handle(root: &Path, v: &Value, vault: &mut Option<PathBuf>) -> Result<Value> {
     let path = root.join("studio-recovery.dat");
     if v["cmd"] == "resume" {
         if !path.try_exists().map_err(|_| BAD)? {
             return Ok(Value::Null);
         }
-        let mut bytes = Vec::new();
-        fs::File::open(path)
-            .and_then(|f| f.take(1048577).read_to_end(&mut bytes))
-            .map_err(|_| BAD)?;
-        if bytes.len() > 1048576 {
-            return Err(BAD);
-        }
-        let mut data: Value = serde_json::from_slice(&protect(&bytes, false)?).map_err(|_| BAD)?;
-        if !data.is_object() || !data["draft"].is_string() {
-            return Err(BAD);
-        }
+        let mut data = read_record(&path)?;
         if data["remember"] == true
             && let Some(name) = data["vault"].as_str()
         {
@@ -88,6 +168,10 @@ pub fn handle(root: &Path, v: &Value, vault: &mut Option<PathBuf>) -> Result<Val
     }
     if v["cmd"] != "remember" {
         return Err(BAD);
+    }
+    let _lock = write_lock(root)?;
+    if path.try_exists().map_err(|_| BAD)? {
+        read_record(&path).map_err(|_| "Kurtarma kaydı okunamadı. Özgün kayıt korundu.")?;
     }
     let enabled = v["enabled"] == true;
     let remember = v["remember"] == true;
@@ -112,7 +196,6 @@ pub fn handle(root: &Path, v: &Value, vault: &mut Option<PathBuf>) -> Result<Val
     }
     let data = json!({"enabled":enabled,"draft":draft,"remember":remember,"vault":if remember{vault.clone()}else{None},"dark":v["dark"]==true,"fast":v["fast"]==true,
         "draftScope":draft_scope,"rememberProject":remember_project,"project":if remember_project {v["project"].clone()} else {Value::Null}});
-    fs::create_dir_all(root).map_err(|_| BAD)?;
     let mut tmp = tempfile::NamedTempFile::new_in(root).map_err(|_| BAD)?;
     let bytes = protect(data.to_string().as_bytes(), true)?;
     tmp.write_all(&bytes)

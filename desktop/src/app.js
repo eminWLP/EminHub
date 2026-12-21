@@ -1,6 +1,11 @@
 'use strict';
 const state={studioBoard:null,current:null,job:null,online:false,busy:false,working:false,closingTicket:0,recoveryReady:false,closePending:false};
-const $=id=>document.getElementById(id), send=(cmd,data={})=>window.ipc.postMessage(JSON.stringify({cmd,...data}));
+const $=id=>document.getElementById(id);
+function send(cmd,data={}){
+ const number=n=>Number.isSafeInteger(n)&&n>=0?String(n):'', word=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,32}$/.test(s)?s:'';
+ const header=['EH1',word(cmd),number(data.id),number(data.ticket),word(data.action),number(data.job)].join('|');
+ window.ipc.postMessage(header+'\n'+JSON.stringify({cmd,...data}))
+}
 const paths={
 moon:'M20 14A9 9 0 0 1 10 4a9 9 0 1 0 10 10Z',sunlight:'M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
 plus:'M12 5v14M5 12h14',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
@@ -97,7 +102,13 @@ window.receive=v=>{
  if(v.error)note(v.error)
 };
 $('gpu').onclick=()=>{$('gpu').disabled=true;send('hardware')};
+$('resetRecovery').onclick=()=>send('remember',{resetRecovery:true});
 function restoreSession(v){
+ if(v.resetRecovery){
+  if(v.error){$('prefState').textContent=v.error;note(v.error);return}
+  state.recoveryReady=true;$('resetRecovery').hidden=true;$('prefState').textContent='Önceki kayıt yedeklendi. Yeni oturum başlatıldı.';
+  remember();return
+ }
  if(v.cmd==='remember'&&v.ticket){
   if(!v.error)confirmedTicket=v.ticket;
   if(v.ticket===state.closingTicket){
@@ -109,7 +120,9 @@ function restoreSession(v){
    $('archiveBeforeExit').disabled=!!state.job||!chats.some(c=>c.messages.length||c.draft);
   }
  }
- state.recoveryReady=true;
+ if(v.cmd==='resume'){
+  state.recoveryReady=!v.error;$('resetRecovery').hidden=!v.error;
+ }
  $('prefState').textContent=v.error||'';
  if(v.error){note(v.error);return}
  if(v.cmd==='resume'&&v.value){

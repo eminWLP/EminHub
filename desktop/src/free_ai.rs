@@ -1,4 +1,5 @@
 //! Only one HTTPS destination, no redirects, no retries or paid models.
+mod preview;
 use eminhub_desktop::Result;
 use serde_json::{Value, json};
 use std::{
@@ -69,31 +70,8 @@ impl Drop for Handle {
 }
 pub fn send(cmd: &Value) -> Result<String> {
     let (key, body) = prepare(cmd)?;
-    let count = body["messages"][0]["content"]
-        .as_str()
-        .ok_or(BAD)?
-        .encode_utf16()
-        .count();
     let text = body["messages"][0]["content"].as_str().ok_or(BAD)?;
-    let chars: Vec<char> = text.chars().collect();
-    let pages = chars.len().div_ceil(600);
-    for (index, page) in chars.chunks(600).enumerate() {
-        let preview: String = page.iter().collect();
-        let answer = rfd::MessageDialog::new()
-            .set_title(format!("Gönderilecek metin · {}/{}", index + 1, pages))
-            .set_description(format!("OpenRouter önizlemesi\n\n{preview}"))
-            .set_buttons(rfd::MessageButtons::OkCancel)
-            .show();
-        if answer != rfd::MessageDialogResult::Ok {
-            return Err("Gönderim iptal edildi.");
-        }
-    }
-    let approval = rfd::MessageDialog::new()
-        .set_title("EminHub · Tek seferlik dış gönderim")
-        .set_description(format!("İncelediğin {count} UTF-16 birimi OpenRouter ve seçtiği modele iletilecek. Sağlayıcı verileri saklayabilir. Gönderilsin mi?"))
-        .set_buttons(rfd::MessageButtons::YesNo)
-        .show();
-    if approval != rfd::MessageDialogResult::Yes {
+    if !preview::show(text)? {
         return Err("Gönderim iptal edildi.");
     }
     let payload = body.to_string();

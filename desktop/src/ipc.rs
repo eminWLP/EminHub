@@ -31,7 +31,9 @@ impl WorkerPool {
                         // Release the receiver lock before executing the job.
                         let job = receiver.lock().ok().and_then(|rx| rx.recv().ok());
                         let Some(job) = job else { break };
-                        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+                        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).is_err() {
+                            eprintln!("IPC işçisi beklenmeyen bir hatayla karşılaştı.");
+                        }
                     }
                 })?;
         }
@@ -63,7 +65,19 @@ where
     F: Fn(Value) + Send + Clone + 'static,
 {
     let fallback = emit.clone();
-    if pool.sender.try_send(Box::new(move || work(emit))).is_err() {
+    let mut panicked = failure.clone();
+    panicked["error"] = json!("İş beklenmeyen bir hatayla durdu. Yeniden dene.");
+    panicked["message"] = panicked["error"].clone();
+    let on_panic = emit.clone();
+    if pool
+        .sender
+        .try_send(Box::new(move || {
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(emit))).is_err() {
+                on_panic(panicked);
+            }
+        }))
+        .is_err()
+    {
         fallback(failure);
         false
     } else {
@@ -71,7 +85,7 @@ where
     }
 }
 
-fn busy_reply(cmd: &Value) -> Value {
+pub(crate) fn busy_reply(cmd: &Value) -> Value {
     let kind = match cmd["cmd"].as_str().unwrap_or_default() {
         "send" => "done",
         "researchTask" => "researchTask",
@@ -81,9 +95,10 @@ fn busy_reply(cmd: &Value) -> Value {
         "tool" => "tool",
         "models" | "start" => "models",
         "hardware" => "hardware",
+        "remember" | "resume" => "recovery",
         _ => "error",
     };
-    json!({"type":kind,"error":"İş kuyruğu dolu. Biraz sonra yeniden dene.",
+    json!({"type":kind,"cmd":cmd["cmd"],"ticket":cmd["ticket"],"error":"İş kuyruğu dolu. Biraz sonra yeniden dene.",
         "id":cmd["id"],"action":cmd["action"],"job":cmd["job"],"name":cmd["name"],
         "ok":false,"message":"İş kuyruğu dolu. Biraz sonra yeniden dene."})
 }
@@ -125,6 +140,10 @@ pub(crate) fn spawn_recovery(
     thread::spawn(move || {
         for mut command in recovery_rx {
             let result = recovery::home().and_then(|root| {
+                if command["cmd"] == "remember" && command["resetRecovery"] == true {
+                    recovery::confirm_reset(&root)?;
+                    return Ok(Value::Null);
+                }
                 let mut locked = tools.lock().map_err(|_| "Kasa kilitli.")?;
                 if command["cmd"] == "remember" {
                     command["project"] = if command["rememberProject"] == true {
@@ -150,6 +169,7 @@ pub(crate) fn spawn_recovery(
                 Err(error) => json!({"type":"recovery","error":error,"cmd":command["cmd"]}),
             };
             value["ticket"] = command["ticket"].clone();
+            value["resetRecovery"] = command["resetRecovery"].clone();
             let _ = reply.send_event(Ui::Reply(value));
         }
     });
@@ -284,8 +304,14 @@ fn handle_cloud(state: &IpcState, cmd: Value, emit: impl Fn(Value) + Send + Clon
     }
     let busy = state.cloud_busy.clone();
     if !enqueue(&state.workers.long, emit, busy_reply(&cmd), move |emit| {
+        struct ClearBusy(Arc<AtomicBool>);
+        impl Drop for ClearBusy {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::Release);
+            }
+        }
+        let _clear_busy = ClearBusy(busy);
         let answer = free_ai::send(&cmd);
-        busy.store(false, Ordering::Release);
         emit(match answer {
             Ok(text) => json!({"type":"freeAI","value":text}),
             Err(error) => json!({"type":"freeAI","error":error}),
@@ -647,5 +673,36 @@ mod tests {
         assert!(!accepted);
         assert_eq!(reply_rx.recv().unwrap()["type"], "busy");
         release_tx.send(()).unwrap();
+    }
+
+    #[test]
+    fn panic_replies_with_job_id_and_worker_continues() {
+        let pool = WorkerPool::new("test-panic", 1, 2).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let first = tx.clone();
+        assert!(enqueue(
+            &pool,
+            move |v| {
+                let _ = first.send(v);
+            },
+            busy_reply(&json!({"cmd":"send","id":42})),
+            |_| panic!("test job")
+        ));
+        assert!(enqueue(
+            &pool,
+            move |v| {
+                let _ = tx.send(v);
+            },
+            json!({"type":"busy"}),
+            |emit| emit(json!({"type":"next"}))
+        ));
+        let reply = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+        assert_eq!(reply["type"], "done");
+        assert_eq!(reply["id"], 42);
+        assert!(reply["error"].is_string());
+        assert_eq!(
+            rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap()["type"],
+            "next"
+        );
     }
 }

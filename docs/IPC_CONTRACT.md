@@ -6,10 +6,10 @@ Rust işleyiciler aksi belirtilmedikçe `desktop/src/ipc.rs`, JS çağırıcıla
 
 | `cmd` | Amaç | Rust işleyici | JS çağırıcı | Doğrulayan test | Boyut/onay kuralı |
 |---|---|---|---|---|---|
-| `freeAI` | OpenRouter’a tek gönderim | `free_ai::send` | `bridge.js` | `one_approved_free_request_only` | Yerel metin önizlemesi ve onay, 12.000 UTF-16 birimi |
+| `freeAI` | OpenRouter’a tek gönderim | `free_ai::send` | `bridge.js` | `one_approved_free_request_only`, `long_preview_fits_scrolls_to_last_line_and_cancels` | Kaydırılabilir yerel önizleme ve gönderim onayı, 12.000 UTF-16 birimi |
 | `board` | Proje defteri ve taslak | `handle_board` | `board.js`, `tasks.js` | `reopen_history_conflict_and_isolation` | 1 MiB; eyleme göre kayıt doğrulaması |
 | `resume` | Yerel oturumu aç | `recovery::handle` | `main.rs` başlangıç betiği | `opt_in_and_clear` | 1 MiB; test modunda kapalı |
-| `remember` | Oturumu isteğe bağlı kaydet | `recovery::handle` | `chat.js` | `opt_in_and_clear` | 1 MiB; test modunda kapalı |
+| `remember` | Oturumu isteğe bağlı kaydet, okunamayan kaydı yerel onayla sıfırla | `recovery::handle`, `recovery::confirm_reset` | `chat.js`, `app.js` | `opt_in_and_clear`, `corrupt_recovery_survives_autosave_and_reset_backs_it_up` | 1 MiB; bozuk kayıt korunur, sıfırlama yerel onaylıdır; test modunda kapalı |
 | `taskFixture` | Test çalışma alanı | `handle_fixture` | `check.js` | WebView `--self-test` | 1 MiB; test ve görevler etkin |
 | `taskPause` | Araştırmayı duraklat | `dispatch` | `research_task.js` | `cancellation_limits_and_no_text_in_storage` (ilgili görev mantığı) | 1 MiB; aktif kimlik eşleşmeli |
 | `taskCancel` | Araştırmayı iptal et | `dispatch` | `research_task.js` | `cancellation_limits_and_no_text_in_storage` | 1 MiB; aktif kimlik eşleşmeli |
