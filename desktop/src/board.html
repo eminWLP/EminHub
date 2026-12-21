@@ -1,0 +1,85 @@
+<section id="board" aria-label="Proje merkezi">
+ <div class="bRail">
+  <div class="brand"><b>E</b>EminHub</div>
+  <button id="bNew" class="primary">＋ Yeni proje</button>
+  <div class="bNav">
+   <button id="bToday"><i data-icon="panel"></i>Bugün</button><button id="bTasks"><i data-icon="text"></i>Görevler</button>
+   <button id="bVault"><i data-icon="folder"></i>İkinci beyin</button><button id="bFiles"><i data-icon="search"></i>Dosyalarda ara</button>
+  </div>
+  <div class="bLine"><strong>Projeler</strong><button id="bRefresh" title="Diskten yenile">Yenile</button></div>
+  <input id="bQuery" type="search" placeholder="Projelerde ara" aria-label="Projelerde ara">
+  <div id="bProjects"></div>
+  <div class="bNav"><button id="bChat"><i data-icon="chat"></i>Yerel sohbet ↗</button><button id="bBook"><i data-icon="save"></i>Defter yedekleri</button><button id="bSettings"><i data-icon="gear"></i>Ayarlar</button></div>
+ </div>
+ <div class="bScroll">
+  <div class="bWrap">
+   <div class="bLine"><span id="bDate"></span><div class="bLine"><span class="bLocal">● &nbsp; Yerel defter</span><button id="bTheme">Temayı değiştir</button></div></div>
+   <div class="bLine"><label><input type="checkbox" id="bRecover" disabled> Son proje taslağını kurtar · Özel notlar dahil</label><small id="bProtection" role="status"></small></div>
+   <div id="bStatus" role="status"></div>
+   <div id="bHome" hidden>
+    <h1 id="bHello"></h1>
+    <div id="bHero">
+     <svg id="bLandscape" viewBox="0 0 540 148" aria-hidden="true"></svg>
+     <strong id="bLead"></strong><h2 id="bFocus"></h2>
+     <p id="bSummary"></p>
+     <button type="button" class="primary" id="bContinue"></button>
+    </div>
+    <div id="bOverview"></div>
+   </div>
+   <div id="bTaskList" hidden><h1>Görevler</h1><p>Kaydedilmiş projelerdeki adımlar ve görevler</p>
+    <div id="bFilters"></div><div id="bSteps"></div></div>
+   <form id="bForm" hidden>
+    <fieldset id="bFields" disabled>
+     <div class="bLine"><span id="bVersion"></span><button id="bHistory" type="button">Sürüm geçmişi</button></div>
+     <input id="bTitle" required maxlength="100" placeholder="Projeye bir ad ver" aria-label="Proje adı">
+     <label>Hedef<textarea id="bGoal" rows="2" maxlength="1000" placeholder="Bu projede neyi başarmak istiyorsun?"></textarea></label>
+     <div class="bPair">
+      <label>Son doğrulanmış sonuç<textarea id="bResult" rows="3" maxlength="3000" placeholder="Neyi denedin, ne oldu?"></textarea></label>
+      <label>Kaynak veya test kanıtı<textarea id="bSource" rows="3" maxlength="1500" placeholder="Dosya, satır veya test sonucu"></textarea></label>
+     </div>
+     <label>Sıradaki adım<textarea id="bNext" rows="2" maxlength="1000" placeholder="Yeniden açtığında buradan devam edeceksin."></textarea></label>
+     <details id="bWork"><summary id="bProgress">Görevler</summary>
+      <div id="bWorkRows"></div>
+      <div class="bLine"><input id="bTaskName" maxlength="180" aria-label="Yeni görev" placeholder="Yeni görev adı"><button type="button" id="bAddTask">＋ Ekle</button></div>
+     </details>
+     <details id="bPrivate"><summary>Özel notlar · Devir metnine girmez</summary><textarea id="bNotes" rows="4" maxlength="5000" aria-label="Özel notlar"></textarea></details>
+     <div class="bLine bActions"><button id="bSave" type="submit" class="primary">Projeyi kaydet</button><button type="button" id="bTransfer">AI için devir hazırla →</button></div>
+     <div class="bLine"><button type="button" id="bBackup">Proje yedeği oluştur</button><button type="button" id="bRestore">Yedekten yeni proje</button></div>
+     <p>Bu Windows hesabında düz metin · %LOCALAPPDATA%\EminHub\StudioProjects</p>
+    </fieldset>
+   </form>
+  </div>
+ </div>
+</section>
+<dialog id="bDialog" aria-labelledby="bHeading">
+ <div class="bLine"><h2 id="bHeading"></h2><button id="bClose">Kapat</button></div>
+ <div id="bVersions"></div>
+ <div id="bBridge">
+  <p>Paylaşmak istediğin alanları seç. Elle aktarımda ağ kullanılmaz. Kopyaladığın metin pano geçmişinde kalabilir.</p>
+  <label>Görev türü
+   <select id="bRecipe">
+    <option value="Bu proje için tek bir sonraki adım ve doğrulama yöntemi öner.">Projeye devam et</option>
+    <option value="Hata raporu hazırla. Beklenen ve gözlenen sonucu ayır. Tekrar üretme adımı ve test öner.">Hata raporu hazırla</option>
+    <option value="Seçenekleri aynı ölçütlerle karşılaştır. Her biri için maliyeti, riski ve dayanağı belirt.">Kararları karşılaştır</option>
+   </select></label>
+  <div class="bLine"><button id="bSuggest">İlgili alanları seç</button><button id="bReset">Seçimi kaldır</button></div>
+  <div id="bChoices"></div>
+  <label>Paylaşılacak metin<textarea id="bPreview" rows="8" readonly></textarea></label>
+  <div class="bLine"><button id="bCopy" class="primary">Metni kopyala</button><span id="bCount" role="status"></span></div>
+  <details id="bCloud">
+   <summary>OpenRouter ile gönder · İsteğe bağlı</summary>
+   <p>Yalnız openrouter/free. Modeli OpenRouter seçer. İçerik farklı sağlayıcılara gidebilir. Özel bilgileri çıkar. Ücretsiz kota bilinmiyor. Otomatik tekrar yok.</p>
+   <label>OpenRouter anahtarın · Her istek için yeniden gir
+    <input type="password" id="bToken" maxlength="256" autocomplete="off" spellcheck="false" placeholder="sk-or-…">
+   </label>
+   <p id="bMeter">Bu oturumda 0 yanıt</p>
+   <button id="bSendAI" class="primary" disabled>Gönderimi onayla…</button>
+  </details>
+  <p id="bNetwork" role="status"></p>
+  <label>AI yanıtı · Doğrulanmadı<textarea id="bAnswer" rows="4" maxlength="16000" placeholder="Yanıtı yapıştır. Sonraki adım olarak kullanacağın kısmı seç."></textarea></label>
+  <p id="bCitations" role="status"></p>
+  <button id="bQueue">Seçimi yeni görev olarak ekle</button>
+  <button id="bApply">Seçimi sıradaki adım olarak düzenle</button>
+  <p id="bHelp" role="status"></p>
+ </div>
+</dialog>

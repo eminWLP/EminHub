@@ -58,3 +58,17 @@ Henüz bir sürüm veya uzak depo doğrulaması değildir.
   Kesintisiz 7.200 saniye hedefi açık.
 - 10.000 sentetik dosyada sıralı arama 44,94 saniye sürdü.
   Windows paketinin özetleri ve yalıtılmış ölçüm komutları doğrulandı.
+
+## 17 Aralık 2026, seçmeli geri yükleme
+
+- CLI üzerinde checkpoint restore ve checkpoint recover artık --select ile
+  dosya seçimini destekliyor. Elle incelenecek kayıtlar seçime dahil edilmiyor.
+- 215 testten 213 geçti. Windows erişim izinleri nedeniyle hardlink ve
+  junction testleri atlandı. Kayıt dist/test-selection-0148.log içinde.
+- dist/recovery-selected-0149.jsonl içinde 20,11 saniyede 80 döngü tamamlandı.
+  27 eski yazma reddedildi. 53 geri yüklemede üçüncü dosyadaki değişiklik korundu.
+- Windows paketi sürüm ve sağlama toplamı kontrolünden geçti.
+  dist/eminhub-windows-selected-0149.zip
+  SHA-256 515b569afbdc0a4500f558d2475e320f8c557919156327d0ef8e5258114d1e73
+- Önceki 0123 ve 0127 günlüklerinde bitiş kaydı yok. Kesintisiz 7200 saniye
+  çalışma alanı testi ve 600 saniye seçmeli kurtarma doğrulaması açık.

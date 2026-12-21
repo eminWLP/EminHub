@@ -9,7 +9,7 @@ class FakeProvider:
         return ["local"]
 
     def chat(self, model, messages):
-        return "Hello"
+        return "Blue."
 
     def chat_stream(self, model, messages, callback):
         callback("Hello")
@@ -34,3 +34,25 @@ class SmokeTests(unittest.TestCase):
         report = live_smoke(FakeProvider(), "missing")
         self.assertFalse(report["ok"])
         self.assertEqual(len(report["checks"]), 1)
+
+    def test_false_positive_responses_are_rejected(self):
+        class Incorrect(FakeProvider):
+            def structured_chat(self, model, messages, schema):
+                return '{"steps":[]}' if "steps" in schema["properties"] else '{"ready":false}'
+
+            def embed(self, model, texts):
+                return []
+
+        report = live_smoke(Incorrect(), "local", "embed")
+        failures = {item["name"] for item in report["checks"] if not item["ok"]}
+        self.assertFalse(report["ok"])
+        self.assertEqual(failures, {"structured", "research_and_workspace", "embedding"})
+
+    def test_correct_evidence_with_wrong_answer_fails(self):
+        class WrongColor(FakeProvider):
+            def chat(self, model, messages):
+                return "Green"
+
+        report = live_smoke(WrongColor(), "local")
+        self.assertFalse(report["ok"])
+        self.assertIn("color", report["checks"][-1]["error"])

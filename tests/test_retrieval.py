@@ -7,6 +7,33 @@ from eminhub.retrieval import rank_notes
 
 
 class RetrievalTests(unittest.TestCase):
+    def test_ranking_probe_validates_order_and_limits(self):
+        import tracemalloc
+        from unittest.mock import patch
+        from scripts.benchmark_workspace import measure_ranking
+        for value in (4, 10001, True):
+            with self.assertRaises(ValueError):
+                measure_ranking(value)
+        if tracemalloc.is_tracing():
+            with self.assertRaises(RuntimeError):
+                measure_ranking(5)
+            return
+        result = measure_ranking(5)
+        self.assertGreater(result["peak_python_bytes"], 0)
+        self.assertEqual(result["top_ids"], [4, 3, 2, 1, 0])
+        with patch("scripts.benchmark_workspace.rank_notes", return_value=[]):
+            with self.assertRaisesRegex(ValueError, "order"):
+                measure_ranking(5)
+        self.assertFalse(tracemalloc.is_tracing())
+
+    def test_full_corpus_length_and_term_order(self):
+        notes = [{"id": 1, "content": "x"}, {"id": 2, "content": "x x y y y y"}]
+        self.assertEqual(rank_notes("x", iter(notes))[0]["id"], 1)
+        notes.append({"id": 3, "content": "unrelated " * 100})
+        self.assertEqual(rank_notes("x", iter(notes))[0]["id"], 2)
+        tied = [{"id": 1, "content": "a b c"}, {"id": 2, "content": "c b a"}]
+        self.assertEqual(rank_notes("b c a", tied), tied[::-1])
+
     def test_ranks_multiple_terms_and_ignores_unrelated_notes(self):
         with tempfile.TemporaryDirectory() as folder:
             store = Memory(Path(folder) / "notes.sqlite3")

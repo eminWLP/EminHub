@@ -1,5 +1,16 @@
 # Retrieval benchmark
 
+Run `python scripts/benchmark_workspace.py --ranking 1500` with `src` on
+PYTHONPATH for a reproducible BM25 allocation probe. The fixture uses
+161 words per document and checks the five winning IDs for equal scores.
+The peak covers traced Python allocations during ranking only. It excludes
+input preparation, file scanning, the desktop application and model memory.
+
+Check `incomplete_lexical_scans` before interpreting scores. Each case
+includes scan counts and limits. A top-k cutoff alone is expected, while
+skipped files or candidate, input byte or entry limits can affect recall.
+This counter covers the lexical component of both modes.
+
 The separate `cases-validation-v2.json` and `validation_workspace` contain
 50 answerable and 10 unanswerable synthetic queries. Keep them out of tuning.
 The split checker detects normalized duplicates and flags high token overlap

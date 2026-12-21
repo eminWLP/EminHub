@@ -7,7 +7,7 @@ import sys
 from .ollama import Ollama
 from .chat import Chat, validate_context
 from .workspace import Workspace, display_diff
-from .knowledge import search, ranked_search, list_files
+from .knowledge import search, search_status, list_files
 from .memory import Memory
 from .routing import Router
 from .assistant import ResearchAssistant, evidence_summary
@@ -17,9 +17,28 @@ from .context import compact_notes, with_relevant_notes, file_context
 from .searx import Searx
 from .profile import apply_profile, configure_profile, default_profile
 from .batch import propose_batch, apply_batch, select_changes
-from .hybrid import hybrid_search
+from .hybrid import hybrid_status
 from .evaluate import evaluate
 from .checkpoint import create_checkpoint, restore_proposals, review_journal, pending_journals
+
+def _review_batch(workspace, proposals, args, label="Applied:"):
+    for number, proposal in enumerate(proposals, 1):
+        print(f"[{number}] {json.dumps(proposal.relative)}")
+        print(display_diff(proposal.diff or ("No changes: " + proposal.relative)))
+    if args.dry_run or not any(p.diff for p in proposals):
+        return
+    if args.select:
+        selection = input("File numbers (e.g. 1,3) or Enter to cancel: ").strip()
+        if not selection:
+            print("Cancelled")
+            return
+        proposals = select_changes(proposals, selection)
+    print("Selected:", json.dumps([p.relative for p in proposals if p.diff]))
+    if input("Apply selected changes? Type APPLY: ").strip() != "APPLY":
+        print("Cancelled")
+        return
+    print(label, json.dumps(apply_batch(workspace, proposals, approved=True)))
+
 
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "clone":
@@ -56,6 +75,9 @@ def main():
     for name in ("chat", "gui"):
         commands.add_parser(name).add_argument("--model")
         commands.choices[name].add_argument("--profile", help="Load local startup settings from JSON")
+    for command in (smoke, commands.choices["chat"], commands.choices["gui"]):
+        command.add_argument("--think", action=argparse.BooleanOptionalAction, default=None,
+                             help="Request thinking on or off for this launch (model default if omitted)")
     commands.choices["chat"].add_argument("--root", help="Workspace for /attach and /find")
     commands.choices["chat"].add_argument("--memory-db", help="Enable local note commands")
     commands.choices["chat"].add_argument("--auto-memory", action="store_true", help="Attach relevant notes to each message")
@@ -98,6 +120,7 @@ def main():
     hybrid.add_argument("--database", required=True)
     hybrid.add_argument("--model", required=True)
     hybrid.add_argument("--limit", type=int, default=10)
+    hybrid.add_argument("--status", action="store_true", help="Include lexical coverage and merge counts")
     hybrid.add_argument("query")
     evaluation = commands.add_parser("evaluate", help="Measure workspace retrieval quality")
     evaluation.add_argument("--root", required=True)
@@ -108,11 +131,20 @@ def main():
     evaluation.add_argument("--compare", action="store_true", help="Compare text and hybrid retrieval")
     mcp = commands.add_parser("mcp")
     mcp.add_argument("--root", required=True)
+    symbols = commands.add_parser("symbols", help="Locate Python definitions, imports and candidate calls")
+    symbols.add_argument("--root", required=True)
+    symbols.add_argument("symbol")
+    symbols.add_argument("--limit", type=int, default=50)
+    document = commands.add_parser("document-read", help="Extract selected DOCX or PDF locally")
+    document.add_argument("--root", required=True)
+    document.add_argument("path")
+    document.add_argument("--query", help="Search selected document and show up to 20 passages")
     find = commands.add_parser("search")
     find.add_argument("--root", required=True)
     find.add_argument("query")
     find.add_argument("--limit", type=int, default=20)
     find.add_argument("--ranked", action="store_true", help="Rank lines by query terms")
+    find.add_argument("--status", action="store_true", help="Include scan limits and skipped counts")
     files = commands.add_parser("files", help="List eligible workspace files")
     files.add_argument("--root", required=True)
     files.add_argument("--limit", type=int, default=100)
@@ -154,7 +186,6 @@ def main():
     batch.add_argument("--model", required=True)
     batch.add_argument("--paths", nargs="+", required=True)
     batch.add_argument("--dry-run", action="store_true")
-    batch.add_argument("--select", action="store_true", help="Choose file numbers after reviewing the diffs")
     batch.add_argument("instruction")
     checkpoint = commands.add_parser("checkpoint", help="Create or review a local workspace backup")
     checkpoint_actions = checkpoint.add_subparsers(dest="action", required=True)
@@ -168,10 +199,14 @@ def main():
     restore.add_argument("--dry-run", action="store_true")
     pending = checkpoint_actions.add_parser("pending")
     pending.add_argument("--root", required=True)
+    pending.add_argument("--summary", action="store_true",
+                         help="Count restorable, unchanged and manual files without showing contents")
     recover = checkpoint_actions.add_parser("recover")
     recover.add_argument("--root", required=True)
     recover.add_argument("source")
     recover.add_argument("--dry-run", action="store_true")
+    for command in (batch, restore, recover):
+        command.add_argument("--select", action="store_true", help="Choose file numbers after reviewing the diffs")
     memory = commands.add_parser("memory")
     memory.add_argument("--database", required=True, help="Local SQLite file")
     actions = memory.add_subparsers(dest="action", required=True)
@@ -241,26 +276,13 @@ def main():
                 print("Created:", create_checkpoint(workspace, args.paths, args.output))
                 return
             if args.action == "pending":
-                print(json.dumps(pending_journals(workspace), ensure_ascii=False, indent=2))
+                print(json.dumps(pending_journals(workspace, summary=args.summary), indent=2))
                 return
             if args.action == "recover":
                 proposals, manual = review_journal(workspace, args.source)
                 print("Manual review required:", json.dumps(manual, ensure_ascii=False))
-                for proposal in proposals:
-                    print(display_diff(proposal.diff))
-                if proposals and not args.dry_run and input("Apply displayed recovery? Type APPLY: ").strip() == "APPLY":
-                    print("Restored:", json.dumps(apply_batch(workspace, proposals, approved=True)))
-                return
-            proposals = restore_proposals(workspace, args.source)
-            for proposal in proposals:
-                print(display_diff(proposal.diff or ("No changes: " + proposal.relative)))
-            if args.dry_run or not any(p.diff for p in proposals):
-                return
-            if input("Apply displayed restore? Type APPLY: ").strip() == "APPLY":
-                print("Applied:", json.dumps(apply_batch(workspace, proposals, approved=True)))
-            else:
-                print("Cancelled")
-            return
+                return _review_batch(workspace, proposals, args, "Restored:")
+            return _review_batch(workspace, restore_proposals(workspace, args.source), args)
         if args.command == "backup":
             import zipfile
             from .backup import create_backup, restore_backup, inspect_backup
@@ -317,9 +339,17 @@ def main():
             from .mcp_server import serve
             serve(args.root)
             return
+        if args.command == "symbols":
+            from .symbols import lookup
+            print(json.dumps(lookup(Workspace(args.root), args.symbol, args.limit)))
+            return
+        if args.command == "document-read":
+            from .documents import read_document
+            print(json.dumps(read_document(Workspace(args.root), args.path, args.query), ensure_ascii=True))
+            return
         if args.command == "search":
-            search_function = ranked_search if args.ranked else search
-            print(json.dumps(search_function(Workspace(args.root), args.query, args.limit), ensure_ascii=False, indent=2))
+            result = search_status(Workspace(args.root), args.query, args.limit, ranked=args.ranked)
+            print(json.dumps(result if args.status else result["rows"], ensure_ascii=False, indent=2))
             return
         if args.command == "files":
             print(json.dumps(list_files(Workspace(args.root), args.limit), ensure_ascii=False, indent=2))
@@ -347,7 +377,8 @@ def main():
             workspace.apply(proposal, approved=True)
             print("Applied:", proposal.relative)
             return
-        provider = Ollama(args.ollama_url)
+        options = {} if getattr(args, "think", None) is None else {"think": args.think}
+        provider = Ollama(args.ollama_url, **options)
         if args.command == "smoke":
             from .smoke import live_smoke
             report = live_smoke(provider, args.model, args.embedding_model)
@@ -378,29 +409,13 @@ def main():
         if args.command == "hybrid":
             workspace = Workspace(args.root)
             index = SemanticIndex(workspace, args.database, provider, args.model, create=False)
-            print(json.dumps(hybrid_search(workspace, index, args.query, args.limit),
-                             ensure_ascii=False, indent=2))
+            result = hybrid_status(workspace, index, args.query, args.limit)
+            print(json.dumps(result if args.status else result["rows"], ensure_ascii=False, indent=2))
             return
         if args.command == "suggest-batch":
             workspace = Workspace(args.root)
             proposals = propose_batch(workspace, provider, args.model, args.paths, args.instruction)
-            for number, proposal in enumerate(proposals, 1):
-                print(f"[{number}] {json.dumps(proposal.relative)}")
-                print(display_diff(proposal.diff or ("No changes: " + proposal.relative)))
-            if args.dry_run or not any(p.diff for p in proposals):
-                return
-            if args.select:
-                selection = input("File numbers (e.g. 1,3) or Enter to cancel: ").strip()
-                if not selection:
-                    print("Cancelled")
-                    return
-                proposals = select_changes(proposals, selection)
-            print("Selected:", json.dumps([p.relative for p in proposals if p.diff]))
-            if input("Apply selected changes? Type APPLY: ").strip() != "APPLY":
-                print("Cancelled")
-                return
-            print("Applied:", json.dumps(apply_batch(workspace, proposals, approved=True)))
-            return
+            return _review_batch(workspace, proposals, args)
         if args.command == "suggest":
             workspace = Workspace(args.root)
             proposal = suggest(workspace, provider, args.model, args.path, args.instruction)

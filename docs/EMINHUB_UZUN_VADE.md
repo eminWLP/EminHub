@@ -1,4 +1,9 @@
-# EminHub | Teknik denetim ve 12 aylık geliştirme planı
+# EminHub | Teknik denetim ve uzun vadeli geliştirme
+
+[Sürekli geliştirme planı](STUDIO_PLAN.md) güncel öncelikleri belirler.
+Buradaki ay aralıkları ilk tahminleri gösterir. Her değerlendirmede sonraki
+dönem yeniden planlanır. On ikinci aydan sonra da bakım, araştırma ve yeni
+özellik geliştirme aynı döngüyle sürer.
 
 16 Aralık 2026 · Windows · Python 3.12 · Yerel çalışma ağacı
 

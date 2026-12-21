@@ -6,7 +6,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 from .workspace import Workspace, display_diff
 from .suggest import suggest
 from .batch import propose_batch, apply_batch
-from .knowledge import list_files, ranked_search
+from .knowledge import scan_files, search_status
 from .checkpoint import create_checkpoint, restore_proposals
 from .gui import text_view, set_view_text
 from .text_format import editor_text, restore_format
@@ -62,8 +62,19 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
         browser.title(tr("Browse files"))
         query = ttk.Entry(browser)
         query.pack(fill="x")
-        results = tk.Listbox(browser, width=85, height=20, exportselection=False)
-        results.pack(fill="both", expand=True)
+        notice = ttk.Label(browser)
+        notice.pack(fill="x")
+        panel = ttk.Frame(browser)
+        panel.pack(fill="both", expand=True)
+        panel.columnconfigure(0, weight=1)
+        panel.rowconfigure(0, weight=1)
+        results = tk.Listbox(panel, width=85, height=20, exportselection=False)
+        vertical = ttk.Scrollbar(panel, command=results.yview)
+        horizontal = ttk.Scrollbar(panel, orient="horizontal", command=results.xview)
+        results.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
+        results.grid(row=0, column=0, sticky="nsew")
+        vertical.grid(row=0, column=1, sticky="ns")
+        horizontal.grid(row=1, column=0, sticky="ew")
         rows = []
         generation = 0
 
@@ -71,9 +82,12 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
             if not browser.winfo_exists() or request != generation:
                 return
             if error:
+                notice.configure(text=tr("Read failed"))
                 messagebox.showerror(tr("Read failed"), error, parent=browser)
                 return
-            rows[:] = found
+            rows[:], limited = found
+            notice.configure(text=tr("Results may be incomplete") if limited else
+                             ("" if rows else tr("No results")))
             results.delete(0, "end")
             for row in rows:
                 suffix = "  (" + str(row["line"]) + ")" if "line" in row else ""
@@ -84,7 +98,16 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
             generation += 1
             request = generation
             value = query.get().strip()
-            work = (lambda: ranked_search(workspace, value, 20)) if value else (lambda: list_files(workspace))
+            rows.clear()
+            results.delete(0, "end")
+            notice.configure(text=tr("Searching files"))
+
+            def work():
+                if not value:
+                    return scan_files(workspace)
+                report = search_status(workspace, value, ranked=True)
+                return report["rows"], report["limited"]
+
             if background:
                 background(work, lambda found, error: show(found, error, request))
             else:
@@ -101,9 +124,23 @@ def workspace_dialog(provider=None, model=None, background=None, tr=lambda text:
             browser.destroy()
             load(row["path"], row.get("line"))
 
+        def focus_results(event):
+            if rows:
+                results.focus_set()
+                results.selection_clear(0, "end")
+                results.selection_set(0)
+                results.activate(0)
+                results.see(0)
+            return "break"
+
         ttk.Button(browser, text=tr("Search files"), command=search_files).pack(side="left")
         ttk.Button(browser, text=tr("Open selected"), command=select_file).pack(side="left")
         query.bind("<Return>", lambda event: search_files())
+        query.bind("<Down>", focus_results)
+        results.bind("<Return>", select_file)
+        browser.bind("<Escape>", lambda event: browser.destroy())
+        browser.bind("<Control-f>", lambda event: query.focus_set())
+        query.focus_set()
         results.bind("<Double-Button-1>", select_file)
         search_files()
     def show_preview(proposal):

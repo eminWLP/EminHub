@@ -6,9 +6,7 @@ __pycache__/
 .venv-release-check/
 .uv-cache/
 venv/
-.env
-.env.*
-!.env.example
+.env*
 dist/
 build/
 *.egg-info/
@@ -31,3 +29,22 @@ memory/private/
 
 # Private memory topics
 memory/*
+
+/desktop/target/
+*.ehchat
+*.ehbak
+
+# Yerel kararlar ve ağır geçici çıktılar
+/hafiza/*
+!/hafiza/kararlar-sablon.md
+node_modules/
+target/
+.cache/
+.ollama/
+*.gguf
+*.safetensors
+*.onnx
+*.log
+*.tmp
+*.sqlite
+*.sqlite-*

@@ -30,7 +30,9 @@ def cycle(index):
             proposals.append(ws.propose_from_snapshot(name, edited, raw))
         first, second = index % 5, (index + 2) % 5
         chosen = select_changes(proposals, f"{first+1},{second+1}")
-        selected = {p.relative for p in chosen}
+        selected = {f"note{first}.md", f"note{second}.md"}
+        if {p.relative for p in chosen} != selected:
+            raise AssertionError("Wrong selection")
         create_checkpoint(ws, list(originals), snapshot)
         if index % 3 == 0:
             last = chosen[-1].relative
@@ -50,7 +52,13 @@ def cycle(index):
                 expected = replacements[name] if name in selected else originals[name]
                 if ws.read_bytes(name) != expected:
                     raise AssertionError("Unexpected edit or encoding change")
-            apply_batch(ws, restore_proposals(ws, snapshot), approved=True)
+            # A later edit outside the selection must survive the restore.
+            other = f"note{(first + 1) % 5}.md"
+            originals[other] = b"external after checkpoint"
+            (root / other).write_bytes(originals[other])
+            restore = select_changes(restore_proposals(ws, snapshot), f"{first+1},{second+1}")
+            if set(apply_batch(ws, restore, approved=True)) != selected:
+                raise AssertionError("Wrong files restored")
         if any(ws.read_bytes(name) != data for name, data in originals.items()):
             raise AssertionError("Recovery or conflict handling changed unrelated bytes")
 

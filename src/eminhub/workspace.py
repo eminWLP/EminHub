@@ -162,7 +162,7 @@ class Workspace:
                      ".npmrc", ".pypirc", ".netrc", ".git-credentials", ".kube", ".docker",
                      ".terraform", "gcloud", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
                      "id_xmss", "credentials.json", "application_default_credentials.json",
-                     "service-account.json"}
+                     "service-account.json", "secrets.json"}
         resolved_parts = path.relative_to(self.root).parts
         for part in (*rel.parts, *resolved_parts):
             name = part.lower()
@@ -217,7 +217,7 @@ class Workspace:
         lines = difflib.unified_diff(before.splitlines(keepends=True),
                                      replacement.splitlines(keepends=True), fromfile="before/" + relative,
                                      tofile="after/" + relative)
-        diff = "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"
+        diff = "".join(line if line.endswith(("\n", "\r")) else line + "\n\\ No newline at end of file\n"
                        for line in lines)
         return Proposal(str(relative), digest(data), replacement, diff)
 

@@ -2,7 +2,7 @@
 import json
 import sys
 from .workspace import Workspace
-from .knowledge import search, ranked_search, list_files, shared_path
+from .knowledge import search_status, list_files, shared_path
 from . import __version__
 
 TOOLS = [
@@ -11,12 +11,14 @@ TOOLS = [
                      "required": ["path"], "additionalProperties": False}},
     {"name": "search_files", "description": "Search text in the selected workspace.",
      "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 4096},
+                     "status": {"type": "boolean", "description": "Include limits and skipped counts"},
                      "limit": {"type": "integer", "minimum": 1, "maximum": 100}},
                      "required": ["query"], "additionalProperties": False}},
 ]
 
 TOOLS.append({"name": "ranked_search", "description": "Rank workspace lines by query terms.",
               "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 4096},
+                               "status": {"type": "boolean", "description": "Include limits and skipped counts"},
                               "limit": {"type": "integer", "minimum": 1, "maximum": 20}},
                               "required": ["query"], "additionalProperties": False}})
 TOOLS.append({"name": "list_files", "description": "List eligible workspace files and their sizes.",
@@ -24,6 +26,11 @@ TOOLS.append({"name": "list_files", "description": "List eligible workspace file
                   "limit": {"type": "integer", "minimum": 1, "maximum": 1000}},
                   "additionalProperties": False}})
 
+TOOLS.append({"name": "python_symbols", "description": "Find Python definitions, imports and possible calls without running code.",
+              "inputSchema": {"type": "object", "properties": {
+                  "symbol": {"type": "string", "maxLength": 128},
+                  "limit": {"type": "integer", "minimum": 1, "maximum": 100}},
+                  "required": ["symbol"], "additionalProperties": False}})
 MAX_LINE = 1024 * 1024
 
 
@@ -62,6 +69,11 @@ def respond(workspace, line):
                         raise ValueError("Invalid path")
                     shared_path(workspace, args["path"])
                     value = workspace.read(args["path"])
+                elif name == "python_symbols":
+                    from .symbols import lookup
+                    if set(args) - {"symbol", "limit"}:
+                        raise ValueError("Invalid arguments")
+                    value = json.dumps(lookup(workspace, args.get("symbol"), args.get("limit", 50)))
                 elif name == "list_files":
                     if set(args) - {"limit"} or ("limit" in args and
                             (type(args["limit"]) is not int or not 1 <= args["limit"] <= 1000)):
@@ -69,12 +81,14 @@ def respond(workspace, line):
                     value = json.dumps(list_files(workspace, args.get("limit", 100)), ensure_ascii=False)
                 elif name in ("search_files", "ranked_search"):
                     maximum = 20 if name == "ranked_search" else 100
-                    if (set(args) - {"query", "limit"} or not isinstance(args.get("query"), str)
+                    if (set(args) - {"query", "limit", "status"} or not isinstance(args.get("query"), str)
+                            or type(args.get("status", False)) is not bool
                             or ("limit" in args and (type(args["limit"]) is not int
                                                        or not 1 <= args["limit"] <= maximum))):
                         raise ValueError("Invalid query")
-                    search_function = ranked_search if name == "ranked_search" else search
-                    value = json.dumps(search_function(workspace, args["query"], args.get("limit", 20)), ensure_ascii=False)
+                    found = search_status(workspace, args["query"], args.get("limit", 20),
+                                          ranked=name == "ranked_search")
+                    value = json.dumps(found if args.get("status") else found["rows"], ensure_ascii=False)
                 else:
                     raise ValueError("Unknown tool")
                 result = {"content": [{"type": "text", "text": value}]}

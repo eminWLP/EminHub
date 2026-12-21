@@ -21,6 +21,15 @@ class Provider:
 
 
 class CliSessionTests(unittest.TestCase):
+    def test_thinking_switch_does_not_persist(self):
+        for flags, expected in ((["--no-think"], {"think": False}),
+                                (["--think"], {"think": True}), ([], {})):
+            with (patch("eminhub.cli.Ollama", return_value=Provider()) as build,
+                  patch("sys.argv", ["eminhub", "chat", "--model", "one", *flags]),
+                  patch("builtins.input", return_value="/quit"), redirect_stdout(StringIO())):
+                main()
+            self.assertEqual(build.call_args.kwargs, expected)
+
     def test_loading_another_chat_requires_autosave_confirmation(self):
         from eminhub.chat import Chat
         from eminhub.session import save_session, load_session

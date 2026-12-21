@@ -1,6 +1,9 @@
 # Roadmap
 
-For work after 1.0.0, use the [development plan](LUNA_PLAN.md) and [handoff notes](LUNA_STATUS.md).
+Use the [continuous Studio roadmap](STUDIO_PLAN.md) for current priorities.
+After each release, review the results and select the next measurable improvement.
+
+For the classic Python client, see the [development plan](LUNA_PLAN.md) and [handoff notes](LUNA_STATUS.md).
 
 See the [Turkish delivery plan](PLAN.md) for priorities, dependencies, estimates and release criteria.
 
@@ -42,5 +45,7 @@ See the [Turkish delivery plan](PLAN.md) for priorities, dependencies, estimates
 - Continue testing filesystem access against concurrent path changes and junctions.
 - Evaluate semantic ranking quality against real user data.
 - Define additional approved tool workflows against the specification.
-- Validate actual Ollama inference on Windows; desktop smoke flows use a fake provider.
+- Repeat live Ollama measurements with distinct prompts and long contexts.
+  A local Qwen3:8b run covered cold and warm requests, cancellation and retry.
+  Keep synthetic desktop smoke tests separate from model timing measurements.
 - Validate Windows installation and distribution on a clean machine.

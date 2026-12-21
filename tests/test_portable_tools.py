@@ -27,6 +27,32 @@ class PortableToolsTests(unittest.TestCase):
         self.assertNotIn("private", json.dumps(report))
         self.assertEqual(len(report["subsequent"]), 4)
 
+    def test_benchmark_visible_latency_excludes_initial_whitespace(self):
+        from unittest.mock import patch
+        from eminhub.bench_runtime import measure
+
+        class Provider:
+            def require_local_model(self, model):
+                return model, {}
+
+            def chat_stream(self, model, messages, callback, *, think):
+                if think is not False:
+                    raise AssertionError("Expected explicit opt-out")
+                callback(" ")
+                callback("hello")
+                return " hello"
+
+        with patch("eminhub.bench_runtime.perf_counter", side_effect=[0, 9, 10, 11, 12, 14, 15, 17, 19]):
+            report = measure(Provider(), "local", "test", 3, lambda: None, think=False)
+        self.assertIs(report["requested_think"], False)
+        self.assertEqual(report["first_observed"]["first_text_ms"], 9000)
+        self.assertEqual(report["subsequent_first_text_median_ms"], 1500)
+        self.assertEqual(report["subsequent_first_text_p95_ms"], 2000)
+        self.assertEqual(report["subsequent_median_ms"], 3500)
+        for value in (0, "false", []):
+            with self.assertRaises(ValueError):
+                measure(Provider(), "local", "test", think=value)
+
     def test_adapters_reference_canonical_skills_and_never_overwrite(self):
         files = adapter_snapshot(REPO)
         self.assertIn(b"skills/development/SKILL.md", files[".agents/skills/development/SKILL.md"])

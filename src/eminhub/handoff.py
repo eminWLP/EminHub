@@ -3,10 +3,17 @@ from .clone import SECRET
 from .workspace import Workspace, digest
 import json
 import re
+import unicodedata
 from datetime import datetime, timezone
 
 KINDS = ("mechanical", "local", "code", "review", "research", "design")
 STATES = ("unknown", "available", "low", "exhausted")
+HANDOFF_SECRET = re.compile(
+    r"""\b(?:[a-z0-9]+[_-])*(?:api[_-]?key|password|token|secret|parola|şifre)["']?\s*[:=]\s*["']?[^\s"']{8,}"""
+    r"|\b(?:authorization\s*:\s*)?bearer\s+[a-z0-9._~+/-]{8,}"
+    r"|\bgithub_pat_[a-z0-9_]{20,}\b",
+    re.IGNORECASE,
+)
 
 
 def plan(kind, codex="unknown", antigravity="unknown", *, shareable=False,
@@ -36,7 +43,7 @@ def preview(goal, kind, codex="unknown", antigravity="unknown", *, done="", rema
     fields = (goal, done, remaining, check)
     if any(not isinstance(value, str) for value in fields) or not goal.strip() or sum(map(len, fields)) > 4000:
         raise ValueError("Görev boş olamaz. Toplam sınır 4000 karakter.")
-    if any(SECRET.search(value) for value in fields):
+    if any(SECRET.search(value) or HANDOFF_SECRET.search(value) for value in fields):
         raise ValueError("Olası gizli bilgi bulundu. Metni temizle.")
     agent, reason = plan(kind, codex, antigravity, shareable=shareable,
                          preferred=preferred, urgent=urgent)
@@ -85,15 +92,63 @@ def checkpoint_path(name):
     return "workspaces/handoffs/" + name + ".json"
 
 
+_SOURCE_TYPES = frozenset(
+    "md txt py json toml yaml yml cs rs js ts tsx jsx html css c h cpp hpp go java sql ps1".split()
+)
+_EXCLUDED = frozenset(
+    "__pycache__ venv node_modules memory private workspaces dist target build gcloud "
+    "credentials.json application_default_credentials.json service-account.json secrets.json".split()
+)
+_DEVICES = frozenset(
+    ["con", "prn", "aux", "nul", "conin$", "conout$", "clock$"]
+    + [prefix + digit for prefix in ("com", "lpt") for digit in "0123456789¹²³"]
+)
+
+
+def _validate_sources(paths):
+    if isinstance(paths, (str, bytes)) or len(paths) > 5:
+        raise ValueError("Select at most five distinct source files")
+    seen = set()
+    for path in paths:
+        if not isinstance(path, str) or len(path.encode("utf-8")) > 4096:
+            raise ValueError("Invalid source path")
+        name = path.lower().replace("\\", "/")
+        parts = name.split("/")
+        if (name in seen or SECRET.search(path) or HANDOFF_SECRET.search(path)
+                or name.startswith(("assets/raw/", "assets/files/"))
+                or parts[-1].rpartition(".")[2] not in _SOURCE_TYPES or "." not in parts[-1]
+                or any(not part or part in _EXCLUDED or part.startswith((".", "id_"))
+                       or part.endswith((" ", ".")) or ".tfstate" in part
+                       or part.split(".", 1)[0].rstrip(" ") in _DEVICES for part in parts)
+                or any(c in '<>:"|?*~' or unicodedata.category(c) == "Cc" for c in name)):
+            raise ValueError("Invalid or duplicate source path")
+        seen.add(name)
+
+
+def _source_bytes(ws, source):
+    raw = ws.read_bytes(source)
+    if raw is not None:
+        if b"\0" in raw:
+            raise ValueError("Expected a UTF-8 text source")
+        raw.decode("utf-8")
+    return raw
+
+
+def _unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate checkpoint field")
+    return fields
+
+
 def save_checkpoint(root, name, goal, kind, *, done="", remaining="", check="", paths=(), approved=False):
     path = checkpoint_path(name)
     preview(goal, kind, done=done, remaining=remaining, check=check)
-    if len(paths) > 5 or len(set(paths)) != len(paths):
-        raise ValueError("Select at most five distinct source files")
+    _validate_sources(paths)
     ws = Workspace(root)
     sources = {}
-    for source in paths:
-        raw = ws.read_bytes(source)
+    for source in sorted(paths):
+        raw = _source_bytes(ws, source)
         if raw is None:
             raise FileNotFoundError(source)
         sources[source] = digest(raw)
@@ -113,16 +168,40 @@ def save_checkpoint(root, name, goal, kind, *, done="", remaining="", check="", 
 
 def resume_checkpoint(root, name):
     ws = Workspace(root)
-    record = json.loads(ws.read(checkpoint_path(name)))
+    text = ws.read(checkpoint_path(name))
+    if len(text.encode("utf-8")) > 131072:
+        raise ValueError("Task checkpoint too large")
+    record = json.loads(text, object_pairs_hook=_unique_fields)
     if (not isinstance(record, dict) or set(record) != {"version", "created", "goal", "kind",
             "done", "remaining", "check", "sources"} or type(record["version"]) is not int or record["version"] != 1
             or not isinstance(record["sources"], dict) or len(record["sources"]) > 5):
         raise ValueError("Invalid task checkpoint")
+    created = record["created"]
+    if (not isinstance(created, str) or not 1 <= len(created.encode("utf-8")) <= 64
+            or any(unicodedata.category(c) == "Cc" for c in created)):
+        raise ValueError("Invalid checkpoint timestamp")
+    _validate_sources(record["sources"])
     preview(record["goal"], record["kind"], done=record["done"], remaining=record["remaining"], check=record["check"])
     changed = []
-    for path, expected in record["sources"].items():
-        if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
-            raise ValueError("Invalid source fingerprint")
-        if digest(ws.read_bytes(path)) != expected:
+    rows = []
+    if any(not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected)
+           for expected in record["sources"].values()):
+        raise ValueError("Invalid source fingerprint")
+    # Studio stores sources in a sorted JSON map, including older unsorted input.
+    for path, expected in sorted(record["sources"].items()):
+        try:
+            raw = _source_bytes(ws, path)
+        except FileNotFoundError:
+            state = "missing"
+        except (OSError, ValueError):
+            state = "unavailable"
+        else:
+            if raw is None:
+                state = "missing"
+            else:
+                state = "unchanged" if digest(raw) == expected else "changed"
+        rows.append({"path": path, "state": state})
+        if state != "unchanged":
             changed.append(path)
-    return {"checkpoint": record, "changed_sources": changed, "requires_review": bool(changed)}
+    return {"checkpoint": record, "sources": rows, "changed_sources": changed,
+            "requires_review": bool(changed)}

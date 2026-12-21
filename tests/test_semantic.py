@@ -23,6 +23,85 @@ class FakeEmbedder:
 
 
 class SemanticTests(unittest.TestCase):
+    def test_concurrent_update_survives_older_scan(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            guide = root / "guide.md"
+            guide.write_text("old")
+            database = Path(folder) / "index.sqlite3"
+            first = SemanticIndex(Workspace(root), database, FakeEmbedder(), "embedding")
+            second = SemanticIndex(Workspace(root), database, FakeEmbedder(), "embedding")
+
+            def concurrent_update(event):
+                if event["status"] == "embedding":
+                    guide.write_text("Python")
+                    (root / "added.md").write_text("garden")
+                    self.assertEqual(second.build()["updated_files"], 2)
+
+            report = first.build(progress=concurrent_update)
+            self.assertEqual(report["skipped_files"], 1)
+            self.assertEqual(report["removed_files"], 0)
+            self.assertEqual(first.status()["indexed_files"], 2)
+            self.assertEqual(first.query("Python", 1)[0]["text"], "Python")
+
+    def test_disappearing_source_does_not_interrupt_scan(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            guide = root / "a.md"
+            guide.write_text("old")
+            (root / "b.md").write_text("garden")
+            index = SemanticIndex(Workspace(root), Path(folder) / "index.sqlite3", FakeEmbedder(), "embedding")
+
+            def change(event):
+                if event["status"] == "embedding" and event["path"] == "a.md":
+                    guide.rename(root / "moved.md")
+
+            report = index.build(progress=change)
+            self.assertEqual(report["skipped_files"], 1)
+            self.assertEqual(report["updated_files"], 1)
+            self.assertEqual(index.query("garden")[0]["path"], "b.md")
+
+    def test_query_reconstructs_source_and_rejects_invalid_rows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            (root / "guide.md").write_bytes(b" " * 1099 + b"\nPython setup")
+            database = Path(folder) / "index.sqlite3"
+            index = SemanticIndex(Workspace(root), database, FakeEmbedder(), "embedding")
+            index.build()
+            with closing(sqlite3.connect(database)) as db:
+                with db:
+                    db.execute("UPDATE chunks SET content='wrong excerpt', line=999")
+                result = index.query("Python", 2)
+                self.assertEqual(result[0]["line"], 2)
+                self.assertEqual(result[0]["text"], "Python setup")
+                with db:
+                    db.execute("UPDATE chunks SET vector='[true,0,1]' WHERE ordinal=0")
+                with self.assertRaisesRegex(ValueError, "embedding value"):
+                    index.query("Python", 1)
+                with db:
+                    db.execute("UPDATE chunks SET vector='[1,0,0]', ordinal=99 WHERE ordinal=0")
+                with self.assertRaisesRegex(ValueError, "chunk missing"):
+                    index.query("Python", 2)
+
+    def test_status_excludes_private_paths_before_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            (root / "guide.md").write_bytes(b"Python")
+            database = Path(folder) / "index.sqlite3"
+            workspace = Workspace(root)
+            index = SemanticIndex(workspace, database, FakeEmbedder(), "embedding")
+            index.build()
+            with closing(sqlite3.connect(database)) as db, db:
+                db.execute("UPDATE chunks SET path='memory/private.md'")
+            with patch.object(workspace, "read", wraps=workspace.read) as read:
+                self.assertEqual(index.status()["stale_files"], 1)
+                self.assertEqual(index.query("Python"), [])
+                read.assert_not_called()
+
     def test_rebuild_publishes_only_complete_new_index(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "workspace"
@@ -217,3 +296,6 @@ class SemanticTests(unittest.TestCase):
             report = index.build()
             self.assertEqual(report["truncated_files"], 1)
             self.assertEqual(report["chunks"], 100)
+            self.assertEqual(index.build()["truncated_files"], 1)
+            (root / "long.txt").write_text(" " * 120000 + "end", encoding="utf-8")
+            self.assertEqual(index.build()["truncated_files"], 0)

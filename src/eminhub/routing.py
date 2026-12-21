@@ -18,7 +18,7 @@ class Router:
     CATEGORIES = ("code", "research", "general")
     # Match whole tokens after Turkish case folding. Keep code priority for mixed tasks.
     CODE = re.compile(
-        r"code(?:s|r|base|bases)?|coding|debug(?:ger|ging|ged)?|python[23]?|javascript|"
+        r"code(?:s|r|base|bases)?|coding|debug(?:ger|ging|ged)?|python[23]?|javascript|rust|"
         r"kod(?:u|um|umu|umda|umun|un|unu|una|unda|da|dan|la\w*|u?muz\w*)?")
     RESEARCH = re.compile(
         r"research(?:ing)?|compare[ds]?|comparison|sources|araştir\w*|karşilaştir\w*|"

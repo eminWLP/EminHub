@@ -29,10 +29,36 @@ python -m eminhub memory --database C:\Private\notes.sqlite3 promote 1 --root . 
 
 `--dry-run` kaldırıldığında gösterilen fark için onay istenir.
 
+## Yerel modelin yanıt süresi
+
+Ollama çalışırken kurulu model adını kullan. Aşağıdaki komutlar model indirmez.
+
+```powershell
+python -m eminhub chat --model qwen3:8b --stream --no-think
+python -m eminhub gui --model qwen3:8b --stream --no-think --language tr
+python -m eminhub smoke --model qwen3:8b --no-think
+python scripts/benchmark_models.py --model qwen3:8b --runs 6 --think
+python scripts/benchmark_models.py --model qwen3:8b --runs 6 --no-think
+```
+
+`--think` ve `--no-think` yalnızca o çalıştırmada geçerlidir. İkisini de
+vermezsen Ollama modelin varsayılanını kullanır. Seçim yönlendirilen
+modellere ve yapılandırılmış yanıt isteklerine de uygulanır. Desteklemeyen
+modellerde seçeneği kaldır. Modu değiştirmek ilk yüklemeyi ortadan kaldırmaz.
+
+Her ölçümde ilk istek ayrı tutulur. `subsequent_first_text_median_ms`
+sonraki isteklerde boşluk dışındaki ilk metnin görünmesine kadar geçen
+medyan süreyi, `subsequent_median_ms` ise yanıtın tamamlanmasına kadar
+geçen medyan süreyi milisaniye cinsinden verir. Küçük örneklerde yüzde 95
+değeri en yavaş istek olabilir. Aynı sorunun tekrarı önbellekten yararlanabilir.
+Hız testi yanıt doğruluğunu ölçmez. Rapor istemin SHA-256 özetini içerir.
+Komut satırı geçmişine hassas istemler yazma.
+
 ## Kesinti sonrası
 
 ```powershell
 python -m eminhub checkpoint pending --root .
+python -m eminhub checkpoint pending --root . --summary
 python -m eminhub checkpoint recover --root . KAYIT_YOLU --dry-run
 python -m eminhub checkpoint recover --root . KAYIT_YOLU
 ```
@@ -42,7 +68,29 @@ sonuçla eşleşen eski dosyalar için geri alma önerilir. Başka işlemlerin
 değiştirdiği dosyalar ve yeni oluşturulan dosyalar elle incelenir.
 Geçici dizin işletim sistemi tarafından temizlenebilir.
 
+`--summary` dosya içeriğini göstermeden mevcut durumu sayar. `clear` tüm
+dosyaların ilk durumunda olduğunu, `review` geri alma adayları bulunduğunu,
+`manual` en az bir dosyanın elle incelenmesi gerektiğini belirtir.
+`unavailable` görünen kaydın içeriği veya dosyaları doğrulanamadı.
+Özet yalnızca bu çalışma alanıyla eşleştirilebilen ilk 100 günlüğü kapsar.
+Bozuk JSON veya okunamayan kayıtlar listede görünmeyebilir.
+İkinci sürüm günlüklerinde kayıtların SHA-256 özeti kontrol edilir.
+Birinci sürümde bu kontrol yoktur. Her iki durumda da geri almadan önce
+`--dry-run` ile farkları incele. Günlük yolunu paylaşırken gizliliğe dikkat et.
+
 ## Görev devri
+
+Python ve Studio en fazla beş ayrı UTF-8 kaynak dosyasını denetler.
+Sonuçlar dosya yoluna göre sıralanır. Eski kayıtlardaki tekrarlanan JSON
+alanları, aynı yolun farklı yazımları, özel klasörler ve desteklenmeyen
+dosya türleri reddedilir. Eski kaydı koruyup uygun kaynaklarla yeni bir
+kayıt oluştur. Sonradan okunamaz hâle gelen bir kaynak için diğer dosyalar
+denetlenmeye devam eder. Bu durumda inceleme gerekir.
+
+İki sürümü geçici bir projede sınamak için
+`python scripts/verify_handoff_exchange.py --cli desktop/target/debug/eminhub-cli.exe`
+komutunu kullan. Denetim Türkçe yolları, emojileri, ters sıralı seçimleri,
+değişen, kaybolan ve okunamayan kaynakları kapsar.
 
 ```powershell
 python -m eminhub handoff-save --root . --name ornek --kind code --goal "Testleri incele" --path src/eminhub/chat.py --approve

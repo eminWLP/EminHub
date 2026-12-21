@@ -26,6 +26,8 @@ class Handler(BaseHTTPRequestHandler):
             self.respond({"capabilities": ["completion", "tools"],
                           "details": {"family": "test", "parameter_size": "8B"}})
         elif self.path == "/api/chat":
+            if hasattr(self.server, "chat_payloads"):
+                self.server.chat_payloads.append(payload)
             if payload.get("stream"):
                 raw = b'{"message":{"content":"hel"},"done":false}\n{"message":{"content":"lo"},"done":true}\n'
                 if payload.get("model") == "partial":
@@ -64,6 +66,42 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class OllamaHttpTests(unittest.TestCase):
+    def test_launch_thinking_mode_reaches_all_chat_endpoints(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            server.chat_payloads = []
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                client = Ollama("http://127.0.0.1:" + str(server.server_port), think=False)
+                messages = [{"role": "user", "content": "test"}]
+                client.chat("local", messages)
+                client.structured_chat("local", messages, {})
+                client.chat_stream("local", messages, lambda _: None)
+                client.chat_stream_cancellable("local", messages, lambda _: None, threading.Event())
+                client.chat_stream("local", messages, lambda _: None, think=True)
+                self.assertEqual(len(server.chat_payloads), 5)
+                for payload in server.chat_payloads[:4]:
+                    self.assertIs(payload["think"], False)
+                self.assertIs(server.chat_payloads[-1]["think"], True)
+            finally:
+                server.shutdown()
+                worker.join(timeout=2)
+
+    def test_stream_thinking_parameter_is_opt_in(self):
+        from io import BytesIO
+        from unittest.mock import patch
+
+        client = Ollama()
+        for options in ({}, {"think": False}, {"think": True}):
+            reply = BytesIO(b'{"message":{"content":"ok"},"done":true}\n')
+            with (patch.object(client, "require_local_model", return_value=("local", {})),
+                  patch.object(client.opener, "open", return_value=reply) as send):
+                self.assertEqual(client.chat_stream("local", [], lambda _: None, **options), "ok")
+                self.assertEqual(json.loads(send.call_args.args[0].data),
+                                 {"model": "local", "messages": [], "stream": True, **options})
+        with self.assertRaises(ValueError):
+            client.chat_stream("local", [], lambda _: None, think="false")
+
     def test_repeated_cancellation_never_commits_late_messages(self):
         from eminhub.chat import Chat
         import time

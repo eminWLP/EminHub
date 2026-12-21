@@ -1,11 +1,17 @@
 param(
-    [ValidateSet("gui", "doctor", "status")]
+    [ValidateSet("gui", "doctor", "status", "studio")]
     [string]$Mode = "gui",
     [switch]$Archive
 )
 
 $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
+if ($Mode -eq "studio") {
+    $StudioPath=Join-Path $ProjectRoot "dist\EminHub-Studio\EminHub.exe"
+    if (!(Test-Path -LiteralPath $StudioPath)) { throw 'Build Studio with scripts/build-desktop.ps1 -Preview first.' }
+    Start-Process -FilePath $StudioPath
+    return
+}
 $VirtualPython = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
 $ArchivePath = Join-Path $ProjectRoot "dist\eminhub.pyz"
 $Arguments = @($Mode)

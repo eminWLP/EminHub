@@ -1,5 +1,16 @@
 # Architecture
 
+## Windows Studio project journal
+
+board.js renders the home page, task filters, project editor and handoff.
+board.rs handles revision checks, canonical Markdown, the optional task block,
+and staged full-journal copies. project_draft.rs stores one optional DPAPI
+snapshot per Windows account. A draft permits missing evidence while a saved
+completed task requires it. free_ai.rs is isolated from the local chat adapter.
+The UI supplies a preview string and a per-request key. A background thread
+uses WinHTTP after native confirmation. Self-tests intercept this request
+before network access. No model result can call a project write operation.
+
 ## Components
 
 The CLI and Tk desktop interface call shared chat, memory, research and

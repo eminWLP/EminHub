@@ -8,6 +8,36 @@ permissions:
   contents: read
 
 jobs:
+  rust-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path desktop/Cargo.toml -- --check
+      - name: Lint Rust desktop and CLI
+        run: cargo clippy --locked --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
+      - name: Run Rust tests and build Windows clients
+        run: |
+          cargo test --locked --manifest-path desktop/Cargo.toml -- --include-ignored
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --locked --release --manifest-path desktop/Cargo.toml
+      - name: Check compatible file formats and local retrieval
+        run: |
+          New-Item -ItemType Directory -Path dist/EminHub-Rust -Force
+          Copy-Item desktop/target/release/eminhub-cli.exe dist/EminHub-Rust/
+          python scripts/verify_rust.py --vectors
+      - name: Verify Studio source set, ZIP and WebView2 (normal and compact)
+        run: python scripts/verify_studio_source.py
+      - name: Save Studio verification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-verification
+          path: dist/verified/*.json
+          if-no-files-found: error
+          retention-days: 7
   windows:
     runs-on: windows-latest
     strategy:
@@ -22,6 +52,17 @@ jobs:
         env:
           PYTHONPATH: src
         run: python -m unittest discover -s tests -v
+      - name: Check independent writers
+        run: python scripts/check_process_writes.py
+      - name: Check test inventory coverage
+        run: python scripts/check_test_matrix.py
+      - name: Check evaluation splits against both development sets
+        shell: pwsh
+        run: |
+          foreach ($training in @("cases.json", "cases-expanded.json")) {
+            python scripts/check_benchmark_splits.py "benchmarks/$training" benchmarks/cases-holdout.json benchmarks/cases-validation-v2.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Build portable archive
         run: python scripts/build_zipapp.py --output dist/eminhub.pyz
       - name: Check portable archive

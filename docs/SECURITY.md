@@ -2,6 +2,18 @@
 
 EminHub is a local-first application. Local execution does not remove security risk: local files and model output are untrusted inputs.
 
+## Windows Studio project handoff
+
+The optional free_ai module accepts a single reviewed message, uses Windows
+HTTPS to openrouter.ai/api/v1/chat/completions, disables redirects and fixes
+the model to openrouter/free. The Windows prompt must be confirmed separately.
+The service can route to different providers. Never send private data.
+Credentials exist in process memory during a request. Avoid sharing process
+dumps. Neither keys nor raw error responses are written to the journal.
+Selected task evidence and source excerpts may contain sensitive information.
+Inspect the full preview. Markdown and backups are plaintext. DPAPI covers
+the opt-in recovery copy only. Backup integrity checks do not authenticate origin.
+
 ## Initial boundaries
 
 - Bind local services to loopback by default.
@@ -54,3 +66,12 @@ Autosave detects changes to the saved session before replacing it. This is an
 optimistic check for external programs. Cooperating EminHub autosaves also
 lock a persistent `.lock` sidecar while checking and writing. Other programs
 can still modify the session. Keep backups for important conversations and files.
+
+# Studio WebView messages
+
+Studio accepts native commands only from the embedded `about:blank` document.
+Messages larger than 128 MiB are rejected before JSON parsing. Navigation and
+new windows are restricted separately. The size limit matches the archive
+limit and does not replace validation inside each command handler.
+
+The origin check follows the [Microsoft WebView2 security guidance](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security).

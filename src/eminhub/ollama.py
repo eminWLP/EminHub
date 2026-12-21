@@ -56,9 +56,19 @@ def read_chat_stream(response, on_chunk, cancel_event=None):
             return "".join(parts)
 
 class Ollama:
-    def __init__(self, base="http://127.0.0.1:11434"):
+    def __init__(self, base="http://127.0.0.1:11434", *, think=None):
+        if think is not None and type(think) is not bool:
+            raise ValueError("Thinking mode must be a boolean")
+        self.think = think
         self.base = local_http_base(base)
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
+
+    def _chat_payload(self, model, messages, *, stream, think=None):
+        mode = self.think if think is None else think
+        payload = {"model": model, "messages": messages, "stream": stream}
+        if mode is not None:
+            payload["think"] = mode
+        return payload
 
     def request(self, path, data=None):
         body = None if data is None else json.dumps(data).encode("utf-8")
@@ -132,16 +142,19 @@ class Ollama:
 
     def chat(self, model, messages):
         model, _ = self.require_local_model(model)
-        result = self.request("/api/chat", {"model": model, "messages": messages, "stream": False})
+        result = self.request("/api/chat", self._chat_payload(model, messages, stream=False))
         message = result.get("message")
         content = message.get("content") if isinstance(message, dict) else None
         if not isinstance(content, str) or len(content) > 65536:
             raise ValueError("Invalid or oversized chat response")
         return content
 
-    def chat_stream(self, model, messages, on_chunk):
+    def chat_stream(self, model, messages, on_chunk, *, think=None):
+        if think is not None and type(think) is not bool:
+            raise ValueError("Thinking mode must be a boolean")
         model, _ = self.require_local_model(model)
-        body = json.dumps({"model": model, "messages": messages, "stream": True}).encode("utf-8")
+        payload = self._chat_payload(model, messages, stream=True, think=think)
+        body = json.dumps(payload).encode("utf-8")
         request = Request(self.base + "/api/chat", data=body, headers={"Content-Type": "application/json"})
         try:
             with self.opener.open(request, timeout=120) as response:
@@ -175,7 +188,8 @@ class Ollama:
                 if stopped.is_set():
                     return
                 connection = http.client.HTTPConnection(address.hostname, address.port or 80, timeout=120)
-                body = json.dumps({"model": local_model, "messages": messages, "stream": True}).encode("utf-8")
+                payload = self._chat_payload(local_model, messages, stream=True)
+                body = json.dumps(payload).encode("utf-8")
                 connection.request("POST", "/api/chat", body, {"Content-Type": "application/json"})
                 active_socket.append(connection.sock)
                 if stopped.is_set():
@@ -236,9 +250,9 @@ class Ollama:
         if not model or not isinstance(schema, dict):
             raise ValueError("Select a model and provide a JSON schema")
         model, _ = self.require_local_model(model)
-        result = self.request("/api/chat", {
-            "model": model, "messages": messages, "format": schema, "stream": False,
-        })
+        payload = self._chat_payload(model, messages, stream=False)
+        payload["format"] = schema
+        result = self.request("/api/chat", payload)
         message = result.get("message")
         content = message.get("content") if isinstance(message, dict) else None
         if not isinstance(content, str) or len(content) > 65536:

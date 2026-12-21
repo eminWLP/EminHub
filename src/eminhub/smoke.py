@@ -1,5 +1,6 @@
 """Opt-in end-to-end checks against a running local Ollama server."""
 from pathlib import Path
+import re
 import tempfile
 import threading
 from time import perf_counter
@@ -49,7 +50,8 @@ def live_smoke(provider, model, embedding_model=None):
                   "required": ["ready"], "additionalProperties": False}
         result = provider.structured_chat(model, [{"role": "user", "content": "Return ready as true."}], schema)
         decoded = json.loads(result)
-        require(isinstance(decoded, dict) and isinstance(decoded.get("ready"), bool), "Invalid structured output")
+        require(isinstance(decoded, dict) and set(decoded) == {"ready"} and decoded["ready"] is True,
+                "Expected only ready=true in structured output")
 
     def cancellation():
         stop = threading.Event()
@@ -70,10 +72,12 @@ def live_smoke(provider, model, embedding_model=None):
             store = Workspace(folder)
             assistant = ResearchAssistant(provider, model, store)
             steps = assistant.plan("What is the sample color? Use read_file on sample.txt.")
-            require(isinstance(steps, list), "Invalid research plan")
+            expected = Step("read_file", "sample.txt")
+            require(isinstance(steps, list) and expected in steps, "Missing sample.txt read in research plan")
             answer, evidence = assistant.answer(
-                "What is the sample color?", [Step("read_file", "sample.txt")], approved=True)
-            require(bool(answer.strip()) and "blue" in evidence[0]["result"], "Research failed")
+                "What is the sample color? Answer in English.", [expected], approved=True)
+            require(bool(evidence) and "blue" in evidence[0]["result"], "Missing sample evidence")
+            require(bool(re.search(r"\bblue\b", answer, re.IGNORECASE)), "Sample color missing in answer")
             proposal = store.propose("sample.txt", "The sample color is green.")
             store.apply(proposal, approved=True)
             require("green" in store.read("sample.txt"), "Workspace edit failed")
@@ -84,6 +88,9 @@ def live_smoke(provider, model, embedding_model=None):
     if hasattr(provider, "chat_stream_cancellable"):
         check("cancellation", cancellation)
     if embedding_model:
-        check("embedding", lambda: require(bool(provider.embed(embedding_model, ["EminHub test"])[0]),
-                                          "Empty embedding"))
+        def embedding():
+            vectors = provider.embed(embedding_model, ["EminHub test"])
+            require(isinstance(vectors, list) and len(vectors) == 1 and isinstance(vectors[0], list)
+                    and any(vectors[0]), "Empty or zero embedding")
+        check("embedding", embedding)
     return {"ok": all(item["ok"] for item in checks), "checks": checks}

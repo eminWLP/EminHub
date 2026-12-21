@@ -48,3 +48,56 @@ class CheckpointTests(unittest.TestCase):
                 apply_batch(workspace, proposals)
             apply_batch(workspace, proposals, approved=True)
             self.assertEqual(file.read_text(encoding="utf-8"), "original")
+
+    def test_checksum_and_legacy_journal(self):
+        import json
+        from eminhub.checkpoint import write_journal, review_journal
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "workspace"
+            root.mkdir()
+            ws = Workspace(root)
+            original = b"\xef\xbb\xbfold\r\n"
+            (root / "a.txt").write_bytes(original)
+            proposal = ws.propose("a.txt", "new")
+            journal = Path(folder) / "journal.json"
+            write_journal(ws, [proposal], {"a.txt": original}, journal)
+            ws.apply(proposal, approved=True)
+            data = json.loads(journal.read_text(encoding="utf-8"))
+            self.assertEqual(data["version"], 2)
+            entry = data["entries"][0]
+            for field in ("before", "path", "after_sha256"):
+                previous = entry[field]
+                entry[field] = "altered"
+                journal.write_text(json.dumps(data), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "checksum"):
+                    review_journal(ws, journal)
+                entry[field] = previous
+            data.pop("entries_sha256")
+            data["version"] = 1
+            journal.write_text(json.dumps(data), encoding="utf-8")
+            restore, manual = review_journal(ws, journal)
+            self.assertFalse(manual)
+            self.assertEqual(restore[0].replacement.encode(), original)
+            entry["after_sha256"] = "z" * 64
+            journal.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Invalid recovery entry"):
+                review_journal(ws, journal)
+            self.assertEqual(ws.read_bytes("a.txt"), b"new")
+
+    def test_ambiguous_and_nested_documents(self):
+        from eminhub.checkpoint import review_journal
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "bad.json"
+            for raw in ('{"version":1,"version":2}', '[' * 2000 + ']' * 2000):
+                source.write_text(raw, encoding="utf-8")
+                for reader in (review_journal, restore_proposals):
+                    with self.assertRaises(ValueError):
+                        reader(Workspace(Path(folder)), source)
+
+class InterruptedBatchTests(unittest.TestCase):
+    def test_review_after_interruption(self):
+        from scripts.soak_interruptions import cycle
+        for index, expected in ((0, (0, 1)), (4, (3, 2)), (14, (4, 1)),
+                                (21, (2, 1)), (25, (1, 0)), (29, (4, 1))):
+            with self.subTest(index=index):
+                self.assertEqual(cycle(index), expected)

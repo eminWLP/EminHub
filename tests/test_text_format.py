@@ -1,8 +1,18 @@
 import unittest
+import tempfile
+from eminhub.workspace import Workspace
 from eminhub.text_format import editor_text, restore_format
 
 
 class TextFormatTests(unittest.TestCase):
+    def test_preview_cr_endings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ws = Workspace(folder)
+            (ws.root / "a.txt").write_bytes(b"first\rsecond\r")
+            for end in ("\r", "\n", "\r\n", ""):
+                diff = ws.propose("a.txt", "first\rnext" + end).diff
+                self.assertEqual(diff.count("No newline"), int(not end))
+
     def test_preserves_bom_and_mixed_endings(self):
         original = "\ufefffirst\r\nsecond\nthird\r\nlast"
         shown = editor_text(original)

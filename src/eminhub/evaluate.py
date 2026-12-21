@@ -5,8 +5,8 @@ from statistics import median
 from time import perf_counter
 from pathlib import Path
 
-from .knowledge import ranked_search
-from .hybrid import hybrid_search
+from .knowledge import search_status, shared_path
+from .hybrid import hybrid_status
 
 
 def evaluate(workspace, cases_file, limit=5, index=None):
@@ -26,7 +26,7 @@ def evaluate(workspace, cases_file, limit=5, index=None):
                 or not isinstance(case["expected"], list)
                 or any(not isinstance(p, str) for p in case["expected"])):
             raise ValueError("Invalid evaluation case")
-        expected = {str(workspace.path(path).relative_to(workspace.root)) for path in case["expected"]}
+        expected = {str(shared_path(workspace, path).relative_to(workspace.root)) for path in case["expected"]}
         if any(not workspace.path(path).is_file() for path in expected):
             raise ValueError("Expected evaluation document does not exist")
         ranges = case.get("expected_lines", {})
@@ -34,7 +34,7 @@ def evaluate(workspace, cases_file, limit=5, index=None):
             raise ValueError("Invalid expected line ranges")
         normalized = {}
         for path, interval in ranges.items():
-            relative = str(workspace.path(path).relative_to(workspace.root))
+            relative = str(shared_path(workspace, path).relative_to(workspace.root))
             if (relative not in expected or not isinstance(interval, list) or len(interval) != 2
                     or any(type(n) is not int for n in interval) or not 1 <= interval[0] <= interval[1]):
                 raise ValueError("Invalid expected line range")
@@ -43,8 +43,14 @@ def evaluate(workspace, cases_file, limit=5, index=None):
     results = []
     for query, expected, ranges in prepared:
         start = perf_counter()
-        rows = (hybrid_search(workspace, index, query, 20, distinct_paths=True) if index
-                else ranked_search(workspace, query, 20, distinct_paths=True))
+        if index is not None:
+            result = hybrid_status(workspace, index, query, 20, distinct_paths=True)
+            rows, coverage = result["rows"], result["lexical"]
+        else:
+            coverage = search_status(workspace, query, 20, ranked=True, distinct_paths=True)
+            rows = coverage.pop("rows")
+        # Taking the top results is intentional. Missing candidates are a separate issue.
+        partial = bool(coverage["skipped"] or set(coverage["limits"]) - {"results"})
         paths = list(dict.fromkeys(row["path"] for row in rows))[:limit]
         elapsed = (perf_counter() - start) * 1000
         hits = expected.intersection(paths)
@@ -57,6 +63,7 @@ def evaluate(workspace, cases_file, limit=5, index=None):
             if start_line <= row["line"] <= end_line:
                 line_hits.add(row["path"])
         results.append({"query": query, "paths": paths, "latency_ms": round(elapsed, 3),
+                        "lexical_scan_incomplete": partial, "lexical": coverage,
                         "line_recall": len(line_hits) / len(ranges) if ranges else None,
                         "recall": len(hits) / len(expected) if expected else None,
                         "reciprocal_rank": (1 / first if first else 0) if expected else None})
@@ -64,7 +71,8 @@ def evaluate(workspace, cases_file, limit=5, index=None):
     empty = [r for r in results if r["recall"] is None]
     times = sorted(r["latency_ms"] for r in results)
     line_scores = [r["line_recall"] for r in results if r["line_recall"] is not None]
-    return {"mode": "hybrid" if index else "text", "limit": limit, "cases": results,
+    return {"mode": "hybrid" if index is not None else "text", "limit": limit, "cases": results,
+            "incomplete_lexical_scans": sum(r["lexical_scan_incomplete"] for r in results),
             "median_ms": median(times), "p95_ms": times[math.ceil(len(times) * .95) - 1],
             "no_result_count": sum(not r["paths"] for r in results),
             "unanswerable": len(empty), "false_hits": sum(bool(r["paths"]) for r in empty),

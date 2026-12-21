@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>EminHub • Ürün ve geliştirme tasarımı</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#202135;--muted:#52566d;--brand:#5144c4;--paper:white;--side:#f3f4f9;--line:#d9dae8;--ok:#14664e;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--ink:#f1f0f9;--muted:#b9bbce;--brand:#b2abff;--paper:#171822;--side:#222431;--line:#41445a;--ok:#60d9ad}}
+body{margin:auto;max-width:1120px;padding:4vw;background:var(--paper);color:var(--ink);font:17px/1.6 "Segoe UI",sans-serif}
+h1,h2,h3{line-height:1.18;letter-spacing:-.03em}h1{font-size:clamp(36px,6vw,68px);margin:22px 0}h2{margin:54px 0 20px;font-size:32px}h3{margin:25px 0 6px}
+p,li{max-width:78ch;margin:8px 0 14px}a,summary,.label{color:var(--brand);font-weight:600}summary{cursor:pointer;padding:12px 0}
+nav{display:flex;flex-wrap:wrap;gap:10px 22px;padding:16px 0;border-block:1px solid var(--line);margin:28px 0}
+.label,small{font-size:14px;letter-spacing:.04em}small{color:var(--muted)}
+details{border-bottom:1px solid var(--line)}:focus-visible{outline:3px solid var(--brand);outline-offset:4px}
+.mock{display:grid;grid-template-columns:180px 1fr 235px;border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:15px;margin:22px 0}
+.mock>div{padding:22px}.rail,.context,blockquote{background:var(--side)}.rail{line-height:2.6}.mock h3{font-size:25px}.ok{color:var(--ok);font-weight:600}
+blockquote{margin:18px 0;padding:20px;border-left:4px solid var(--brand)}.row{border-top:1px solid var(--line);padding:13px 0}
+.action{display:inline-block;background:#5144c4;color:white;border-radius:10px;padding:10px 16px;text-decoration:none;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:16px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}th{background:var(--side)}td:first-child{font-weight:600}
+code{overflow-wrap:anywhere;font-size:.9em}section:target h2{color:var(--brand)}
+@media(max-width:850px){.mock{grid-template-columns:1fr}.rail{display:none}td,th{padding:8px 4px;font-size:14px}}
+@media print{body{font-size:11pt;padding:0}nav{display:none}tr,blockquote,.mock,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}details>*{display:block}}
+</style></head>
+<body>
+<header><span class="label">EMİNHUB STUDIO &nbsp; / &nbsp; ÜRÜN TASARIMI &nbsp; 01</span>
+<h1>Dün nerede kalmıştım?</h1>
+<p>Bir projeyi aç. Son doğrulanmış sonucu gör. İlgili kaynakları seç. İstersen ücretsiz bir yapay zekâdan yardım al. Kararı kaydet ve ertesi gün aynı yerden devam et.</p>
+<small>Windows 11 için sıfırdan tasarım önerisi • Örnek veriler • Uygulama özelliklerinin mevcut durumunu göstermez</small></header>
+<nav aria-label="Bölümler"><a href="#urun">Kapsam</a><a href="#ekran">Ekran turu</a><a href="#ux">UI/UX</a><a href="#veri">Mimari</a><a href="#zeka">Ücretsiz AI</a><a href="#ajan">Geliştirme</a><a href="#plan">Teslim sırası</a><a href="#test">Kabul</a></nav>
+<section id="urun"><h2>01 &nbsp; Ürün sözleşmesi</h2>
+<p>İlk kullanıcı tek Windows hesabında birden fazla yazılım, araştırma ve kişisel proje yöneten biri. Her proje kendi kaynaklarına, görevlerine, kararlarına ve kaldığı yere sahip. Bir proje diğerinin özel bilgisini kendiliğinden kullanamaz.</p>
+<p><b>Başarı ölçüsü</b> &nbsp; Bir hafta önce bırakılan işin son doğrulanmış sonucu ve sıradaki adımı, uygulama açıldıktan sonra iki seçim içinde bulunabilmeli. İnternet, hesap, API anahtarı ve GPU olmadan bu senaryo tamamlanmalı.</p>
+<p><b>Maliyet sınırı</b> &nbsp; Mevcut bilgisayar, Windows ve internet varsayılır. Geliştirme, test, paketleme ve günlük kullanım için yeni bir ödeme veya kart gerekmez. Ücretli deneme, kiralık sunucu, uzaktan veritabanı ve sürekli çalışan ajan yok. Ücretsiz hak biterse model gerektiren iş bekler.</p>
+<p><b>İlk sürüm dışında</b> &nbsp; Telefon eşitleme, sesli asistan, e-posta gönderimi, genel masaüstü kontrolü, otonom kod güncelleme ve yerel model kurulumu. İlk sürümün kalitesi bunlara bağlı olmayacak.</p></section>
+<section id="ekran"><h2>02 &nbsp; Bir işi baştan sona dene</h2>
+<p>İlk açılışta “Örnek projeyi keşfet”, “Boş çalışma alanı oluştur” ve “Var olan klasörü incele” seçenekleri sunulur. Mevcut klasör önce salt okunur açılır. Kullanıcı içe alınacak dosyaları ve kopyaların konumunu görür. Tüm diski tarama yapılmaz.</p>
+<small>Aşağıdaki mor bağlantılar örnek akışta ilerletir. Hiçbir dosya yazılmaz, veri gönderilmez.</small>
+<div class="mock">
+<div class="rail"><b>EminHub Studio</b><hr><span class="label">Bugün</span><br>Projeler<br>Görevler<br>Hafıza<br>Geçmiş<br><br>Ayarlar</div>
+<div><small>BUGÜN &nbsp; / &nbsp; SON ÇALIŞMA</small><h3>Oyun prototipi</h3>
+<p>Son testte kayıt dosyası yeniden açıldı. Ses ayarı kayboldu.</p>
+<div class="row"><b>Sıradaki iş</b><br>Ses düzeyinin nerede saklandığını bul.</div>
+<a class="action" href="#incele">Kaldığım yerden devam et →</a></div>
+<div class="context"><span class="ok">Yalnızca bilgisayarda</span><p>2 ilgili kaynak<br>1 açık görev<br>0 dış gönderim</p><small>SON KANIT</small><p>test-notu.md · satır 8</p></div></div>
+<div id="incele" class="mock">
+<div class="rail"><b>Oyun prototipi</b><br>Genel bakış<br><span class="label">Çalışma</span><br>Kaynaklar<br>Kararlar</div>
+<div><small>ÇALIŞMA &nbsp; / &nbsp; YARDIM İSTE</small><h3>Ses ayarı neden sıfırlanıyor?</h3>
+<p>Seçilen iki alıntıyı kullan. Önce en küçük tekrar üretme adımını öner. Eksik bilgi varsa belirt.</p>
+<details open><summary>Paylaşılacak metni incele</summary><p>[K1] Başlatma sırasında ses değeri 100 oluyor.<br>[K2] Testte önce 25 seçildi. Uygulama yeniden açıldığında 100 göründü.</p></details>
+<p><a class="action" href="#yanit">Örnek yanıta geç →</a></p></div>
+<div class="context"><b>Seçilen kaynaklar</b><p>K1 · ayarlar.md / 4<br>K2 · test-notu.md / 8</p><span class="ok">Özel notlar hariç</span><p>Yöntem · Elle aktarım</p></div></div>
+<div id="yanit" class="mock">
+<div class="rail"><b>Oyun prototipi</b><br><span class="label">Öneri inceleme</span></div>
+<div><small>ÖRNEK YANIT &nbsp; / &nbsp; DOĞRULANMADI</small><h3>İki olasılığı ayır</h3>
+<p>Ses düzeyini 25 yap. Kapatmadan önce kaydedilen değeri, yeniden açınca okunan değerle karşılaştır. K1 ve K2 tek başına hatanın kayıt sırasında olduğunu kanıtlamıyor.</p>
+<div class="row"><b>Görev taslağı</b><br>Kayıt ve açılış değerlerini karşılaştır.</div>
+<a class="action" href="#sonuc">Örnek oturum sonunu gör →</a></div>
+<div class="context"><b>İnceleme</b><p>2 kaynak eşleşti<br>1 görev önerildi<br>0 dosya değişti</p><small>Onay öncesi düzenlenebilir</small></div></div>
+<blockquote id="sonuc"><b>Oturum sonunda görülecek kayıt</b><br>Son doğrulanmış bilgi · Yeniden açılışta 100 göründü.<br>Açık soru · Dosyaya hangi değer yazıldı?<br>Sonraki adım · Kayıt ve açılış değerlerini karşılaştır.<br><a href="#ekran">Başa dön</a></blockquote></section>
+<section id="ux"><h2>03 &nbsp; Ekranlar ve etkileşim</h2>
+<table><thead><tr><th>Yer</th><th>Birincil işlem</th><th>Önemli davranış</th></tr></thead><tbody>
+<tr><td>Bugün</td><td>Son işi sürdür</td><td>Son proje, bekleyen onaylar ve bugün seçilen üç iş. Boşsa ilk proje oluşturma.</td></tr>
+<tr><td>Projeler</td><td>Proje aç</td><td>Son etkinlik, hedef, sıradaki adım ve engel. Arşivleme dosyaları korur.</td></tr>
+<tr><td>Çalışma</td><td>Not yaz veya yardım iste</td><td>Ortada düzenleyici, sağda kaynaklar. Yerel arama, taslak ve dış gönderim ayrı işlemler.</td></tr>
+<tr><td>Görevler</td><td>Tek işi başlat</td><td>Bekliyor, çalışılıyor, engelli, incelemede, tamamlandı. Kanıt eksikse incelemede kalır. Liste klavyeyle yönetilir.</td></tr>
+<tr><td>Hafıza</td><td>Kaynağı aç</td><td>Not, karar, tercih, çözüm ve oturum filtreleri. Çelişen iki karar yan yana gösterilir. Eski kayıt geçmişte korunur.</td></tr>
+<tr><td>Geçmiş</td><td>Değişikliği karşılaştır</td><td>Yerel kayıt, dış aktarım ve araç işlemi ayrılır. Geri alma yeni sürüm oluşturur. Dış gönderim geri alınamaz.</td></tr>
+<tr><td>Ayarlar</td><td>İzinleri yönet</td><td>Klasörler, tema, yedek, dış hizmetler, yetenekler ve tanılama. Varsayılan ağ erişimi kapalı.</td></tr>
+</tbody></table>
+<h3>Görsel dil</h3>
+<p>Mevcut Studio'nun mor E simgesini koru. Ana zemin #FCFCFE, metin #202135, birincil eylem #5144C4, koyu zemin #171822. Segoe UI, gövde 16 px, başlık 28 px, ikincil bilgi 14 px. Boşluklar 4, 8, 12, 16, 24 ve 32 px. Grafik yerine kullanıcının son işi ana alanı kaplar. GPU göstergesi ana ekranda yer almaz.</p>
+<p>1200 px ve üzerinde 232 px gezinme, akışkan çalışma alanı ve 300 px kaynak paneli. Daha darda kaynaklar açılır çekmeceye geçer. 900 px altında tek sütun ve geri bağlantısı kullanılır. Metin satırı yaklaşık 72 karakterle sınırlı. Diyalog kapanınca odak açan düğmeye döner.</p>
+<p>Ctrl+K ile tüm izinli kayıtlarda ara, Ctrl+N ile taslak oluştur, Ctrl+S ile yerel kaydet, Esc ile paneli kapat. Enter metin alanında yeni satır ekler. Dış aktarım için ayrı düğme gerekir. Görünür odak, ekran okuyucu duyuruları, en az 4,5:1 normal metin kontrastı, azaltılmış hareket ve %200 yakınlaştırma kabul testine girer.</p>
+<details open><summary>Boş, bekleyen ve hatalı durumlarda gösterilecek metinler</summary>
+<p>“Bu projede henüz kaynak yok. İlk notunu ekle.”</p>
+<p>“48 dosyadan 19'u tarandı. Durdur.” Kısmi sonuçlarda taranmayan dosya sayısı gösterilir.</p>
+<p>“Kaynak düzenleme sırasında değişti. Farkı incele.” Önceki onay geçersizleşir.</p>
+<p>“Ücretsiz kullanım sınırına ulaşıldı. Taslağın burada. Elle aktar veya daha sonra devam et.” Yenilenme zamanı doğrulanmadıysa sayaç gösterilmez.</p>
+<p>“Kayıt tamamlanamadı. Metni kopyala veya başka bir klasör seç.” Kaydedilmemiş metin ekranda kalır.</p></details></section>
+<section id="veri"><h2>04 &nbsp; Teknik mimari</h2>
+<p><b>Tek Windows uygulaması.</b> Rust çekirdeği ve WebView2 içinde paketlenmiş HTML, CSS ve JavaScript modülleri. Mevcut Studio yaklaşımı bu iş için yeterli. Python yalnızca geliştirme betikleri ve testler için kullanılır. İlk sürümde sunucu, Docker, bulut hesabı ve ayrı Python arayüzü gerekmez.</p>
+<blockquote>Görünüm → sınırlı komut arayüzü → izin denetimi → proje hizmetleri → Markdown kayıtları ve SQLite arama dizini. Ağ bağlantısı yalnız isteğe bağlı sağlayıcı modülünde bulunur.</blockquote>
+<h3>Önerilen sorumluluk dağılımı</h3>
+<table><tr><th>Modül</th><th>Sorumluluk ve sınır</th></tr>
+<tr><td>ui</td><td>Sayfalar, bileşenler, yerel taslak, erişilebilirlik. Doğrudan dosya, kabuk veya ağ erişimi yok.</td></tr>
+<tr><td>workspace</td><td>Seçilen kökler, proje kimliği, güvenli okuma ve tek yazıcı. Harici kaynaklar salt okunur.</td></tr>
+<tr><td>records</td><td>Şema doğrulama, sürüm, geçmiş, görev geçişleri ve oturum kayıtları.</td></tr>
+<tr><td>search</td><td>SQLite FTS5, dosya ve satır eşlemesi, güncellik, yeniden dizinleme. Silinmiş kaynağı sonuçtan çıkarır.</td></tr>
+<tr><td>context</td><td>Yetkili alıntıları seçer, tekrarları ayıklar, boyutu sınırlar ve okunabilir önizleme üretir.</td></tr>
+<tr><td>providers</td><td>Elle devir ve ileride doğrulanmış ücretsiz API. Modelin yazma ve araç yetkisi yok.</td></tr>
+<tr><td>review</td><td>Öneri, fark, onay, geçerlilik kontrolü ve geri alma.</td></tr>
+<tr><td>recovery</td><td>Yedek, bütünlük doğrulaması, kesinti sonrası açılış ve temiz klasöre geri yükleme.</td></tr></table>
+<h3>Veri düzeni</h3>
+<p>Kullanıcının seçtiği veri klasörü uygulama ve Git deposundan ayrı tutulur. Her proje için <code>projects/&lt;id&gt;/</code> altında <code>project.md</code>, <code>notes/</code>, <code>tasks/</code>, <code>decisions/</code> ve <code>sessions/</code> bulunur. Dosya adı kalıcı kimliktir. Başlık düzenlenebilir. Özgün belgeler taşınmaz.</p>
+<p>Her kayıtta şema sürümü, kimlik, proje, tür, başlık, UTC zamanı, sürüm numarası, gizlilik, durum ve kaynak bağlantıları bulunur. Görevde ayrıca kabul koşulu, bağımlılık ve test kanıtı yer alır. Tercihler kullanıcı onayıyla proje dışına taşınabilir. Kararın yerine geçen yeni kayıtta eski kimliğe bağlantı tutulur.</p>
+<p>Markdown esas kayıttır. SQLite yalnızca yeniden üretilebilir dizindir. Dizin bozuksa kayıtlar okunur, arama tamamlanana kadar eksik sonuç uyarısı verilir. Taslak ve sürüm geçmişi ayrı yerel klasörlerde tutulur. İlk sürüm yalnız UTF-8 metin ve Markdown alır. Desteklenmeyen dosyaları adediyle raporlar.</p>
+<h3>Komut sözleşmeleri</h3>
+<p>Her istekte sürüm ve istek kimliği bulunur. Arayüz dosya yolu yerine çekirdeğin verdiği kimliği kullanır. Beklenmeyen alanları reddet. Hata cevabında kod, kullanıcı açıklaması ve yeniden denenebilirlik yer alır.</p>
+<ul>
+<li><code>search(project, query, limit)</code> → kayıt, satır aralığı, alıntı, kaynak sürümü ve kapsama bilgisi.</li>
+<li><code>preview(task, selections, destination)</code> → gösterilecek tam metin, boyut, kapsam dışı sayısı ve tek kullanımlık önizleme kimliği. Ağ isteği yapmaz.</li>
+<li><code>submit(preview, approval)</code> → yalnız hedef, metin ve kaynak sürümleri aynıysa bir kez gönderir. Yanıt gecikirse otomatik tekrar yok.</li>
+<li><code>propose(record, revision, text)</code> → eski ve yeni metin farkı. <code>apply(proposal, approval)</code> → yeni sürüm veya çakışma. Model onay üretemez.</li>
+<li><code>resume(project)</code> → son doğrulanmış sonuç, açık soru, sıradaki görev ve kaynaklar. Model çağrısı yapmaz.</li></ul>
+<h3>Gizlilik ve kurtarma</h3>
+<p>Özel kayıtlar dışa hiç çıkmaz. Yerel kayıtlar varsayılan olarak paylaşım dışıdır. Paylaşılabilir kayıtta dahi her gönderimde hedef ve tam içerik onaylanır. Gizli dosyalar, anahtarlar, çalışma alanından kaçan yollar ve şüpheli dosya bağlantıları reddedilir. Model yanıtları düz metin olarak işlenir. Belgelerdeki komutlar veri sayılır.</p>
+<p>Tek dosya kaydında önce mevcut sürümü denetle, önceki kopyayı sakla, aynı dizinde geçici dosyayı yaz ve doğrula, güvenli değiştirme yap, ardından dizini güncelle. Çok dosyalı işlemde her dosyanın sonucu ayrı gösterilir. Kesinti sonrası yarım işlem otomatik tekrarlanmaz.</p>
+<p>Yedekte kayıtlar, gerekli ekler, sürüm geçmişi ve bütünlük listesi yer alır. API anahtarları ve geçici dizinler hariç tutulur. Geri yükleme boş klasörde doğrulanır. Aynı diskteki kopya disk kaybına karşı korumaz. Markdown dosyaları düz metindir. Paylaşılan Windows hesabında gizlilik garantisi verilmez.</p></section>
+<section id="zeka"><h2>05 &nbsp; Ücretsiz yapay zekâ stratejisi</h2>
+<p><b>Önce yerel işlem.</b> Arama, listeleme, sıralama, fark çıkarma, karar bulma ve test çalıştırma için model çağrılmaz. Türkçe aramada İ/i ve I/ı eşleşmelerini ayrı test et. Önce proje ve izin filtresi, sonra başlık, tam ifade ve metin eşleşmesi uygulanır. Sonuç bulunmazsa kullanıcıya kapsamı genişletme seçeneği sunulur.</p>
+<p><b>Sonra elle devir.</b> İlk sürümün tek AI yolu, kullanıcının eriştiği ücretsiz sohbet hizmetine kendisinin aktaracağı metindir. İlk öneri en fazla beş alıntı ve 6.000 karakter. Kullanıcı seçimleri düzenleyebilir. Kırpılan içerik belirtilir. Panoya kopyalama açık bir eylemdir. Pano geçmişi konusunda uyarı gösterilir.</p>
+<blockquote>Hedef · Tek açık işi çöz.<br>Kısıt · Yalnız K1–K3 kaynaklarını kullan. Bilinmeyeni açıkça yaz.<br>Son doğrulama · Test adı ve gerçek sonuç.<br>İstenen çıktı · Öneri, kaynak kimlikleri, eksik kanıt ve tek sonraki adım.<br>Kaynaklar · Kullanıcının seçtiği alıntılar.</blockquote>
+<p>Yanıt yapıştırıldığında geçersiz kaynak kimlikleri işaretlenir. Geçerli bir kimlik iddianın doğru olduğu anlamına gelmez. Kaynağı yanında açarak doğrula. Öneriyi düzenle, göreve dönüştür veya reddet. Tüm sohbet otomatik hafızaya alınmaz.</p>
+<p><b>İsteğe bağlı API.</b> Yalnız ücretsiz olduğu doğrulanan, ücretli aşımı kapalı, kart gerektirmeyen hesap ve model birleşimlerini etkinleştir. Durum belirsizse elle aktarıma dön. Anahtar Windows Kimlik Bilgisi Yöneticisi'nde saklanır. Günlükte yalnız işlem türü, süre ve sonuç kodu kalır. Kota bilinmiyorsa “Bilinmiyor” yaz. Sağlayıcı değişimi yeni izin gerektirir.</p>
+<p>Değerlendirme adayları için <a href="https://ai.google.dev/gemini-api/docs/pricing">Gemini ücret ve veri koşulları</a> ile <a href="https://console.groq.com/docs/rate-limits">Groq kota tablosu</a> entegrasyon günü tekrar kontrol edilir. Ücretsiz sohbet erişimi API hakkı olarak kabul edilmez. Özel kullanıcı verisi ile sağlayıcı denemesi yapılmaz.</p>
+<h3>Yetenekler</h3>
+<p>İlk üç tarif “Projeye devam et”, “Kararları karşılaştır” ve “Hata raporu hazırla”. Her tarifte sürüm, gerekli girdiler, izinli işlemler, çıktı biçimi, başarısızlık yolu ve bir örnek test bulunur. Yeni bir tarif otomatik komut çalıştırma yetkisi kazanmaz. Kullanıcı düzeltmeleri önce öneri olarak saklanır.</p></section>
+<section id="ajan"><h2>06 &nbsp; Geliştirmenin tamamını AI nasıl yürütür?</h2>
+<p>Ürünü geliştiren ajan ile uygulamanın içindeki asistan ayrıdır. Uygulama henüz yokken de geliştirme başlar. Kullanıcı ürün hedefini belirler, gerekli izinleri verir ve sonucu kabul eder. Gereksinim, tasarım, kod, test, hata ayıklama, dokümantasyon ve paketleme işini yapay zekâ üstlenir.</p>
+<ol>
+<li><b>Keşif.</b> Ajan kuralları, güncel durumu, değişmiş dosyaları ve ilgili modülü okur. Başkasının yarım işini korur. Tek küçük hedef seçer.</li>
+<li><b>Tanım.</b> Görev kimliği, kullanıcı senaryosu, izinli dosyalar, kapsam dışı alanlar, kabul testi ve geri alma yolunu yazar.</li>
+<li><b>Test ve uygulama.</b> Hatanın tekrarını veya eksik davranışı önce testle gösterir. Küçük değişikliği yapar. İlgili testleri ve ortak kontrolleri çalıştırır.</li>
+<li><b>İnceleme.</b> Yazıcı durur. Yeni bağlamda yalnız görev, fark ve test kanıtları incelenir. Eksik kanıt varsa görev açık kalır. Aynı anda iki ajan yazmaz.</li>
+<li><b>Devir.</b> Dosyaya gerçek sonucu, başarısız veya atlanan testleri, açık riski ve tek sonraki adımı yazar. Kota biterse yeni ajan bu kaydı diskteki sürümle karşılaştırır.</li>
+<li><b>Teslim.</b> Örnek verilerle temiz klasörde başlatma, yedekleme ve geri dönüş denenir. Yerel paket hazırlanır. Yayın, kurulum ve dışa gönderim ayrıca onay ister.</li></ol>
+<h3>İlk görev için kopyalanabilir talimat</h3>
+<blockquote>EH-01 · Seçili boş deneme klasöründe bir proje oluştur. Başlık, son doğrulanmış sonuç ve sıradaki adımı yerel olarak kaydet. Uygulamayı kapatıp tekrar açınca aynı bilgileri Bugün ekranında göster. İnternet, model ve gerçek kişisel veri kullanma. Önce yeniden açma ve yazma hatası testlerini yaz. Kayıt başarısızsa başarı gösterme. Yalnız bu işi tamamla. Değişen dosyaları, çalıştırılan testleri ve kalan riski kaydet.</blockquote>
+<p>Kalıcı belgeler için README kurulum ve kullanım, AGENTS çalışma sınırları, mimari belgesi veri akışı, görev listesi kabul koşulları, proje durumu son kanıt ve sonraki iş, güvenlik belgesi izinler için kullanılır. Aynı bilgiyi farklı belgelere kopyalama. Mevcut depoya uygularken var olan belgeleri güncelle.</p></section>
+<section id="plan"><h2>07 &nbsp; Uygulama sırası</h2>
+<p>Her satır ayrı teslimdir. Sıra bağımlılıkları gösterir. Mevcut Studio üzerinde uygulanırsa önce her satırın bugünkü karşılığını test et. Çalışan parçayı koru. Bu liste mevcut sürümün ilerleme raporu değildir.</p>
+<table><tr><th>İş</th><th>Çıktı</th><th>Geçiş koşulu</th></tr>
+<tr><td>01</td><td>Projeye devam et</td><td>Yeniden açınca son sonuç ve sonraki adım aynı.</td></tr>
+<tr><td>02</td><td>Geçmiş ve kurtarma</td><td>Kesinti, disk doluluğu ve bozuk yedekte son geçerli kayıt sağlam.</td></tr>
+<tr><td>03</td><td>Kaynaklı arama</td><td>Türkçe sorgudan doğru satıra gidilir. Özel dosya sonuçlara karışmaz.</td></tr>
+<tr><td>04</td><td>Elle devir</td><td>Seçilmeyen içerik önizlemede yok. Ağ çağrısı sıfır.</td></tr>
+<tr><td>05</td><td>Yanıtı göreve çevir</td><td>Onaysız öneri kalıcılaşmaz. Eski sürüme yazma engellenir.</td></tr>
+<tr><td>06</td><td>İlk kullanılabilir paket</td><td>Temiz Windows hesabında çevrimdışı başlat, 01–05 akışını tamamla, başka klasöre geri yükle.</td></tr>
+<tr><td>07</td><td>Birden fazla proje</td><td>Aynı başlıklı iki projede kaynaklar ve izinler karışmaz.</td></tr>
+<tr><td>08</td><td>Yetenekler ve görev geçmişi</td><td>Üç tarif örnek girdilerle denenir. Yetkisiz işlem reddedilir.</td></tr>
+<tr><td>09</td><td>İsteğe bağlı tek API</td><td>Sahte sağlayıcıyla kota, bağlantı kesilmesi, iptal, çift tıklama ve ücret belirsizliği sınanır.</td></tr>
+<tr><td>10</td><td>Bakım ve taşınabilirlik</td><td>Eski örnek veri yeni sürümde açılır. Önceki sürüme yedekten dönüş kanıtlanır.</td></tr></table></section>
+<section id="test"><h2>08 &nbsp; Nasıl kabul edeceğiz?</h2>
+<p>Aşağıdakiler hedeflerdir. Ölçüm yapılmadan sağlandı sayılmaz.</p>
+<ul>
+<li>Hedef bilgisayarda paketli sürümü 10 kez aç. Ortanca kullanılabilir ekran süresi 3 saniyenin altında olsun. İlk dizinleme süresini ayrıca kaydet.</li>
+<li>10.000 sentetik notta sıcak dizinle 100 sorgu çalıştır. Sorguların en az 95'i 300 ms içinde ilk sayfayı döndürsün. Doğru kaynak ve satırı da denetle.</li>
+<li>Türkçe karakterler, uzun yollar, yinelenen adlar, boş klasör, bozuk kayıt, kilitli dosya, bağlantılı klasör ve değişen kaynak için ayrı test hazırla.</li>
+<li>Özel örnek işaretlerin önizleme, günlük, pano metni ve sahte ağ isteklerinde bulunmadığını doğrula. Çevrimdışı kipte ağ isteği sayısı sıfır olsun.</li>
+<li>1366×768 ve 1920×1080 çözünürlükte açık/koyu tema, %200 yakınlaştırma, yalnız klavye ve Windows Ekran Okuyucusu ile ana akışı tamamla.</li>
+<li>Yedekten temiz klasöre dön. Kayıt içeriklerini ve sayısını karşılaştır. Dizin silinse bile örnek projeyi yeniden kurabil.</li>
+</ul>
+<p>Mevcut depoda teslim kontrolü <code>python scripts/kontrol.py</code>. Rust değişikliklerinde ayrıca <code>cargo test --manifest-path desktop/Cargo.toml --locked --offline</code> ve ilgili masaüstü senaryosu çalıştırılır. Başarısız, atlanmış ve hiç denenmemiş kontroller ayrı bildirilir.</p>
+<p><a href="#urun">Ürün sözleşmesine dön ↑</a></p></section>
+</body></html>

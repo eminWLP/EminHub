@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>EminHub</title><style>/*CSS*/</style></head>
+<body data-start="{{start}}">
+<!--BOARD-->
+<aside>
+<div class="brand"><svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true"><defs><linearGradient id="brandInk" x2="1" y2="1"><stop stop-color="#8b72ff"/><stop offset="1" stop-color="#422fcc"/></linearGradient></defs><rect x="1" y="1" width="62" height="62" rx="16" fill="url(#brandInk)"/><path fill="white" d="M15 15h36l-6 8H15zm0 13h28l-6 8H15zm0 13h36l-6 8H15z"/></svg>EminHub<small>Studio</small></div>
+<button id="boardHome"><i data-icon="folder"></i>Projelerim</button>
+<button id="new" class="primary"><i data-icon="plus"></i>Yeni sohbet<kbd>Ctrl N</kbd></button>
+<button id="brain"><i data-icon="folder"></i>İkinci beyin<kbd>Ctrl K</kbd></button>
+<label class="search"><i data-icon="search"></i><input id="search" placeholder="Sohbetlerde ara" aria-label="Sohbetlerde ara"></label>
+<div class="caption">SOHBETLER</div><div id="history"></div>
+<div class="bottom">
+<button id="research"><i data-icon="search"></i>Dosyalarda ara</button>
+<button id="memory"><i data-icon="text"></i>Kalıcı notlar</button>
+<button id="handoff"><i data-icon="export"></i>Görev devri</button>
+<button id="open"><i data-icon="folder"></i>Sohbet aç</button>
+<button id="settings"><i data-icon="gear"></i>Ayarlar</button>
+<button id="gpu" title="GPU ölçümünü yenile" aria-label="Ekran kartı durumunu yenile"><span><strong id="gpuName">Ekran kartı</strong><small id="gpuLoad">Ölçülüyor…</small></span><progress id="vram" max="100" value="0" aria-label="VRAM kullanımı"></progress><small id="gpuBytes"></small></button>
+<div class="account"><span class="avatar" id="initials">EH</span><div><span id="profile">EminHub</span><small>Yerel profil</small></div></div>
+</div>
+</aside>
+<main>
+<header><button id="toggle" title="Kenar çubuğu"><i data-icon="panel"></i></button><span class="divider"></span>
+<label class="select"><select id="model" aria-label="Yerel model"><option>Bağlanıyor…</option></select><i data-icon="down"></i></label>
+<span id="status">Kontrol ediliyor</span>
+<button id="palette" aria-label="Temayı değiştir" title="Temayı değiştir"><i data-icon="moon"></i></button><button id="more" title="Sohbet seçenekleri"><i data-icon="dots"></i></button>
+<div id="menu" hidden><button id="save"><i data-icon="save"></i>Sohbeti kaydet</button><button id="export"><i data-icon="export"></i>Markdown olarak aktar</button><button id="saveChats" title="Sohbetler ve taslaklar bu Windows hesabıyla korunur. Ekler dahil edilmez."><i data-icon="lock"></i>Bu alanı arşivle</button><button id="loadChats"><i data-icon="folder"></i>Sohbet arşivini aç</button><button id="refresh"><i data-icon="refresh"></i>Modelleri yenile</button></div>
+</header>
+<div id="scopeBar" hidden><label>Sohbet ve görev devri <select id="scope" aria-label="Sohbet ve görev devri alanı"><option value="">Genel</option></select></label><button id="scopeVault">Kasa</button></div>
+<div id="center">
+<section id="welcome">
+<svg id="art" viewBox="0 0 540 148" aria-hidden="true"></svg>
+<div id="today"></div><h1><b id="greeting" style="font-weight:inherit">Merhaba</b><span>.</span></h1><p>Bugün ne üzerinde çalışalım?</p>
+<button id="start" class="primary" style="margin:16px auto 0" hidden>Ollama’yı başlat</button>
+<div id="resume"><button data-resume="open">Açık görevler</button><button data-resume="decision">Son kararlar</button><button data-resume="session">Oturuma dön</button></div>
+<div id="prompts">
+<button data-prompt="Şu konu için özgün fikirler üret: "><i data-icon="bulb"></i>Fikir üret<i data-icon="arrow"></i></button>
+<button data-prompt="Aşağıdaki metni ana fikirleriyle özetle: "><i data-icon="text"></i>Metni özetle<i data-icon="arrow"></i></button>
+<button data-prompt="Bu kodu incele, olası hataları ve iyileştirmeleri açıkla: "><i data-icon="code"></i>Kodu incele<i data-icon="arrow"></i></button>
+</div></section>
+<section id="messages" hidden aria-live="polite"></section>
+</div>
+<footer>
+<div id="notice" role="status" hidden></div>
+<div class="box">
+<button id="file" hidden></button>
+<textarea id="input" maxlength="8192" placeholder="EminHub’a bir mesaj yaz…" rows="1" aria-label="Mesaj"></textarea>
+<div class="actions"><button id="attach" title="Metin dosyası ekle"><i data-icon="clip"></i></button>
+<button id="fast" aria-pressed="true" title="Düşünme modunu kapatır"><i data-icon="bolt"></i>Hızlı mod</button>
+<span id="hint" class="hint">Enter ile gönder</span><button id="send" title="Gönder"><i data-icon="up"></i></button></div>
+</div>
+<div class="privacy"><i data-icon="lock"></i> Sohbetlerin bu cihazda kalır.</div>
+</footer>
+</main>
+<dialog id="prefs"><div class="dialog-title">Ayarlar<button id="close" title="Kapat"><i data-icon="x"></i></button></div>
+<p id="hardwareInfo"></p><label>Koyu tema<input id="theme" type="checkbox"></label>
+<label>Enter ile gönder<input id="enter" type="checkbox" checked></label>
+<label>Etkin sohbet taslağını kurtar<input id="recoverDraft" type="checkbox"></label>
+<label>Son kasayı hatırla<input id="rememberVault" type="checkbox"></label>
+<label>Son proje klasörünü hatırla<input id="rememberProject" type="checkbox"></label>
+<p>Bu seçenekler Windows hesabına bağlıdır. Yalnızca etkin taslağın metni saklanır. Ekler ve konuşma geçmişi dahil edilmez.</p><p id="prefState" role="status"></p>
+<div class="toolbar"><button id="profileRead">Model profilini aç</button><button id="profileSave">Modeli kaydet</button></div>
+<button id="retry"><i data-icon="refresh"></i>Modelleri yenile</button>
+<p>EminHub Studio <span id="studioVersion">{{studioVersion}}</span> · Ollama · 127.0.0.1:11434</p>
+<p>Hızlı mod, destekleyen modellerde düşünmeyi kapatır. Son 14 mesaj yeni isteğe eklenir. Dosya ekleri yalnızca bir istek için kullanılır.</p>
+<p>Sohbetler pencere kapanana kadar bellekte tutulur. Saklamak için sohbet menüsünden kaydet.</p>
+</dialog>
+<dialog id="exit"><div class="dialog-title">EminHub kapatılsın mı?</div><p>Kaydetmediğin sohbetler ve taslaklar bu pencereyle birlikte kapanır. Arşiv yalnızca seçili alanın sohbetlerini ve mesaj taslaklarını içerir. Ekler ve diğer formlar kaydedilmez.</p><div class="actions" style="flex-wrap:wrap"><span id="exitStatus" role="status"></span><button hidden id="discardExit">Kaydetmeden çık</button><button id="archiveBeforeExit">Sohbetleri arşivle</button><button id="stay" class="primary">Geri dön</button><button id="leave">Kapat</button></div></dialog>
+<dialog id="tools">
+<div class="dialog-title"><span id="toolTitle"></span><button id="dismiss" title="Kapat"><i data-icon="x"></i></button></div>
+<section id="scopeNotice" hidden>
+<small id="scopeMessage"></small>
+<button id="joinProject">Proje sohbetine geç</button>
+</section>
+<section id="findPanel">
+<div class="toolbar"><button id="pick" class="primary"></button><button id="useDefault">Varsayılan</button><button id="backup">JSON yedeği al</button></div>
+<small id="location"></small>
+<div id="projectPanel" hidden>
+<button id="openTask" {{tasksHidden}}>Araştırma görevi</button>
+<button id="projectVault" class="primary">Proje kasasını aç</button>
+<small>Görevler, kararlar ve oturumlar bu klasöre özel, yerel Markdown dosyalarında tutulur.</small>
+</div>
+<div id="notePanel"><textarea id="noteText" rows="2" maxlength="100000" placeholder="Kalıcı not yaz…"></textarea><button id="addNote">Notu kaydet</button></div>
+<div class="toolbar"><input id="term" aria-label="Arama metni" placeholder="Arama metni"><button id="lookup" class="primary">Ara</button></div>
+<div id="searchModes"><label>Kaynak <select id="searchMode"><option value="codeMap">Kod sembolleri</option><option value="lookup">Proje dosyaları</option><option value="projectSearch">Proje dosyaları + proje kasası</option><option value="combined">Proje + seçili kasa + SQLite notları</option><option value="semantic">Anlamsal</option><option value="hybrid">Hibrit</option></select></label>
+<details><summary>Yerel anlamsal dizin</summary><p>Metinler yalnızca yerel Ollama modeline gider. Dizin düz metin içerir. Proje dışında sakla. En fazla 50 dosya ve 1000 parça.</p>
+<input id="embed" aria-label="Gömme modeli" placeholder="Kurulu gömme modelinin adı"><div class="toolbar"><button id="indexBuild">Yeni dizin oluştur</button><button id="indexOpen">Dizin seç</button><button id="indexRefresh">Yeni kopyada güncelle</button></div><p id="indexName"></p></details>
+<details id="webBox"><summary>Web araştırması · SearxNG</summary>
+<p>Yerel SearxNG sorguyu dış arama motorlarına iletebilir. Yalnızca aşağıdaki metin gönderilir. Sonuçlar otomatik açılmaz.</p>
+<label>127.0.0.1 bağlantı noktası <input id="webPort" type="number" min="1024" max="65535" value="8080"></label>
+<input id="webTerm" maxlength="512" placeholder="Gönderilecek sorgu" aria-label="Web sorgusu"><button id="web" class="primary">Sorguyu onayla ve gönder</button></details>
+<details><summary>Medya envanteri</summary><p>Projedeki assets/manifest.json dosyasını yerel medya içerikleriyle karşılaştırır.</p><button id="mediaCheck">Envanteri doğrula</button></details>
+<details id="editBox"><summary>Dosyaları düzenle ve geri al</summary>
+<p>Proje içinde 1–5 metin dosyası seç. Her dosyada aranan metin tam bir kez bulunmalı. Günlük, önceki ve sonraki metni içerir.</p>
+<textarea id="paths" aria-label="Göreli dosya yolları" placeholder="Her satıra bir göreli dosya yolu"></textarea>
+<textarea id="from" aria-label="Bul" placeholder="Bul"></textarea><textarea id="to" aria-label="Yeni metin" placeholder="Yeni metin"></textarea>
+<div class="toolbar"><button id="editReview">Önizle</button><button id="undoReview">Günlükten geri al…</button></div>
+<p>Dosya hasarlıysa veya sonradan değiştiyse önceki metni ayrı bir klasöre çıkarabilirsin. Proje dosyaları korunur.</p>
+<button id="recoverReview">Kurtarma için günlüğü incele…</button></details></div>
+<label><input type="checkbox" id="ranked" checked> İlgili sonuçları önce göster (BM25)</label>
+<p>Bir sonucu seçersen metin alıntısı taslağa eklenir. Göndermeden önce incele.</p>
+</section>
+<section id="planPanel"><p>Kotaları elle seç. Öneriyi yerel oturum kaydına dönüştürebilirsin. Otomatik gönderim yapılmaz.</p>
+<textarea id="goal" aria-label="Görev hedefi" rows="4" maxlength="4000" placeholder="Hedef, kalan işler ve kabul testi…"></textarea>
+<label>Görev türü<select id="kind"><option value="local">Yerel</option><option value="code">Kodlama</option><option value="review">Kod inceleme</option><option value="research">Araştırma</option><option value="design">Tasarım</option><option value="mechanical">Tekrarlı iş</option></select></label>
+<details><summary>Devir ayrıntıları</summary><textarea id="done" placeholder="Doğrulanmış sonuçlar"></textarea><textarea id="remaining" placeholder="Kalan iş"></textarea><textarea id="check" placeholder="Kabul testi"></textarea><label>Tercih<select id="preferred"><option value="auto">Otomatik</option><option value="codex">Codex</option><option value="antigravity">Antigravity</option></select></label></details><label>Codex kotası<select id="codex"></select></label>
+<label>Antigravity kotası<select id="antigravity"></select></label>
+<label><input type="checkbox" id="shareable"> Görev paylaşılabilir</label>
+<label><input type="checkbox" id="urgent"> Acil iş için düşük kotayı da değerlendir</label>
+<details id="taskCheckpoint"><summary>Görevi kaydet ve kaldığın yerden sürdür</summary>
+<p>Önce Dosyalarda ara bölümünden projeyi seç. Proje dışında oluşturulan düz metin JSON görev alanlarını, göreli yolları ve SHA-256 özetlerini içerir. Kaynak içerikleri, kota ve paylaşım izni kaydedilmez.</p>
+<textarea id="taskPaths" rows="3" aria-label="Görev kaynakları" placeholder="İsteğe bağlı, her satıra bir göreli yol, en fazla 5 dosya"></textarea>
+<div class="toolbar"><button id="handoffSave">Yeni kayıt oluştur…</button><button id="handoffReview">Kaydı incele…</button></div></details>
+<label>LocalAgentBridge çalışma alanı kimliği<input id="labId" maxlength="64" autocomplete="off" placeholder="Örn. myproj"></label>
+<button type="button" id="labPlan">LAB isteğini önizle</button>
+<button id="plan" class="primary">Yerel önizleme oluştur</button>
+</section>
+<p id="toolInfo" role="status"></p><div id="results"></div>
+</dialog>
+<dialog id="vault">
+<div class="dialog-title"><span id="vaultTitle">İkinci beyin</span><button id="vaultClose" title="Kapat"><i data-icon="x"></i></button></div>
+<div class="vbar"><button id="vChoose">Kasa seç</button><button id="vHome">Varsayılan kasa</button><button id="vPull">Son yanıtı al</button><button class="primary" id="vNew">+ Yeni kayıt</button></div>
+<small id="vRoot"></small>
+<div id="vSummary" role="status"></div>
+<form id="vEditor" hidden>
+<section id="decisionReview" aria-live="polite" hidden></section>
+<div class="vbar"><select id="vKind" aria-label="Kayıt türü"><option value="note">Not</option><option value="task">Görev</option><option value="decision">Karar</option><option value="session">Oturum</option><option value="inbox">Gelen kutusu</option></select>
+<input required maxlength="140" id="vTitle" aria-label="Kayıt başlığı" placeholder="Başlık"></div>
+<textarea id="vBody" aria-label="Kayıt içeriği" required maxlength="16000" rows="6" placeholder="Ne öğrendin, hangi kararı verdin veya ne yapılacak?"></textarea>
+<input id="vSource" maxlength="1000" placeholder="Kaynak bağlantısı veya dosya adı (isteğe bağlı)">
+<input id="vNext" maxlength="500" placeholder="Sonraki adım (isteğe bağlı)">
+<div class="vbar"><button type="button" id="vBack">Listeye dön</button><button class="primary">Markdown olarak kaydet</button></div>
+</form>
+<section id="vList">
+<div class="vbar"><input maxlength="256" id="vQuery" aria-label="Kasa araması" type="search" placeholder="Kayıtlarda ara…"><select id="vFilter" aria-label="Kayıtları filtrele"><option value="all">Tümü</option><option value="open">Açık görevler</option><option value="done">Tamamlananlar</option><option value="decision">Kararlar</option><option value="session">Oturumlar</option><option value="inbox">Gelen kutusu</option><option value="note">Notlar</option></select><button id="vSearch" class="primary">Ara</button></div>
+<div class="vbar"><button id="vBackup">Kasayı yedekle</button><button id="vRestore">Yeni klasöre geri yükle</button><button id="vPrev" hidden>Önceki</button><button id="vNextPage" hidden>Sonraki</button></div>
+<details id="bundlePanel"><summary>Studio yedeği ve kurtarma</summary>
+<p id="bundleScope" role="status"></p>
+<p>Varsayılan çıktı düz metin JSON’dur. Windows koruması seçilirse yedek bu hesaba bağlıdır. Profil kaybında yedeğe erişemeyebilirsin. Geri yüklenen dosyalar düz metindir. Gizli içerikleri kontrol et. Diğer Markdown dosyaları, diskten açılmamış sohbetler, taslaklar ve ekler dahil edilmez. Üst sınır 128 MiB.</p>
+<div class="vbar"><label><input type="checkbox" id="withVault" checked>Kasa</label><label><input type="checkbox" id="withNotes">SQLite notları</label><label><input type="checkbox" id="withChats">Açık sohbetler</label><label><input type="checkbox" id="withSettings">Tema ve hızlı mod</label></div>
+<div class="vbar"><label><input id="protectedBackup" type="checkbox">Windows koruması</label><button id="bundle" class="primary">Seçimi yedekle</button><button id="unbundle">Önizle ve yeni klasöre çıkar</button></div></details>
+<div id="vRows"></div></section>
+<p id="vMsg" role="status"></p>
+</dialog>
+<dialog id="taskDialog" aria-labelledby="taskHeading">
+<div class="dialog-title"><span id="taskHeading">Araştırma görevi</span><button id="closeTask">Kapat</button></div>
+<strong id="taskProject"></strong>
+<label for="taskHistory">Görev geçmişi</label>
+<div><select id="taskFilter" aria-label="Duruma göre süz"><option value="">Tüm durumlar</option><option value="completed">Tamamlandı</option><option value="paused">Duraklatıldı</option><option value="failed">Başarısız</option><option value="cancelled">İptal edildi</option><option value="uncertain">Belirsiz</option><option value="waiting_approval">Onay bekliyor</option><option value="waiting_resource">Kaynak bekliyor</option></select>
+<button type="button" id="taskFirst" hidden>En yeni</button> <button type="button" id="taskOlder" hidden>Daha eski</button></div>
+<select id="taskHistory" aria-label="Görev geçmişi"></select>
+<small id="taskActive"></small>
+<p id="taskProgress" role="status"></p>
+<small id="taskRoute"></small>
+<p id="taskGate">Codex kapalı · Ek kredi kullanımı ve araç sınırı doğrulanmadı.</p>
+<p>Arama metni saklanmaz. Kesilen bir aramaya devam etmek için aynı metni gir.</p>
+<form id="taskForm">
+<input id="taskQuery" aria-label="Projede aranacak metin" placeholder="Projede metin ara" maxlength="512" required>
+<div><button class="primary" id="scanTask">Ara ve kaydet</button>
+<button type="button" id="loadTask">Son kaydı denetle</button>
+<button type="button" id="resumeTask" class="primary" hidden>Devam et</button>
+<button type="button" id="pauseTask" hidden>Duraklat</button>
+<button type="button" id="discardTask" hidden>Görevi iptal et</button>
+<button type="button" id="stopTask" hidden>İptal</button></div>
+</form>
+<section id="makePanel" hidden>
+<label for="makeKind">Seçili satırlardan yerel üretim</label>
+<select id="makeKind"><option value="report">İnceleme ve CSV</option><option value="code">Rust · satır özeti</option><option value="game">Orbit · oyun şablonu</option><option value="movie">Orbit · video ve altyazı</option><option value="channel">Orbit · yayın taslağı</option></select>
+<button id="prepareJob" type="button">Plan oluştur</button>
+<small>Proje yalnız okunur. Orbit sabit bir örnektir. İçerik dışarı gönderilmez.</small></section>
+<div id="deliveries"></div>
+<p id="taskStatus" role="status"></p>
+<small>İzinli metin dosyaları · 10.000 girdi · dosya başına 1 MiB · toplam 64 MiB · en fazla 20 sonuç</small>
+<ol id="taskRows" tabindex="0" aria-label="Araştırma sonuçları"></ol>
+</dialog>
+<script>/*JS*/
+/*RENDERER*/
+/*TASKJS*/
+/*BOARDJS*/</script></body></html>

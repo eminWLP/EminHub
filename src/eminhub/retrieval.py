@@ -21,20 +21,29 @@ def rank_notes(query, notes, limit=5, *, distinct_paths=False):
     terms = set(tokens(query))
     if not terms:
         return []
-    documents = [(note, Counter(tokens(note["content"]))) for note in notes]
+    # Nonmatching words still contribute to BM25 length normalization.
+    # Only retain the counts that can affect a query term's score.
+    documents = []
+    frequency = Counter()
+    total_length = size = 0
+    for note in notes:
+        words = tokens(note["content"])
+        size += 1
+        total_length += len(words)
+        counts = Counter(word for word in words if word in terms)
+        if counts:
+            frequency.update(counts.keys())
+            documents.append((note, len(words), counts))
     if not documents:
         return []
-    average = sum(sum(counts.values()) for _, counts in documents) / len(documents) or 1
-    frequency = {term: sum(term in counts for _, counts in documents) for term in terms}
+    average = total_length / size
+    weights = {term: math.log(1 + (size - n + 0.5) / (n + 0.5))
+               for term, n in frequency.items()}
     scored = []
-    for note, counts in documents:
-        length = sum(counts.values())
-        score = 0.0
-        for term in terms:
-            count = counts[term]
-            if count:
-                inverse = math.log(1 + (len(documents) - frequency[term] + 0.5) / (frequency[term] + 0.5))
-                score += inverse * count * 2.2 / (count + 1.2 * (0.25 + 0.75 * length / average))
+    for note, length, counts in documents:
+        normalization = 1.2 * (0.25 + 0.75 * length / average)
+        score = math.fsum(weights[term] * count * 2.2 / (count + normalization)
+                          for term, count in counts.items())
         if score > 0:
             scored.append((score, note["id"], note))
     scored.sort(key=lambda item: (item[0], item[1]), reverse=True)

@@ -63,7 +63,34 @@ Run `python scripts/soak_recovery.py --seconds 600 --report "$env:TEMP/eminhub-r
 with the same environment and a fresh report path. The exercise rotates two
 selected files out of five in temporary directories. Each cycle checks either
 an external edit before approval or a byte-exact restore across mixed UTF-8
-BOM and newline formats. The last record must have `completed` set to true.
+BOM and newline formats. Each restore must preserve a later edit to a third,
+unselected file. The last record must have `completed` set to true.
+
+Validate the duration, expected conflict count and largest sampling gap.
+The example allows 15 seconds of scheduling overhead per minute.
+
+```powershell
+python scripts/summarize_soak.py "$env:TEMP/eminhub-recovery.jsonl" --recovery --minimum-seconds 600 --max-gap 75
+```
+
+### Interrupted batches
+
+```powershell
+python scripts/soak_interruptions.py --seconds 600 --report "$env:TEMP/eminhub-interruptions.jsonl"
+python scripts/summarize_soak.py "$env:TEMP/eminhub-interruptions.jsonl" --interruptions --minimum-seconds 600 --max-gap 75
+```
+
+The test interrupts a batch after each of five writes. It combines those
+points with an external edit to each file in turn or no external edit.
+A successful report requires all 30 combinations. Each rotation restores
+60 unchanged results and leaves 40 files for manual review. A second
+review must propose no further writes. This simulates loss of normal rollback
+in a temporary directory. It does not exercise power loss or disk failure.
+
+Version 2 journals include a SHA-256 checksum covering the ordered entries.
+Version 1 journals remain readable without that check. Checksums detect
+accidental corruption. Review the diff and use a trusted original journal
+because anyone who can rewrite the file can recompute the checksum.
 
 Compare the implementation with the original specification when its contents
 are available. Record unresolved requirements before declaring a release ready.

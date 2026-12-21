@@ -1,8 +1,55 @@
 # EminHub
 
+## EminHub Studio
+
+[Proje merkezi ve kullanım rehberi](desktop/README.md) · [Ürün tasarımı](docs/EMINHUB_TASARIM.html)
+
+Windows Studio opens a local project journal. Save a verified result, a source
+and the next action, then resume after restarting. The manual AI handoff only
+prepares selected text. Studio 0.3 also supports an optional one-shot
+OpenRouter request with a user-provided key and native confirmation.
+Local chat is optional. The journal includes tasks and full-history backup.
+
+The [continuous development plan](docs/STUDIO_PLAN.md) tracks current priorities
+and explains how to choose the next improvement after each release.
+
+Build the Rust desktop and CLI with `./scripts/build-desktop.ps1 -Preview`.
+Open `dist/EminHub-Studio/EminHub.exe` and choose **İkinci beyin** to
+capture decisions, sources, tasks and session summaries in a local Markdown
+folder. See [the desktop guide](desktop/README.md) for recovery, search
+and the optional agent workflow.
+
+## Rust desktop for Windows
+
+The Windows package includes EminHub.exe and eminhub-cli.exe. Both use
+the shared Rust library in desktop/src. No Python runtime is needed for
+either executable. The CLI supports read-only MCP, notes, local model
+routing, checkpoint reviews and lexical or semantic search. Run
+`dist\EminHub-Rust\eminhub-cli.exe --help` for commands.
+
+Run `dist\EminHub-Rust\EminHub.exe` after building with
+`./scripts/build-desktop.ps1`. Keep the WebView2 loader beside the executable.
+See [desktop instructions](desktop/README.md) for requirements and differences
+from the Python workspace tools.
+
 ## Local memory and agent skills
 
-After a fresh checkout, initialize local memory from the public templates.
+For daily agent work start with AGENTS.md and the local hafiza/dizin.md.
+Only the blank decision template is shared. On a fresh checkout ask before
+creating the local index. The following optional commands are for the
+classic clone feature, which uses its own memory directory.
+
+Run `python scripts/kontrol.py` with Python 3.11+ and Git from the project
+root. If Windows only provides a Python alias and uv already manages a
+local interpreter, use `& (uv python find --offline) scripts/kontrol.py`
+in PowerShell. The check needs no packages or running model.
+
+The gate checks document sizes, scans tracked files in the Git index and
+working tree, then runs unittest discovery. It exits with code 2 on failure.
+Review untracked files separately. Pattern matching can miss sensitive data.
+No hook is installed.
+
+### Optional classic memory initialization
 Existing personal memory is never replaced by this command.
 
 ```powershell
@@ -28,6 +75,16 @@ client itself.
 See [local development and recovery](docs/YEREL_GELISTIRME.md) for commands.
 See [implementation status](docs/IMPLEMENTASYON_DURUMU.md) for verified
 results and remaining acceptance work.
+
+## Local thinking mode
+
+With a compatible installed Ollama model, use
+`python -m eminhub chat --model qwen3:8b --stream --no-think` for short
+questions. The same switch works with `gui` and `smoke`. Use `--think` to
+request thinking or omit both switches for the model default. The choice
+applies to all chat requests in that launch, including routed models and
+structured responses. It is not saved in the profile or session. A model
+that does not support this option may reject the request.
 
 Use the **Agent handoff** menu or `eminhub handoff --help` to prepare a local task preview for Codex or Antigravity. See the [Turkish handoff guide](docs/AJAN_DEVRI.md).
 
@@ -112,7 +169,11 @@ Create a backup before editing with
 `eminhub checkpoint create --root DIRECTORY --output BACKUP.json a.txt b.txt`.
 Store the backup outside the workspace. Review restoration with
 `eminhub checkpoint restore --root DIRECTORY BACKUP.json --dry-run`.
-Remove `--dry-run` to approve the displayed changes.
+Replace `--dry-run` with `--select` to restore specific files. Enter the displayed
+numbers, for example `1,3`, then confirm the filenames with `APPLY`. Press Enter
+at the selection prompt to cancel. Without either flag, approval covers all changes.
+The same options work with `checkpoint recover`. Files requiring manual review
+are listed separately and cannot be selected for automatic recovery.
 
 Open Workspace in the desktop interface and select a directory. Enter a relative file path, load the file or enter replacement text, then review the diff. Approval applies the displayed replacement. A changed source file requires a new review.
 

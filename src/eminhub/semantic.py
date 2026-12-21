@@ -35,11 +35,18 @@ def validate_index_schema(db, *, allow_empty=False):
     return True
 
 
-def chunks(content):
+def _windows(content):
+    line = 1
     for start in range(0, len(content), 1100):
         part = content[start:start + 1200]
         if part.strip():
-            yield content.count("\n", 0, start) + 1, part
+            yield line, part, start + len(part)
+        line += part.count("\n", 0, 1100)
+
+
+def chunks(content):
+    for line, part, _ in _windows(content):
+        yield line, part
 
 
 def cosine(left, right):
@@ -170,6 +177,7 @@ class SemanticIndex:
         stale = 0
         for path, expected, _ in rows:
             try:
+                shared_path(self.workspace, path)
                 content = self.workspace.read(path)
                 if hashlib.sha256(content.encode("utf-8")).hexdigest() != expected:
                     stale += 1
@@ -187,16 +195,19 @@ class SemanticIndex:
         for base, dirs, names in os.walk(self.workspace.root, followlinks=False, onerror=scan_error):
             relative_base = Path(base).relative_to(self.workspace.root)
             allowed = []
-            for name in dirs:
+            for name in sorted(dirs):
                 if name.startswith(".") or name.lower() in EXCLUDED:
                     continue
                 try:
                     shared_path(self.workspace, str(relative_base / name))
                     allowed.append(name)
-                except (ValueError, OSError):
+                except OSError:
+                    self._scan_complete = False
+                    continue
+                except ValueError:
                     continue
             dirs[:] = allowed
-            for name in names:
+            for name in sorted(names):
                 visited += 1
                 if visited > 10000:
                     self._scan_complete = False
@@ -206,9 +217,20 @@ class SemanticIndex:
                 relative = str(relative_base / name)
                 try:
                     shared_path(self.workspace, relative)
-                except (ValueError, OSError):
+                except OSError:
+                    self._scan_complete = False
+                    continue
+                except ValueError:
                     continue
                 yield relative
+
+    def _source_matches(self, path, digest):
+        try:
+            shared_path(self.workspace, path)
+            current = self.workspace.read_bytes(path)
+        except (OSError, ValueError):
+            return False
+        return current is not None and hashlib.sha256(current).hexdigest() == digest
 
     def build(self, progress=None, cancelled=None):
         if not self.create:
@@ -230,15 +252,16 @@ class SemanticIndex:
             # Remove only entries whose source is confirmed missing. Unreadable
             # or protected paths are retained until a complete scan can resolve them.
             removed = 0
-            stored_paths = [row[0] for row in db.execute("SELECT DISTINCT path FROM chunks")]
-            for stored_path in stored_paths:
+            stored_paths = dict(db.execute("SELECT path, digest FROM chunks GROUP BY path"))
+            for stored_path, original in stored_paths.items():
                 try:
                     source = self.workspace.path(stored_path)
                     source.stat()
                 except FileNotFoundError:
                     with db:
-                        db.execute("DELETE FROM chunks WHERE path = ?", (stored_path,))
-                    removed += 1
+                        deleted = db.execute("DELETE FROM chunks WHERE path = ? AND digest = ?",
+                                             (stored_path, original))
+                        removed += int(deleted.rowcount > 0)
                 except (OSError, ValueError):
                     continue
             for path in self._paths():
@@ -255,19 +278,26 @@ class SemanticIndex:
                     continue
                 digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
                 previous = db.execute("SELECT digest FROM chunks WHERE path = ? LIMIT 1", (path,)).fetchone()
+                if len(content) > 110100:
+                    last = next(islice(_windows(content), 99, 100), None)
+                    if last and content[last[2]:].strip():
+                        truncated += 1
                 if previous and previous[0] == digest:
                     continue
+                pieces = list(islice(chunks(content), 100))
                 if updated >= MAX_FILES:
                     complete = False
                     break
-                pieces = list(islice(chunks(content), 100))
-                if len(content) > 110100:
-                    truncated += 1
                 if not pieces:
                     if previous:
                         with db:
-                            db.execute("DELETE FROM chunks WHERE path = ?", (path,))
-                        updated += 1
+                            db.execute("BEGIN IMMEDIATE")
+                            if not self._source_matches(path, digest):
+                                skipped += 1
+                                continue
+                            deleted = db.execute("DELETE FROM chunks WHERE path = ? AND digest = ?",
+                                                 (path, previous[0]))
+                            updated += int(deleted.rowcount > 0)
                     continue
                 vectors = []
                 if progress:
@@ -288,36 +318,46 @@ class SemanticIndex:
                 dimensions = vector_width(vectors)
                 if self._model_digest() != model_digest:
                     raise ValueError("Embedding model changed during indexing")
-                if hashlib.sha256(self.workspace.read(path).encode("utf-8")).hexdigest() != digest:
-                    skipped += 1
-                    continue
-                existing_count = db.execute("SELECT COUNT(*) FROM chunks WHERE path = ?", (path,)).fetchone()[0]
-                total = db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
-                if total - existing_count + len(pieces) > MAX_CHUNKS:
-                    raise ValueError("Index exceeds 1000 chunks; use a smaller workspace")
                 with db:
                     db.execute("BEGIN IMMEDIATE")
                     self._check_digest(db, model_digest)
+                    # Check the final source and capacity after acquiring the writer lock.
+                    if not self._source_matches(path, digest):
+                        skipped += 1
+                        continue
+                    others = db.execute("SELECT COUNT(*) FROM chunks WHERE path <> ?", (path,)).fetchone()[0]
+                    if others + len(pieces) > MAX_CHUNKS:
+                        raise ValueError(f"Index exceeds {MAX_CHUNKS} chunks; use a smaller workspace")
                     width = db.execute("SELECT value FROM metadata WHERE key = 'dimensions'").fetchone()
                     if width and width[0] != str(dimensions):
                         raise ValueError("Embedding dimensions differ from the index")
                     db.execute("INSERT OR IGNORE INTO metadata(key, value) VALUES ('dimensions', ?)",
                                (str(dimensions),))
                     db.execute("DELETE FROM chunks WHERE path = ?", (path,))
-                    db.executemany("INSERT INTO chunks VALUES (?,?,?,?,?,?)", [
+                    db.executemany("INSERT INTO chunks VALUES (?,?,?,?,?,?)", (
                         (path, ordinal, line, digest, piece, json.dumps(vector))
                         for ordinal, ((line, piece), vector) in enumerate(zip(pieces, vectors))
-                    ])
+                    ))
                 updated += 1
                 if progress:
                     progress({"path": path, "chunks": len(pieces), "status": "indexed"})
             complete = complete and self._scan_complete
             if complete:
-                stored = {row[0] for row in db.execute("SELECT DISTINCT path FROM chunks")}
+                # A concurrent builder can add a file after our directory walk.
+                # Never remove an entry that wasn't in our starting snapshot.
                 with db:
-                    for path in stored - seen:
-                        db.execute("DELETE FROM chunks WHERE path = ?", (path,))
-                        removed += 1
+                    for path in set(stored_paths) - seen:
+                        try:
+                            shared_path(self.workspace, path).stat()
+                            continue
+                        except (FileNotFoundError, ValueError):
+                            pass
+                        except OSError:
+                            complete = False
+                            continue
+                        deleted = db.execute("DELETE FROM chunks WHERE path = ? AND digest = ?",
+                                             (path, stored_paths[path]))
+                        removed += int(deleted.rowcount > 0)
             count = db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
         if count > MAX_CHUNKS:
             raise ValueError("Index exceeds 1000 chunks; use a smaller workspace")
@@ -343,30 +383,47 @@ class SemanticIndex:
             db.execute("BEGIN")
             self._check_digest(db, model_digest)
             width = db.execute("SELECT value FROM metadata WHERE key = 'dimensions'").fetchone()
-            rows = db.execute("SELECT path, line, digest, content, vector FROM chunks LIMIT ?",
-                              (MAX_CHUNKS + 1,)).fetchall()
-        if len(rows) > MAX_CHUNKS:
-            raise ValueError("Index exceeds search limit")
-        if rows and (width is None or width[0] != str(dimensions)):
-            raise ValueError("Embedding dimensions differ from the index")
-        stored_vectors = [json.loads(row[4]) for row in rows]
-        if stored_vectors and vector_width(stored_vectors) != dimensions:
-            raise ValueError("Embedding dimensions differ from the index")
-        scored = sorted(((cosine(vector, stored), row) for row, stored in zip(rows, stored_vectors)), reverse=True)
+            # Keep a compact ranking and reconstruct excerpts from verified sources.
+            # Loading every JSON vector together can retain millions of Python floats.
+            scored = []
+            rows = db.execute("SELECT path, ordinal, digest, vector FROM chunks LIMIT ?",
+                              (MAX_CHUNKS + 1,))
+            for path, ordinal, digest, encoded in rows:
+                if len(scored) >= MAX_CHUNKS:
+                    raise ValueError("Index exceeds search limit")
+                if (not isinstance(path, str) or not 1 <= len(path) <= 4096
+                        or type(ordinal) is not int or not 0 <= ordinal < 100
+                        or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                        or not isinstance(encoded, str) or len(encoded) > 262144):
+                    raise ValueError("Invalid semantic index row")
+                try:
+                    stored = json.loads(encoded)
+                except RecursionError as exc:
+                    raise ValueError("Invalid embedding vector") from exc
+                if width is None or width[0] != str(dimensions) or vector_width([stored]) != dimensions:
+                    raise ValueError("Embedding dimensions differ from the index")
+                scored.append((cosine(vector, stored), path, ordinal, digest))
+        scored.sort(reverse=True)
         results = []
         checked = {}
         seen = set()
-        for score, (path, line, digest, content, _) in scored:
+        for score, path, ordinal, digest in scored:
             if distinct_paths and path in seen:
                 continue
             if path not in checked:
                 try:
                     shared_path(self.workspace, path)
                     current = self.workspace.read(path)
-                    checked[path] = hashlib.sha256(current.encode("utf-8")).hexdigest()
+                    actual = hashlib.sha256(current.encode("utf-8")).hexdigest()
+                    checked[path] = ((actual, list(islice(chunks(current), 100)))
+                                     if actual == digest else None)
                 except (OSError, ValueError, UnicodeError):
                     checked[path] = None
-            if checked[path] == digest:
+            if checked[path] is not None and checked[path][0] == digest:
+                pieces = checked[path][1]
+                if ordinal >= len(pieces):
+                    raise ValueError("Indexed chunk missing from source")
+                line, content = pieces[ordinal]
                 results.append({"path": path, "line": line, "score": round(score, 4), "text": content})
                 seen.add(path)
                 if len(results) >= limit:

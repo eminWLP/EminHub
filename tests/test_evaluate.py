@@ -8,6 +8,28 @@ from eminhub.workspace import Workspace
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_incomplete_scans_are_separate_from_top_k(self):
+        class Index:
+            def query(self, query, limit, *, distinct_paths=False):
+                return []
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "docs"
+            root.mkdir()
+            for i in range(22):
+                (root / f"{i}.txt").write_text("sample")
+            cases = Path(folder) / "cases.json"
+            cases.write_text('[{"query":"sample","expected":["1.txt"]}]')
+            workspace = Workspace(root)
+            complete = evaluate(workspace, cases)
+            self.assertEqual(complete["incomplete_lexical_scans"], 0)
+            self.assertEqual(complete["cases"][0]["lexical"]["limits"], ["results"])
+            (root / "invalid.txt").write_bytes(b"\xff")
+            for mode in compare(workspace, cases, Index())["text"], evaluate(workspace, cases, index=Index()):
+                self.assertEqual(mode["incomplete_lexical_scans"], 1)
+                self.assertEqual(mode["cases"][0]["lexical"]["skipped"], 1)
+                self.assertNotIn("invalid.txt", json.dumps(mode))
+
     def test_line_ranges_are_scored_and_validated(self):
         import json
         import tempfile
