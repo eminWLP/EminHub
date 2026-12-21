@@ -232,6 +232,77 @@ class SemanticIndex:
             return False
         return current is not None and hashlib.sha256(current).hexdigest() == digest
 
+    def _prune_missing(self, db):
+        """Remove entries whose source is confirmed missing; retain unreadable paths."""
+        removed = 0
+        stored_paths = dict(db.execute("SELECT path, digest FROM chunks GROUP BY path"))
+        for stored_path, original in stored_paths.items():
+            try:
+                self.workspace.path(stored_path).stat()
+            except FileNotFoundError:
+                with db:
+                    deleted = db.execute("DELETE FROM chunks WHERE path = ? AND digest = ?",
+                                         (stored_path, original))
+                    removed += int(deleted.rowcount > 0)
+            except (OSError, ValueError):
+                continue
+        return stored_paths, removed
+
+    def _embed_pieces(self, pieces, cancelled):
+        vectors = []
+        for start in range(0, len(pieces), 8):
+            if cancelled and cancelled():
+                return None
+            vectors.extend(self.provider.embed(self.model, [piece for _, piece in pieces[start:start + 8]]))
+        if cancelled and cancelled():
+            return None
+        if len(vectors) != len(pieces):
+            raise ValueError("Embedding count changed")
+        return vectors
+
+    def _write_file_chunks(self, db, path, digest, pieces, vectors, model_digest):
+        dimensions = vector_width(vectors)
+        if self._model_digest() != model_digest:
+            raise ValueError("Embedding model changed during indexing")
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            self._check_digest(db, model_digest)
+            # Check the final source and capacity after acquiring the writer lock.
+            if not self._source_matches(path, digest):
+                return False
+            others = db.execute("SELECT COUNT(*) FROM chunks WHERE path <> ?", (path,)).fetchone()[0]
+            if others + len(pieces) > MAX_CHUNKS:
+                raise ValueError(f"Index exceeds {MAX_CHUNKS} chunks; use a smaller workspace")
+            width = db.execute("SELECT value FROM metadata WHERE key = 'dimensions'").fetchone()
+            if width and width[0] != str(dimensions):
+                raise ValueError("Embedding dimensions differ from the index")
+            db.execute("INSERT OR IGNORE INTO metadata(key, value) VALUES ('dimensions', ?)",
+                       (str(dimensions),))
+            db.execute("DELETE FROM chunks WHERE path = ?", (path,))
+            db.executemany("INSERT INTO chunks VALUES (?,?,?,?,?,?)", (
+                (path, ordinal, line, digest, piece, json.dumps(vector))
+                for ordinal, ((line, piece), vector) in enumerate(zip(pieces, vectors))
+            ))
+        return True
+
+    def _prune_unseen(self, db, stored_paths, seen):
+        removed = 0
+        complete = True
+        with db:
+            for path in set(stored_paths) - seen:
+                try:
+                    shared_path(self.workspace, path).stat()
+                    continue
+                except (FileNotFoundError, ValueError):
+                    pass
+                except OSError:
+                    complete = False
+                    continue
+                deleted = db.execute("DELETE FROM chunks WHERE path = ? AND digest = ?",
+                                     (path, stored_paths[path]))
+                removed += int(deleted.rowcount > 0)
+        return removed, complete
+
     def build(self, progress=None, cancelled=None):
         if not self.create:
             raise PermissionError("Open the index for building first")
@@ -241,33 +312,13 @@ class SemanticIndex:
                     "complete": False, "cancelled": True}
         model_digest = self._model_digest()
         self._bind_digest(model_digest)
-        updated = 0
-        scanned = 0
-        skipped = 0
-        truncated = 0
-        seen = set()
-        complete = True
-        stopped = False
+        updated = scanned = skipped = truncated = 0
+        seen, complete, stopped = set(), True, False
         with closing(self._connect()) as db:
-            # Remove only entries whose source is confirmed missing. Unreadable
-            # or protected paths are retained until a complete scan can resolve them.
-            removed = 0
-            stored_paths = dict(db.execute("SELECT path, digest FROM chunks GROUP BY path"))
-            for stored_path, original in stored_paths.items():
-                try:
-                    source = self.workspace.path(stored_path)
-                    source.stat()
-                except FileNotFoundError:
-                    with db:
-                        deleted = db.execute("DELETE FROM chunks WHERE path = ? AND digest = ?",
-                                             (stored_path, original))
-                        removed += int(deleted.rowcount > 0)
-                except (OSError, ValueError):
-                    continue
+            stored_paths, removed = self._prune_missing(db)
             for path in self._paths():
                 if cancelled and cancelled():
-                    complete = False
-                    stopped = True
+                    complete, stopped = False, True
                     break
                 scanned += 1
                 seen.add(path)
@@ -299,65 +350,23 @@ class SemanticIndex:
                                                  (path, previous[0]))
                             updated += int(deleted.rowcount > 0)
                     continue
-                vectors = []
                 if progress:
                     progress({"path": path, "chunks": len(pieces), "status": "embedding"})
-                for start in range(0, len(pieces), 8):
-                    if cancelled and cancelled():
-                        complete = False
-                        stopped = True
-                        break
-                    vectors.extend(self.provider.embed(self.model, [piece for _, piece in pieces[start:start + 8]]))
-                if cancelled and cancelled():
-                    complete = False
-                    stopped = True
-                if stopped:
+                vectors = self._embed_pieces(pieces, cancelled)
+                if vectors is None:
+                    complete, stopped = False, True
                     break
-                if len(vectors) != len(pieces):
-                    raise ValueError("Embedding count changed")
-                dimensions = vector_width(vectors)
-                if self._model_digest() != model_digest:
-                    raise ValueError("Embedding model changed during indexing")
-                with db:
-                    db.execute("BEGIN IMMEDIATE")
-                    self._check_digest(db, model_digest)
-                    # Check the final source and capacity after acquiring the writer lock.
-                    if not self._source_matches(path, digest):
-                        skipped += 1
-                        continue
-                    others = db.execute("SELECT COUNT(*) FROM chunks WHERE path <> ?", (path,)).fetchone()[0]
-                    if others + len(pieces) > MAX_CHUNKS:
-                        raise ValueError(f"Index exceeds {MAX_CHUNKS} chunks; use a smaller workspace")
-                    width = db.execute("SELECT value FROM metadata WHERE key = 'dimensions'").fetchone()
-                    if width and width[0] != str(dimensions):
-                        raise ValueError("Embedding dimensions differ from the index")
-                    db.execute("INSERT OR IGNORE INTO metadata(key, value) VALUES ('dimensions', ?)",
-                               (str(dimensions),))
-                    db.execute("DELETE FROM chunks WHERE path = ?", (path,))
-                    db.executemany("INSERT INTO chunks VALUES (?,?,?,?,?,?)", (
-                        (path, ordinal, line, digest, piece, json.dumps(vector))
-                        for ordinal, ((line, piece), vector) in enumerate(zip(pieces, vectors))
-                    ))
+                if not self._write_file_chunks(db, path, digest, pieces, vectors, model_digest):
+                    skipped += 1
+                    continue
                 updated += 1
                 if progress:
                     progress({"path": path, "chunks": len(pieces), "status": "indexed"})
             complete = complete and self._scan_complete
             if complete:
-                # A concurrent builder can add a file after our directory walk.
                 # Never remove an entry that wasn't in our starting snapshot.
-                with db:
-                    for path in set(stored_paths) - seen:
-                        try:
-                            shared_path(self.workspace, path).stat()
-                            continue
-                        except (FileNotFoundError, ValueError):
-                            pass
-                        except OSError:
-                            complete = False
-                            continue
-                        deleted = db.execute("DELETE FROM chunks WHERE path = ? AND digest = ?",
-                                             (path, stored_paths[path]))
-                        removed += int(deleted.rowcount > 0)
+                extra_removed, complete = self._prune_unseen(db, stored_paths, seen)
+                removed += extra_removed
             count = db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
         if count > MAX_CHUNKS:
             raise ValueError("Index exceeds 1000 chunks; use a smaller workspace")
